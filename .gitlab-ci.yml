@@ -83,13 +83,23 @@ build-image:
     GIT_DEPTH: "0"
   script:
     - *version
+    # Whether an image is in the registry: "not found" is an answer, any other failure (the registry
+    # down, a refused login) fails the job. Read as "not there", a passing error rebuilt a promoted
+    # release (no longer the image beta ran) or skipped the "already released" guard.
+    - |
+      exists() {
+        if OUT=$(docker buildx imagetools inspect "$1" 2>&1 > /dev/null); then return 0; fi
+        if echo "$OUT" | grep -qiE 'not found|manifest unknown|name unknown'; then return 1; fi
+        echo "Could not ask the registry about $1: $OUT" >&2
+        exit 1
+      }
     # A commit already in the registry (built on `beta`, then promoted) keeps its image: what ships is
     # what the beta site ran. On the default branch it must bring a version not released yet (the
     # "Release X.Y.Z" commit made on `beta`), or a beta-labelled image would go out under an old version.
     - |
       CANDIDATE="$CI_REGISTRY_IMAGE/candidates:$CI_COMMIT_SHORT_SHA"
-      if docker buildx imagetools inspect "$CANDIDATE" > /dev/null 2>&1; then
-        if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ] && docker buildx imagetools inspect "$CI_REGISTRY_IMAGE:$VERSION" > /dev/null 2>&1 \
+      if exists "$CANDIDATE"; then
+        if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ] && exists "$CI_REGISTRY_IMAGE:$VERSION" \
           && [ "$(docker buildx imagetools inspect --raw "$CANDIDATE" | sha256sum)" != "$(docker buildx imagetools inspect --raw "$CI_REGISTRY_IMAGE:$VERSION" | sha256sum)" ]; then
           echo "$VERSION is already released: commit a release (a new version) on beta, then promote it" >&2
           exit 1
@@ -103,7 +113,7 @@ build-image:
     # release commit itself builds as X.Y.Z, the image the default branch then releases.
     - |
       LABEL=$VERSION
-      if [ "$CI_COMMIT_BRANCH" = beta ] && docker buildx imagetools inspect "$CI_REGISTRY_IMAGE:$VERSION" > /dev/null 2>&1; then
+      if [ "$CI_COMMIT_BRANCH" = beta ] && exists "$CI_REGISTRY_IMAGE:$VERSION"; then
         apk add --no-cache git > /dev/null
         git config --global --add safe.directory "$CI_PROJECT_DIR"
         BASE=$(git log -1 --format=%H -G'"version":' -- package.json)
