@@ -195,6 +195,10 @@ function cacheGet(key: string): unknown | undefined {
 }
 
 function cacheSet(key: string, data: unknown, ttl: number) {
+  // Expired answers go now, not once 300 newer ones have pushed them out (tens of MB kept in a long
+  // session).
+  const now = performance.now()
+  for (const [k, v] of cache) if (now - v.at > v.ttl) cache.delete(k)
   if (cache.size >= CACHE_MAX) {
     const first = cache.keys().next().value
     if (first !== undefined) cache.delete(first)
@@ -361,7 +365,9 @@ export async function apiRequest<T = unknown>(site: SiteEndpoint, path: string, 
           } catch (e) {
             release()
             if ((e as Error).name === 'AbortError' && !timedOut) return reject(e)
-            if (tries < 1 && method === 'GET') {
+            // A dropped connection is tried once more; a stalled one is not (30 s more of waiting,
+            // ~61 s in all before the page could say anything).
+            if (tries < 1 && method === 'GET' && !timedOut) {
               setTimeout(() => attempt(tries + 1), 800)
               return
             }
@@ -385,7 +391,9 @@ export async function apiRequest<T = unknown>(site: SiteEndpoint, path: string, 
           } catch (e) {
             release()
             if ((e as Error).name === 'AbortError' && !timedOut) return reject(e)
-            if (tries < 1 && method === 'GET') {
+            // A dropped connection is tried once more; a stalled one is not (30 s more of waiting,
+            // ~61 s in all before the page could say anything).
+            if (tries < 1 && method === 'GET' && !timedOut) {
               setTimeout(() => attempt(tries + 1), 800)
               return
             }
@@ -417,7 +425,8 @@ export async function apiRequest<T = unknown>(site: SiteEndpoint, path: string, 
           if (data === null && method === 'GET') {
             return reject(new ApiError(res.status, text ? 'No gallery answered at this address' : 'The site sent an empty answer'))
           }
-          if (method === 'GET' && ttl > 0) cacheSet(key, data, ttl)
+          // (Not a very large answer: kept for a minute, it would weigh more than it saves.)
+          if (method === 'GET' && ttl > 0 && text.length < 3_000_000) cacheSet(key, data, ttl)
           resolve(data as T)
         },
         opts.signal,
