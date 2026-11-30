@@ -81,8 +81,13 @@ export function escapeFromOutside(): boolean {
   escPressedAt = performance.now()
   return dispatch(new KeyboardEvent('keydown', { key: 'Escape' }))
 }
+/** Keys that act again while held: moving, zooming, seeking a frame. */
+const REPEATS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', '+', '=', '-', '_', ',', '.', 'Tab'])
 function onKey(e: KeyboardEvent) {
   if (e.defaultPrevented) return
+  // Any other shortcut acts once per press: held a little long, S saved then unsaved, V voted then
+  // took the vote back, X hid a post per repeat. (Typing in a field is the browser's: not affected.)
+  if (e.repeat && !REPEATS.has(e.key)) return
   const esc = isEscape(e)
   if (esc) escPressedAt = performance.now()
   if (dispatch(esc ? asEscape(e) : e)) {
