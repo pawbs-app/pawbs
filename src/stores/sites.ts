@@ -136,9 +136,19 @@ export const useSites = defineStore('sites', () => {
     const url = normalizeSiteUrl(input.url)
     const existing = sites.value.find((s) => s.url === url)
     if (existing) {
-      if (input.username !== undefined) existing.username = input.username.trim()
-      if (input.apiKey !== undefined) existing.apiKey = input.apiKey.trim()
-      if (input.name) existing.name = input.name.trim()
+      // The address is already saved: its account stays unless another one is typed in. Empty fields
+      // (Add site, Set up's Browse) are no instruction to sign out; signing out is Edit or Sign out.
+      const user = input.username?.trim() ?? ''
+      const key = input.apiKey?.trim() ?? ''
+      if (user && key) {
+        existing.username = user
+        existing.apiKey = key
+      } else if (user && user.toLowerCase() !== existing.username.toLowerCase()) {
+        // Another account named without its key: the saved key is not that account's.
+        existing.username = user
+        existing.apiKey = ''
+      } else if (key && existing.username) existing.apiKey = key
+      if (input.name?.trim()) existing.name = input.name.trim()
       activeId.value = existing.id
       return existing
     }

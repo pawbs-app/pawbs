@@ -204,12 +204,16 @@ function saveSite() {
   // (services/blacklistSync), once the site is the one in use.
   const prev = e.isNew ? null : sites.sites.find((x) => x.id === e.id)
   const signedIn = !!(e.username?.trim() && e.apiKey?.trim()) && (!prev || prev.username !== e.username?.trim() || prev.apiKey !== e.apiKey?.trim())
+  // "Add" with an address already saved: that site, its account kept unless another is typed in.
+  const known = e.isNew ? sites.sites.find((x) => x.url === normalizeSiteUrl(e.url ?? '')) : null
+  const keptAccount = !!(known?.apiKey && !(e.username?.trim() || e.apiKey?.trim()))
   if (e.isNew) sites.add({ url: e.url, name: e.name, username: e.username, apiKey: e.apiKey })
   // (An address moved to another host leaves the saved account behind: see the store.)
   const accountRemoved = !e.isNew && !!e.id && sites.update(e.id, { url: e.url, name: e.name || undefined, username: e.username?.trim() ?? '', apiKey: e.apiKey?.trim() ?? '' })
   dropFeedCache()
   editing.value = null
   if (accountRemoved) ui.toast('Site saved, without its account: the address changed. Enter the account again if it belongs there.', { ms: 9000 })
+  else if (keptAccount) ui.toast(`${known!.name} was already saved: its account is kept`, { tone: 'ok' })
   else ui.toast('Site saved', { tone: 'ok' })
   if (signedIn && !accountRemoved) {
     const at = normalizeSiteUrl(e.url)
