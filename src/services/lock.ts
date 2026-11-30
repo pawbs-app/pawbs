@@ -22,18 +22,19 @@ export function refreshVaultOn(): void {
   vaultOn.value = !!vaultMeta() && !isLocked()
 }
 
-type Msg = { t: 'lock' } | { t: 'ask' } | { t: 'keys'; keys: VaultKeys } | { t: 'act' } | { t: 'shown' }
+type Msg = { t: 'lock' } | { t: 'ask' } | { t: 'keys'; keys: VaultKeys } | { t: 'act' } | { t: 'shown'; id?: string } | { t: 'hidden'; id?: string } | { t: 'who' }
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('ngg-vault') : null
 const keyWaiters = new Set<(k: VaultKeys) => void>()
 
 let locking = false
-/** Lock this tab: save, then reload onto the lock screen. */
+/** Lock this tab: save, then reload onto the lock screen. A save that does not end within a few
+    seconds does not hold the lock back (the app stayed unlocked for good). */
 async function lockHere(): Promise<void> {
   if (locking || !vaultMeta() || isLocked()) return
   locking = true
   document.documentElement.classList.add('is-covered')
   try {
-    await persistNow()
+    await Promise.race([persistNow(), new Promise((r) => setTimeout(r, 3000))])
   } catch {
     /* told already (persist); locking matters more */
   }
@@ -66,10 +67,12 @@ export function onKeysFromOtherTab(fn: (k: VaultKeys) => void): () => void {
   keyWaiters.add(fn)
   return () => keyWaiters.delete(fn)
 }
-/** Tell the other tabs on their lock screen (this tab has just been unlocked). */
+/** Tell the other tabs on their lock screen (this tab has just been unlocked). Never while this tab
+    is locking: a tab already reloaded onto its lock screen asks, and the keys from a tab about to
+    lock unlocked it again (then it gave them back to this one: every tab ended unlocked). */
 export function shareKeys(): void {
   const keys = vaultKeys()
-  if (keys) channel?.postMessage({ t: 'keys', keys } satisfies Msg)
+  if (keys && !locking) channel?.postMessage({ t: 'keys', keys } satisfies Msg)
 }
 
 // ---------- auto-lock ----------
@@ -86,8 +89,25 @@ let lastUse = Date.now()
 /** Last moment any tab of the app was in front. */
 let lastShown = Date.now()
 let lastSent = 0
+const HEARTBEAT = 10_000
 
 const shown = () => document.visibilityState === 'visible'
+/* The other tabs of the app in front, by id, with when each last said so: they say "shown" when they
+   come to the front and with every heartbeat, "hidden" when they go. Kept as a state, not a time:
+   compared with a heartbeat sent every 10 s, "At once" (1.5 s) locked every tab when another came
+   to the front or a post opened in a background tab. A tab that closes or crashes without a word
+   drops out after two missed heartbeats. */
+const tabId = Math.random().toString(36).slice(2, 10)
+const othersShown = new Map<string, number>()
+function otherShown(t: number): boolean {
+  let any = false
+  for (const [id, at] of othersShown) {
+    if (t - at > HEARTBEAT * 2.5) othersShown.delete(id)
+    else any = true
+  }
+  return any
+}
+const say = (m: Msg) => channel?.postMessage(m)
 /** A playing video or a running slideshow: watching counts as use. */
 function busy(): boolean {
   for (const v of document.querySelectorAll('video')) if (!v.paused && !v.ended) return true
@@ -103,14 +123,16 @@ function used() {
 }
 function tooLongHidden(t: number): boolean {
   const p = prefs()
-  return p.hidden >= 0 && t - lastShown >= Math.max(p.hidden * 60_000, 1500)
+  if (p.hidden < 0 || otherShown(t)) return false
+  return t - lastShown >= Math.max(p.hidden * 60_000, 1500)
 }
 function check() {
   if (!vaultMeta() || isLocked()) return
   const t = Date.now()
+  if (otherShown(t)) lastShown = t
   if (shown()) {
     lastShown = t
-    channel?.postMessage({ t: 'shown' } satisfies Msg)
+    say({ t: 'shown', id: tabId })
     if (busy()) used()
   }
   const p = prefs()
@@ -131,7 +153,10 @@ export function startLock(get: () => LockPrefs): void {
   lastUse = lastShown = Date.now()
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, used, { passive: true, capture: true })
   window.addEventListener('scroll', used, { passive: true, capture: true })
-  setInterval(check, 10_000)
+  setInterval(check, HEARTBEAT)
+  // Which tabs are in front now (a tab opened in the background learns it at once).
+  say({ t: 'who' })
+  if (shown()) say({ t: 'shown', id: tabId })
   document.addEventListener('visibilitychange', () => {
     const t = Date.now()
     const vault = !!vaultMeta() && !isLocked()
@@ -139,17 +164,21 @@ export function startLock(get: () => LockPrefs): void {
       // Back in front: a lock that is due happens before anything shows again.
       if (vault && tooLongHidden(t)) return lockNow()
       lastShown = t
-      channel?.postMessage({ t: 'shown' } satisfies Msg)
+      say({ t: 'shown', id: tabId })
       cover(false)
       return
     }
     lastShown = t
+    say({ t: 'hidden', id: tabId })
     if (prefs().cover || (vault && prefs().hidden === 0)) cover(true)
     // "At once": unless another tab of the app comes to the front meanwhile (switching tabs).
     if (vault) setTimeout(check, 1600)
   })
-  // Hidden by the system (a phone's app switcher), without visibilitychange yet.
-  window.addEventListener('pagehide', () => prefs().cover && cover(true))
+  // Hidden by the system (a phone's app switcher), without visibilitychange yet; or closing.
+  window.addEventListener('pagehide', () => {
+    say({ t: 'hidden', id: tabId })
+    if (prefs().cover) cover(true)
+  })
 }
 
 channel?.addEventListener('message', (e: MessageEvent<Msg>) => {
@@ -159,5 +188,12 @@ channel?.addEventListener('message', (e: MessageEvent<Msg>) => {
   else if (m.t === 'ask') shareKeys()
   else if (m.t === 'keys' && isLocked()) for (const fn of [...keyWaiters]) fn(m.keys)
   else if (m.t === 'act') lastUse = Date.now()
-  else if (m.t === 'shown') lastShown = Date.now()
+  else if (m.t === 'shown') {
+    lastShown = Date.now()
+    othersShown.set(m.id ?? 'old', lastShown)
+  } else if (m.t === 'hidden') {
+    // (In front until now.)
+    lastShown = Date.now()
+    othersShown.delete(m.id ?? 'old')
+  } else if (m.t === 'who' && started && shown()) say({ t: 'shown', id: tabId })
 })
