@@ -28,8 +28,9 @@ const BOOL: MetaValue[] = [
 ]
 
 export const ORDER_VALUES: MetaValue[] = [
-  { value: 'id', label: 'Newest', hint: 'Default: newest uploads first' },
-  { value: 'id_asc', label: 'Oldest', hint: 'Oldest uploads first' },
+  // On the site, `order:id` is oldest first (as `id_asc`); newest first is `id_desc`, the default.
+  { value: 'id_desc', label: 'Newest', hint: 'Default: newest uploads first' },
+  { value: 'id', label: 'Oldest', hint: 'Oldest uploads first' },
   { value: 'score', label: 'Score', hint: 'Highest score first' },
   { value: 'score_asc', label: 'Lowest score' },
   { value: 'favcount', label: 'Favourites', hint: 'Most favourited first' },

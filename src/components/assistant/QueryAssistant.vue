@@ -219,7 +219,8 @@ function single(key: string) {
 const order = computed<string>({
   get: () => {
     const v = top.value.find(isMeta('order', ''))?.value.toLowerCase() ?? ''
-    return v === 'id' || v === 'id_desc' ? '' : v
+    // Newest first is the default; `id_asc` is the site's other name for `id` (oldest first).
+    return v === 'id_desc' ? '' : v === 'id_asc' ? 'id' : v
   },
   set: (v) => rewrite(isMeta('order', ''), v ? [metaToken('order', v)] : []),
 })
@@ -529,7 +530,7 @@ const metaGroups = computed(() => {
             <span class="rv-label">Sort</span>
             <select v-model="order" class="rv-select">
               <option value="">Newest (default)</option>
-              <option v-for="o in ORDER_VALUES.filter((x) => x.value !== 'id')" :key="o.value" :value="o.value">{{ o.label }}</option>
+              <option v-for="o in ORDER_VALUES.filter((x) => x.value !== 'id_desc')" :key="o.value" :value="o.value">{{ o.label }}</option>
               <option v-if="!orderKnown" :value="order">{{ order }}</option>
             </select>
           </label>

@@ -167,12 +167,17 @@ export function searchFeed(query: string, opts: SearchOptions): Feed {
   }
   const full = effectiveQuery(query, opts)
   const order = hasOrder(full)
-  const cursorMode = !order || order === 'id' || order === 'id_desc'
+  // By id both ways, with a cursor: newest first below the last id ("b"), oldest first (`order:id`,
+  // as on the site) above it ("a"). The site answers an "a" page closest first, newest at the top:
+  // each page is put back in ascending order.
+  const ascending = order === 'id' || order === 'id_asc'
+  const cursorMode = !order || order === 'id_desc' || ascending
   return createFeed(`search:${full}`, query, async ({ page, lastId, signal, first, priority }) => {
     if (cursorMode) {
       // A small first page paints sooner; later pages are larger to need fewer requests.
       const limit = first ? Math.min(FIRST_PAGE, opts.pageSize) : Math.max(opts.pageSize, 75)
-      const posts = await searchPosts(full, { limit, page: lastId ? `b${lastId}` : undefined, signal, priority })
+      const posts = await searchPosts(full, { limit, page: lastId ? `${ascending ? 'a' : 'b'}${lastId}` : undefined, signal, priority })
+      if (ascending) posts.sort((a, b) => a.id - b.id)
       return { posts, done: posts.length < limit }
     }
     const posts = await searchPosts(full, { limit: opts.pageSize, page, signal, priority })
