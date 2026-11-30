@@ -29,6 +29,7 @@ import { useViewerNav } from '@/composables/viewerNav'
 import { useIdle } from '@/composables/dom'
 import { KeyLevel, useKeyLayer } from '@/services/keyboard'
 import { appFullscreen } from '@/services/appFullscreen'
+import { enterGalleryFullscreen, exitGalleryFullscreen, galleryFullscreen } from '@/services/galleryFullscreen'
 import { giveBackVideo, holdPreloads, isReady, release, takeVideo, want, wantVideos, whenReady } from '@/services/preloader'
 import { lookahead } from '@/services/netinfo'
 import { pickImageUrl, videoCandidates } from '@/services/media'
@@ -1095,9 +1096,10 @@ const isFullscreen = ref(false)
 // iPhone Safari cannot put an element in full screen: no button that would do nothing. Nor when the
 // whole app is in full screen already (Settings › Browsing, services/appFullscreen).
 const canFullscreen = computed(() => !!document.fullscreenEnabled && !appFullscreen.value)
-// (The gallery's own full screen is on its element; the app's, on the page, is not the gallery's to leave.)
+// (The gallery's own full screen is the page's, marked as the gallery's: services/galleryFullscreen.
+// The app's, from Settings › Browsing, is not the gallery's to leave.)
 function onFsChange() {
-  isFullscreen.value = !!root.value && document.fullscreenElement === root.value
+  isFullscreen.value = galleryFullscreen()
 }
 // In the gallery's full screen, a video turns the screen its way (services/screenTurn); anything else
 // lets it turn freely again.
@@ -1110,8 +1112,8 @@ watch(
 )
 function toggleFullscreen() {
   if (!canFullscreen.value) return
-  if (document.fullscreenElement === root.value) document.exitFullscreen().catch(() => {})
-  else root.value?.requestFullscreen?.().catch(() => {})
+  if (galleryFullscreen()) exitGalleryFullscreen()
+  else void enterGalleryFullscreen()
 }
 const saved = computed(() => (post.value ? favorites.isSaved(post.value) : false))
 function toggleSave() {
@@ -1240,7 +1242,7 @@ function cycleZoom() {
 /** Closes; the picture shrinks back into its thumbnail (services/zoomFx) unless `zoom` is false
     (a swipe down has already taken it away). */
 function close(zoom: unknown = true) {
-  if (root.value && document.fullscreenElement === root.value) document.exitFullscreen().catch(() => {})
+  exitGalleryFullscreen()
   if (zoom === false) void nav.close()
   else void nav.closeZooming(post.value?.id)
 }
@@ -2069,6 +2071,8 @@ onBeforeUnmount(() => {
   holdPreloads(false)
   document.documentElement.classList.remove('is-locked')
   document.removeEventListener('fullscreenchange', onFsChange)
+  // (Left by Back, not Close: the page's full screen does not end with the gallery by itself.)
+  exitGalleryFullscreen()
   unturn()
   clearMedia()
   ro?.disconnect()

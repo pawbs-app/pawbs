@@ -6,6 +6,7 @@
    over it (a lazily loaded page under a link with ?post=, a kept-alive page coming back) must not
    take the viewer's keys. Within a level, the latest layer comes first. */
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted } from 'vue'
+import { galleryFullscreen } from './galleryFullscreen'
 
 /** true: the key is taken (nothing else gets it, the browser included). 'native': it is the
     browser's (a focused slider's arrows, a focused button's Space) and no layer underneath gets it. */
@@ -102,7 +103,8 @@ let exitReleaseDue = false
 let wholePage = false
 function onFullscreenChange() {
   if (document.fullscreenElement) {
-    wholePage = document.fullscreenElement === document.documentElement
+    // (The page in full screen for the gallery is the gallery's: services/galleryFullscreen.)
+    wholePage = document.fullscreenElement === document.documentElement && !galleryFullscreen()
     return
   }
   if (wholePage) {
@@ -116,7 +118,7 @@ function onFullscreenChange() {
 function onKeyUp(e: KeyboardEvent) {
   if (e.defaultPrevented || !isEscape(e)) return
   const now = performance.now()
-  if (document.fullscreenElement && document.fullscreenElement !== document.documentElement) {
+  if (document.fullscreenElement && (document.fullscreenElement !== document.documentElement || galleryFullscreen())) {
     escUpInFullscreenAt = now
     return
   }

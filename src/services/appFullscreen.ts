@@ -22,6 +22,7 @@
    a phone through a backup or a transfer. */
 import { ref, watch } from 'vue'
 import { escapeFromOutside, isEscape } from './keyboard'
+import { galleryFullscreen } from './galleryFullscreen'
 
 const KEY = 'nggallery.fullscreen'
 /** The browser can put a page in full screen at all (an iPhone's cannot). */
@@ -79,6 +80,8 @@ function onPress(e: Event) {
 }
 function onChange() {
   const el = document.fullscreenElement
+  // The gallery's full screen (services/galleryFullscreen): not the app's, nothing to do here.
+  if (galleryFullscreen()) return
   if (el) {
     inApp = el === document.documentElement
     if (inApp) keepEscape(true)
