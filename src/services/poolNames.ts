@@ -2,7 +2,7 @@
    Asked for in batches, kept for the session, per site. Reactive: a menu open before a name
    arrives shows it as soon as it does. Saved pools (the library) are known at once. */
 import { reactive } from 'vue'
-import { searchPools } from '@/api/endpoints'
+import { getPool, searchPools } from '@/api/endpoints'
 import { useSites } from '@/stores/sites'
 import { usePoolLibrary } from '@/stores/poolLibrary'
 
@@ -38,7 +38,10 @@ async function load() {
   queued = new Set()
   const s = site()
   try {
-    for (const p of await searchPools({ ids, limit: Math.max(ids.length, 1) })) names.set(`${s}:${p.id}`, p.name)
+    // One pool (most posts): the same request as the gallery's pool bar (PoolNav), which the client
+    // answers once for both; the pool was asked for twice before, by number and by search.
+    const got = ids.length === 1 ? [await getPool(ids[0])].filter((p) => p != null) : await searchPools({ ids, limit: ids.length })
+    for (const p of got) names.set(`${s}:${p.id}`, p.name)
   } catch {
     for (const id of ids) asked.delete(`${s}:${id}`) // asked again next time
   }

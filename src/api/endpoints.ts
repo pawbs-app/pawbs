@@ -551,10 +551,19 @@ export async function probeSite(url: string): Promise<{ ms: number; format: 'cur
 /** The blacklist a site applies to visitors without an account (`/users/me.json` asked without one;
     the site's own pages carry the same list), or null when it gives none. */
 export async function guestBlacklist(url: string): Promise<string | null> {
-  const body = await apiRequest<unknown>({ url }, '/users/me.json', { ttl: 0, priority: Priority.Background })
-  const t = (body as { blacklisted_tags?: unknown } | null)?.blacklisted_tags
-  return typeof t === 'string' ? t : null
+  // Asked once per session and site (it was asked again on each visit to Settings).
+  let ask = guestLists.get(url)
+  if (!ask) {
+    ask = apiRequest<unknown>({ url }, '/users/me.json', { ttl: 0, priority: Priority.Background }).then((body) => {
+      const t = (body as { blacklisted_tags?: unknown } | null)?.blacklisted_tags
+      return typeof t === 'string' ? t : null
+    })
+    guestLists.set(url, ask)
+    ask.catch(() => guestLists.delete(url)) // (a failure is asked again next time)
+  }
+  return ask
 }
+const guestLists = new Map<string, Promise<string | null>>()
 
 export async function verifyAccount(url: string, username: string, apiKey: string): Promise<UserInfo | null> {
   const body = await apiRequest<unknown>({ url, auth: { username, apiKey } }, `/users/${encodeURIComponent(username)}.json`, {

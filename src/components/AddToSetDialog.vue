@@ -40,7 +40,10 @@ const shownColls = computed(() => {
   const out = [...collections.list].sort((a, b) => b.updatedAt - a.updatedAt)
   return f ? out.filter((c) => c.name.toLowerCase().includes(f)) : out
 })
-const collHolding = (c: Collection) => collections.holding(c.id, ids.value)
+// How much of the selection each holds, worked out once per change (a row asked four or five times
+// per render, each time making a set of all its posts).
+const collStates = computed(() => new Map(collections.list.map((c) => [c.id, collections.holding(c.id, ids.value)])))
+const collHolding = (c: Collection) => collStates.value.get(c.id) ?? collections.holding(c.id, ids.value)
 function toggleColl(c: Collection) {
   const n = ids.value.length
   if (collHolding(c) === 'all') {
@@ -68,11 +71,13 @@ function openColl(c: Collection) {
 }
 
 /** How much of the selection a set holds. */
-function holding(s: PostSet): 'all' | 'some' | 'none' {
+function holdingOf(s: PostSet): 'all' | 'some' | 'none' {
   const have = new Set(s.postIds)
   const n = ids.value.reduce((c, id) => c + (have.has(id) ? 1 : 0), 0)
   return n === 0 ? 'none' : n === ids.value.length ? 'all' : 'some'
 }
+const setStates = computed(() => new Map(mine.sets.map((s) => [s.id, holdingOf(s)])))
+const holding = (s: PostSet) => setStates.value.get(s.id) ?? holdingOf(s)
 const shown = computed(() => {
   const f = filter.value.trim().toLowerCase()
   return f ? mine.sets.filter((s) => s.name.toLowerCase().includes(f) || s.shortname.includes(f)) : mine.sets

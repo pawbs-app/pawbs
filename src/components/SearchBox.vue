@@ -207,11 +207,20 @@ async function update() {
   }, 110)
 }
 
+/** No suggestions asked for any more: the one waiting to go, and the one on its way (a search was
+    just made, or a suggestion taken; the list for what was typed before is not wanted). */
+function stopSuggest() {
+  ctrl?.abort()
+  if (timer != null) clearTimeout(timer)
+  timer = null
+}
+
 function accept(s: Suggestion) {
   if (s.whole) {
     text.value = s.insert
     open.value = false
     emit('submit', s.insert)
+    nextTick(stopSuggest)
     return
   }
   const { start, end } = currentWord()
@@ -226,6 +235,7 @@ function accept(s: Suggestion) {
     input.value?.focus()
     if (s.keepOpen) update()
     else {
+      stopSuggest()
       items.value = []
       open.value = false
     }
@@ -266,6 +276,8 @@ function submit() {
   open.value = false
   emit('submit', text.value.trim())
   input.value?.blur()
+  stopSuggest()
+  nextTick(stopSuggest)
 }
 
 /** A focus the page gave on its own (Home on opening): the field is ready to type into, and the
