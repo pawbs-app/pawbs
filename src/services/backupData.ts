@@ -1,5 +1,6 @@
 /* Everything NgGallery keeps in this browser, as one object (backups, transfers between devices), and
-   back. Restoring writes each stored key; keys the data does not have are left as they are. */
+   back. Restoring replaces: each key of the data is written, and every stored key the data does not
+   have is removed, in the same batch (a few of this browser's own are kept, KEPT_HERE). */
 import { allKeys, flush, freezeStorage, persistNow, readJson, removeKey, storageBackend, writeJson } from '@/stores/persist'
 
 export function collectData(): Record<string, unknown> {
@@ -25,13 +26,23 @@ export async function writeData(data: Record<string, unknown>): Promise<void> {
       else writeJson(k, old)
     }
   }
+  const written = new Set<string>()
   for (const [k, v] of Object.entries(withBlacklistMemory(data))) {
     if (k === 'media-hosts' || v === undefined || !storable(k)) continue
     before.set(k, readJson<unknown>(k, undefined))
+    written.add(k)
     if (!writeJson(k, v)) {
       undo()
       throw new Error('This browser could not store the data.')
     }
+  }
+  // A replace, as the dialogs say: what the data does not have goes. Overlaid, a collection made
+  // here stayed after restoring a backup without collections, keys of sites removed since went into
+  // every later backup, and sync memories of another account were read against the new data.
+  for (const k of allKeys()) {
+    if (written.has(k) || KEPT_HERE.has(k)) continue
+    before.set(k, readJson<unknown>(k, undefined))
+    removeKey(k)
   }
   // (Frozen as soon as the write is on its way, not once it has ended: a store changing meanwhile
   // would be written after it.)
@@ -45,6 +56,9 @@ export async function writeData(data: Record<string, unknown>): Promise<void> {
     throw e
   }
 }
+
+/** This browser's own records, not data: kept when the data replacing the rest does not have them. */
+const KEPT_HERE = new Set(['cors', 'backup:last', 'backup:since', 'backup:snoozed'])
 
 /** The blacklist's sync memory (services/blacklistSync: the account's list and this one as they were at
     the last sync) holds only with the blacklist it was taken with. Data can bring one without the

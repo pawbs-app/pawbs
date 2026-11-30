@@ -1200,7 +1200,7 @@ void DEFAULT_SETTINGS
       </dl>
       <p v-if="confirmRestore.counts.hosts.length" class="rv-hint rv-selectable sp">Sites in it: {{ confirmRestore.counts.hosts.join(', ') }}</p>
       <p v-if="confirmRestore.counts.otherHosts.length" class="rv-hint bad rv-selectable sp" role="note">Not e621.net or e926.net: {{ confirmRestore.counts.otherHosts.join(', ') }}. What you search, and any account kept or entered for it, goes to that address.</p>
-      <p class="rv-hint sp">Restoring replaces what this browser stores with the backup, then reloads the page.</p>
+      <p class="rv-hint sp">Restoring replaces what this browser stores with the backup, then reloads the page: what the backup does not have (a collection made since, say) is removed. Export a backup first to keep a way back.</p>
       <template #footer>
         <span class="rv-spacer"></span>
         <button class="rv-btn" type="button" :disabled="confirmRestore.busy" @click="confirmRestore = null">Cancel</button>

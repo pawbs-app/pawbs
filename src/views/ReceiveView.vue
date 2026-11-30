@@ -299,7 +299,7 @@ function discard() {
           </div>
         </div>
         <p class="rv-hint">
-          {{ sites.sites.length ? `This replaces this browser’s ${plural(sites.sites.length, 'site')}, favourites, collections, follows, searches and settings with the other device’s, then reloads.` : 'Your sites, favourites, collections, follows, searches and settings will be set up here, then the page reloads.' }}
+          {{ sites.sites.length ? `This replaces this browser’s ${plural(sites.sites.length, 'site')}, favourites, collections, follows, searches and settings with the other device’s, then reloads: what it does not have is removed here.` : 'Your sites, favourites, collections, follows, searches and settings will be set up here, then the page reloads.' }}
           The transfer is used up: discarding it means sending again.
         </p>
         <div class="actions">
