@@ -21,7 +21,7 @@ import { useUi } from './stores/ui'
 import { useSites } from './stores/sites'
 import { useFollows } from './stores/follows'
 import { useSettings } from './stores/settings'
-import { onStorageQuota, persistNow, storageProblem, vaultMeta } from './stores/persist'
+import { onStorageQuota, persistNow, vaultMeta } from './stores/persist'
 import { lockNow, refreshVaultOn, startLock } from './services/lock'
 import { keepBlacklistInStep } from './services/blacklistSync'
 import { isTyping, KeyLevel, pushKeyLayer } from './services/keyboard'
@@ -32,6 +32,7 @@ import { useInstallPrompt } from './composables/installPrompt'
 import { closeAssistant, leaveAssistantFor, openAssistant } from './composables/assistant'
 import InstallNotice from './components/InstallNotice.vue'
 import SiteTrouble from './components/SiteTrouble.vue'
+import StorageTrouble from './components/StorageTrouble.vue'
 import { siteHealth } from './services/siteHealth'
 import { keepQuietly } from './services/keepData'
 import { useBackup } from './stores/backup'
@@ -83,9 +84,8 @@ const showTabs = computed(() => showChrome.value && !ui.assistantOpen)
 watch(showTabs, (on) => document.documentElement.classList.toggle('has-tabbar', on), { immediate: true })
 
 onStorageQuota((msg) => ui.toast(msg, { tone: 'bad', ms: 9000 }))
-// Stored data that could not be opened at start-up (see stores/persist): said at once, and kept up.
-const startProblem = storageProblem()
-if (startProblem) ui.toast(startProblem, { tone: 'bad', ms: 60_000 })
+// Stored data that could not be opened, or site data blocked (see stores/persist): a notice that
+// stays (StorageTrouble, below), and the same on Settings › Data.
 
 // Keep the search field showing the query of the page on screen. (Two sources, each compared: one
 // getter returning a new array fired on every navigation, the gallery or the assistant opening
@@ -368,6 +368,7 @@ onCheckPassed(() => {
   <PullToRefresh />
   <!-- The site failing (services/siteHealth) comes first: the invitation to install waits meanwhile. -->
   <SiteTrouble v-if="showChrome && !viewerOpen" />
+  <StorageTrouble v-if="!viewerOpen" />
   <InstallNotice v-if="installPrompt.inviteOpen.value && route.name !== 'settings' && !viewerOpen && !(siteHealth.kind && !siteHealth.hidden)" floating />
   <Toasts />
   <ContextMenu />

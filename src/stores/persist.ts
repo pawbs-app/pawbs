@@ -39,6 +39,8 @@ let db: IDBDatabase | null = null
 let backend: 'indexeddb' | 'localstorage' | 'unavailable' = 'localstorage'
 export const storageBackend = () => backend
 let problem: string | null = null
+/** Nothing this tab does is kept: the browser refuses site data here, or the saved data did not open. */
+export const nothingKept = () => backend === 'unavailable'
 /** Why stored data could not be loaded at start-up, to tell the person (null when all is well). */
 export const storageProblem = () => problem
 
@@ -130,6 +132,31 @@ function timeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 // ---------- localStorage (before 1.6.1, and the fallback) ----------
+/** Whether localStorage takes a write here (blocked site data throws; a full one still counts). */
+function localWritable(): boolean {
+  try {
+    localStorage.setItem(PREFIX + '@probe', '1')
+    localStorage.removeItem(PREFIX + '@probe')
+    return true
+  } catch (e) {
+    return isQuota(e)
+  }
+}
+
+/** The saved data did not open at start: asked again in the background, with growing pauses, and
+    the page reloads once it opens (nothing was kept meanwhile, so nothing is lost by it). */
+function reopenLater(wait = 3000) {
+  window.setTimeout(async () => {
+    try {
+      const d = await timeout(openDb(), 10_000)
+      await timeout(readAll(d), 10_000)
+      d.close()
+      location.reload()
+    } catch {
+      reopenLater(Math.min(wait * 2, 60_000))
+    }
+  }, wait)
+}
 function readLocal(): Map<string, string> {
   const out = new Map<string, string>()
   try {
@@ -217,10 +244,17 @@ export async function initStorage(): Promise<void> {
       // starting from the stale (emptied) localStorage and writing over the real data later.
       mem = new Map()
       backend = 'unavailable'
-      problem = 'Your saved data could not be opened this time: reload pawbs. Nothing is saved until then.'
-    } else {
+      problem = 'Your saved data could not be opened yet: pawbs keeps trying and reloads once it opens. Nothing is saved until then.'
+      reopenLater()
+    } else if (localWritable()) {
       mem = readLocal()
       backend = 'localstorage'
+    } else {
+      // Site data blocked for this address (a browser setting, or a private mode that allows none):
+      // pawbs still runs, and says that nothing will be kept rather than seeming to save.
+      mem = new Map()
+      backend = 'unavailable'
+      problem = 'Nothing will be kept: this browser does not let pawbs store data on this address. Allow site data (cookies and site data) for it, then reload.'
     }
   }
   // Changes other tabs announced while this one was loading.

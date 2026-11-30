@@ -28,7 +28,7 @@ import { useCollections } from '@/stores/collections'
 import { useHidden, type HiddenPost } from '@/stores/hidden'
 import { useTagCache } from '@/stores/tagcache'
 import { useUi } from '@/stores/ui'
-import { allKeys, clearAll, removeKey, storageBackend, storageBytes, vaultMeta } from '@/stores/persist'
+import { allKeys, clearAll, nothingKept, removeKey, storageBackend, storageBytes, storageProblem, vaultMeta } from '@/stores/persist'
 import PrivacySettings from '@/components/PrivacySettings.vue'
 import DisguiseSettings from '@/components/DisguiseSettings.vue'
 import { useLayout } from '@/composables/layout'
@@ -972,7 +972,8 @@ void DEFAULT_SETTINGS
             <dt>Collections</dt>
             <dd class="tabular">{{ collections.count }}</dd>
             <dt>Storage used</dt>
-            <dd class="tabular">{{ formatBytes(bytes) }} <span v-if="limited" class="faint">of ≈5 MB</span></dd>
+            <dd v-if="nothingKept()" class="bad">{{ storageProblem() }}</dd>
+            <dd v-else class="tabular">{{ formatBytes(bytes) }} <span v-if="limited" class="faint">of ≈5 MB</span></dd>
             <template v-if="kept !== null">
               <dt>Kept by the browser</dt>
               <dd>
