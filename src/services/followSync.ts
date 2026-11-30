@@ -274,6 +274,8 @@ export async function countSynced(fs: Follow[], cap: number, shown: (p: Post) =>
       complete = true
       break
     }
+    // Every follow settled already (read back past its last seen post, or past the cap): no more pages.
+    if ([...counts].every(([f, c]) => f.lastSeen >= lowest - 1 || c.fresh >= cap)) break
     page = `b${lowest}`
   }
   for (const [f, c] of counts) {

@@ -53,6 +53,8 @@ export async function countGrouped(fs: Follow[], cap: number, shown: (p: Post) =
         complete = true
         break
       }
+      // Every follow of the group settled already: no more pages.
+      if ([...counts].every(([f, c]) => f.lastSeen >= lowest - 1 || c.fresh >= cap)) break
       page = `b${lowest}`
     }
     for (const [f, c] of counts) {
