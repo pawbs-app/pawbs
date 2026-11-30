@@ -36,8 +36,9 @@ const loading = ref(false)
 
 /** Counted up by Retry (and by pulling down): the comparison is asked for again. */
 const again = ref(0)
+// Each source compared on its own (a new array each time fired at every gallery step).
 watch(
-  () => [route.name, sourceId.value, sites.scope, settings.s.blockFlash, again.value] as const,
+  [() => route.name, sourceId, () => sites.scope, () => settings.s.blockFlash, again],
   async ([name, id, , block]) => {
     if (name !== 'similar') return
     // (No such post number: said as for a post the site does not have, not as "nothing similar".)

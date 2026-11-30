@@ -87,9 +87,11 @@ onStorageQuota((msg) => ui.toast(msg, { tone: 'bad', ms: 9000 }))
 const startProblem = storageProblem()
 if (startProblem) ui.toast(startProblem, { tone: 'bad', ms: 60_000 })
 
-// Keep the search field showing the query of the page on screen.
+// Keep the search field showing the query of the page on screen. (Two sources, each compared: one
+// getter returning a new array fired on every navigation, the gallery or the assistant opening
+// included, and wiped what was being typed.)
 watch(
-  () => [route.name, route.query.q] as const,
+  [() => route.name, () => route.query.q],
   ([name, q]) => {
     // Elsewhere it is empty: a search left there from another page read as this page's query.
     ui.searchText = name === 'posts' && typeof q === 'string' ? q : ''

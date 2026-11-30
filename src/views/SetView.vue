@@ -63,8 +63,10 @@ function openFeed(s: PostSet, at: string) {
 
 /** Counted up by Retry: the page loads again. */
 const again = ref(0)
+// Each source compared on its own: a getter returning a new array fired on every navigation (the
+// gallery opening or closing reset the set mid-browse).
 watch(
-  () => [route.name, route.params.id, sites.scope, settings.s.blockFlash, settings.s.defaultFilter, again.value] as const,
+  [() => route.name, () => route.params.id, () => sites.scope, () => settings.s.blockFlash, () => settings.s.defaultFilter, again],
   async ([name, id]) => {
     if (name !== 'set') return
     const sid = Number(id)
