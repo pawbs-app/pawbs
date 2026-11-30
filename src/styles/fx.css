@@ -138,6 +138,28 @@
     opacity: 0;
   }
 }
+/* The viewer's frame locking on (Viewer.vue: .frame > i): each bright arm, half a side long, draws
+   back to the corner bracket's 18px (36 over the frame's side, --fw or --fh) and fades. */
+@keyframes fx-arm-x {
+  from {
+    transform: none;
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(calc(36 / var(--fw, 36)));
+    opacity: 0;
+  }
+}
+@keyframes fx-arm-y {
+  from {
+    transform: none;
+    opacity: 1;
+  }
+  to {
+    transform: scaleY(calc(36 / var(--fh, 36)));
+    opacity: 0;
+  }
+}
 @keyframes fx-track {
   from {
     outline-color: rgba(255, 255, 255, 0.9);
@@ -209,9 +231,15 @@
       fx-lock calc(0.36s * var(--fx-speed, 1)) calc(0.22s * var(--fx-speed, 1)) cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
 
-  /* the viewer's frame locks on once the picture has landed */
-  :root:not([data-fx='off']) .frame.rv-brackets {
-    animation: fx-lock calc(0.42s * var(--fx-speed, 1)) calc(0.3s * var(--fx-speed, 1)) cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  /* the viewer's frame locks on once the picture has landed: its arms, not its own brackets (their
+     size and colour are painted by the page at every frame, and the zoom is still ending then) */
+  :root:not([data-fx='off']) .viewer .frame > :is(.t, .b)::before,
+  :root:not([data-fx='off']) .viewer .frame > :is(.t, .b)::after {
+    animation: fx-arm-x calc(0.42s * var(--fx-speed, 1)) calc(0.3s * var(--fx-speed, 1)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  :root:not([data-fx='off']) .viewer .frame > :is(.l, .r)::before,
+  :root:not([data-fx='off']) .viewer .frame > :is(.l, .r)::after {
+    animation: fx-arm-y calc(0.42s * var(--fx-speed, 1)) calc(0.3s * var(--fx-speed, 1)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
   /* a thumbnail under the pointer */
   :root:not([data-fx='off']) .thumb:hover::after,
@@ -280,10 +308,8 @@ html.is-zooming .viewer > :not(.body),
 html.is-zooming .viewer .body > :not(.stage) {
   animation: fx-in calc(0.3s * var(--fx-speed, 1)) ease-out backwards;
 }
-html.is-zooming .viewer .frame.rv-brackets {
-  animation:
-    fx-lock calc(0.42s * var(--fx-speed, 1)) calc(0.3s * var(--fx-speed, 1)) cubic-bezier(0.2, 0.8, 0.2, 1) backwards,
-    fx-in calc(0.3s * var(--fx-speed, 1)) ease-out backwards;
+html.is-zooming .viewer .frame {
+  animation: fx-in calc(0.3s * var(--fx-speed, 1)) ease-out backwards;
 }
 html.is-zoom-wait .viewer .media.cur {
   visibility: hidden;

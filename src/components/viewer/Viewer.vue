@@ -2233,7 +2233,19 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
           </div>
         </div>
 
-        <div v-if="post" class="frame rv-brackets" :style="{ width: Math.min(disp.w, stageW) - 20 + 'px', height: Math.min(disp.h, stageH) - 20 + 'px' }"></div>
+        <!-- Its four children carry the lock-on's arms (see .frame > i); --fw and --fh give them its size. -->
+        <div
+          v-if="post"
+          class="frame rv-brackets"
+          :style="{
+            width: Math.min(disp.w, stageW) - 20 + 'px',
+            height: Math.min(disp.h, stageH) - 20 + 'px',
+            '--fw': Math.max(36, Math.min(disp.w, stageW) - 20),
+            '--fh': Math.max(36, Math.min(disp.h, stageH) - 20),
+          }"
+        >
+          <i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i>
+        </div>
       </div>
 
       <template v-if="!scrollable && list.length > 1 && !touchInput">
@@ -2624,6 +2636,71 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
   --bs: 18px;
   pointer-events: none;
   transition: opacity 0.3s;
+}
+/* The lock-on (styles/fx.css: fx-arm-x, fx-arm-y): a bright arm over each half of each side, the
+   four sides meeting as a full outline, drawn back to the corners (to the brackets' 18px, see --bs)
+   and fading there over the frame's own brackets. Scales and opacity only, which the compositor
+   animates on its own: the zoom is ending under it. Not shown otherwise. */
+.frame > i {
+  position: absolute;
+  inset: 0;
+}
+.frame > i::before,
+.frame > i::after {
+  content: '';
+  position: absolute;
+  background: var(--text);
+  opacity: 0;
+}
+.frame > :is(.t, .b)::before,
+.frame > :is(.t, .b)::after {
+  width: 50%;
+  height: 1px;
+}
+.frame > :is(.l, .r)::before,
+.frame > :is(.l, .r)::after {
+  width: 1px;
+  height: 50%;
+}
+.frame > .t::before {
+  left: 0;
+  top: 0;
+  transform-origin: left;
+}
+.frame > .t::after {
+  right: 0;
+  top: 0;
+  transform-origin: right;
+}
+.frame > .b::before {
+  left: 0;
+  bottom: 0;
+  transform-origin: left;
+}
+.frame > .b::after {
+  right: 0;
+  bottom: 0;
+  transform-origin: right;
+}
+.frame > .l::before {
+  left: 0;
+  top: 0;
+  transform-origin: top;
+}
+.frame > .l::after {
+  left: 0;
+  bottom: 0;
+  transform-origin: bottom;
+}
+.frame > .r::before {
+  right: 0;
+  top: 0;
+  transform-origin: top;
+}
+.frame > .r::after {
+  right: 0;
+  bottom: 0;
+  transform-origin: bottom;
 }
 .viewer.is-zoomed .frame {
   display: none;
