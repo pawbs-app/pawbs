@@ -16,8 +16,19 @@ export const useHistory = defineStore('history', () => {
   const scope = computed(() => sites.dataScope) // e621 and e926: one set (stores/sites)
   const items = persistentScoped<Snapshot[]>(scope, 'viewed', () => [])
   const posts = shallowRef<Post[]>([])
+  // Each stored copy is made a post once (by the copy itself: a viewed post replaces only its own),
+  // not all 300 again every time a post is viewed.
+  const built = new WeakMap<Snapshot, Post>()
+  const postOf = (s: Snapshot) => {
+    let p = built.get(s)
+    if (!p) {
+      p = fromSnapshot(s)
+      built.set(s, p)
+    }
+    return p
+  }
   // (On e926, only the safe ones of a history shared with e621.)
-  watch([items, () => sites.sfw], ([list]) => (posts.value = list.filter((s) => sites.shows(s.r)).map(fromSnapshot)), { immediate: true, deep: true })
+  watch([items, () => sites.sfw], ([list]) => (posts.value = list.filter((s) => sites.shows(s.r)).map(postOf)), { immediate: true, deep: true })
 
   /* Seen: every post opened in the gallery, newest first, kept longer than the history itself. A list
      hides only the posts seen before it was entered (`before`, set by markListStart): one opened

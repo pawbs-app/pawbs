@@ -335,7 +335,8 @@ function loadAhead() {
     .filter((a) => a.url)
   want(group, [...asked(onScreen, 9), ...asked(lastAhead.map((a) => a.url), 10)], { measure: false })
 }
-const onScroll = () => scheduleAhead()
+// (A kept page out of sight schedules nothing: its own scroll events are the page on screen's.)
+const onScroll = () => shown && scheduleAhead()
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('resize', onResize, { passive: true })
@@ -416,6 +417,7 @@ watch(
 )
 
 // Spatial arrow-key navigation between thumbnails.
+const spotOf = computed(() => new Map(spots.value.map((s) => [s.post.id, s])))
 function move(dir: 'left' | 'right' | 'up' | 'down') {
   const el = root.value
   if (!el) return false
@@ -432,8 +434,14 @@ function move(dir: 'left' | 'right' | 'up' | 'down') {
   const cy = r.top + r.height / 2
   let best: HTMLElement | null = null
   let bestScore = Infinity
+  // Only thumbnails near this one are measured (the layout knows where each row is): reading every
+  // thumbnail's box on each key press cost hundreds of layout reads on a long list.
+  const gridTop = el.getBoundingClientRect().top
+  const near = innerHeight * 2
   for (const t of thumbs) {
     if (t === cur) continue
+    const s = spotOf.value.get(Number(t.dataset.id))
+    if (s && (gridTop + s.bottom < cy - near || gridTop + s.top > cy + near)) continue
     const q = t.getBoundingClientRect()
     const tx = q.left + q.width / 2
     const ty = q.top + q.height / 2

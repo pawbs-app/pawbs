@@ -947,6 +947,8 @@ document.addEventListener('visibilitychange', onVisible)
 
 // ---------- notes ----------
 const notes = ref<Note[]>([])
+// Rendered once per post's notes, not at every render (each zoom frame included).
+const noteHtml = computed(() => new Map(notes.value.map((n) => [n.id, renderDText(n.body, sites.origin)])))
 watch(
   () => [post.value?.id, post.value?.hasNotes, S.value.showNotes] as const,
   async ([id, has, show]) => {
@@ -2216,7 +2218,7 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
                 class="note"
                 :style="{ left: n.x * disp.scale + 'px', top: n.y * disp.scale + 'px', width: n.width * disp.scale + 'px', height: n.height * disp.scale + 'px' }"
               >
-                <div class="note-body dtext" v-html="renderDText(n.body, sites.origin)"></div>
+                <div class="note-body dtext" v-html="noteHtml.get(n.id)"></div>
               </div>
             </div>
             </template>

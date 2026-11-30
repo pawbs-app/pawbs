@@ -1,5 +1,6 @@
 /* Opening and closing the viewer. Opening pushes a history entry (so Back closes it); stepping
    between posts replaces it; closing goes back when that entry is ours. */
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Post } from '@/api/types'
 import { morph, thumbPicture, viewerPicture } from '@/services/zoomFx'
@@ -10,9 +11,15 @@ export function useViewerNav() {
   const router = useRouter()
   const route = useRoute()
 
+  // A thumbnail's link: one address per list, with the post's number put in (resolving it per
+  // thumbnail on every navigation cost a router.resolve for each of hundreds of posts).
+  const MARK = 'POSTNUMBER'
+  const base = computed(() => {
+    const { post: _shown, ...rest } = route.query
+    return router.resolve({ path: route.path, query: { ...rest, post: MARK } }).href
+  })
   function hrefFor(p: Post): string {
-    const r = router.resolve({ path: route.path, query: { ...route.query, post: String(p.id) } })
-    return r.href
+    return base.value.replace(MARK, String(p.id))
   }
 
   /** Opens a post; its thumbnail, when on screen, zooms into the viewer (services/zoomFx). */

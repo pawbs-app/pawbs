@@ -66,6 +66,8 @@ const descOpen = ref(false)
 
 // comments
 const comments = ref<Comment[] | null>(null)
+// Rendered once per load, not at every render.
+const commentHtml = computed(() => new Map((comments.value ?? []).map((c) => [c.id, renderDText(c.body, sites.origin)])))
 const commentsLoading = ref(false)
 const commentsError = ref<string | null>(null)
 // Answers are applied only while the same post is shown (the panel stays as the viewer steps).
@@ -339,7 +341,7 @@ void router
       <ul v-if="comments?.length" class="comments">
         <li v-for="c in comments" :key="c.id">
           <div class="chead readout"><b>{{ c.creatorName }}</b> // {{ relativeTime(c.createdAt) }} // {{ c.score >= 0 ? '+' : '' }}{{ c.score }}</div>
-          <div class="dtext" @click="onDescClick" v-html="renderDText(c.body, sites.origin)"></div>
+          <div class="dtext" @click="onDescClick" v-html="commentHtml.get(c.id)"></div>
         </li>
       </ul>
     </section>
