@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, watch } from 'vue'
 import { persistentScoped } from './persist'
 import { useSites } from './sites'
-import { fromSnapshot, toSnapshot, type Snapshot } from '@/api/snapshot'
+import { fromSnapshot, mergeSnapshot, postHasFiles, sameSnapshot, snapshotHasFiles, toSnapshot, type Snapshot } from '@/api/snapshot'
 import type { Post } from '@/api/types'
 
 export interface Collection {
@@ -143,23 +143,31 @@ export const useCollections = defineStore('collections', () => {
     })
   }
 
-  /** Newer data for a post seen again (fresh URLs, score, tags) updates its copies. */
+  /** Newer data for a post seen again (fresh URLs, score, tags, rating) updates its copies. A copy that
+      came without files keeps the stored ones (api/snapshot mergeSnapshot). */
   function refresh(post: Post) {
     if (post.partial || !memberOf.value.has(post.id)) return
-    const next = toSnapshot(post)
+    const fresh = toSnapshot(post)
     let changed = false
     const lists = list.value.map((c) => {
       const i = c.items.findIndex((s) => s.i === post.id)
       if (i < 0) return c
       const old = c.items[i]
-      if (old.f === next.f && old.sc === next.sc && old.fc === next.fc && old.t === next.t) return c
+      const next = mergeSnapshot(old, fresh)
+      if (sameSnapshot(old, next)) return c
       changed = true
       const items = [...c.items]
-      items[i] = { ...next, a: old.a }
+      items[i] = next
       return { ...c, items }
     })
     if (changed) list.value = lists
   }
 
-  return { list, count, byId, collectionsOf, postsOf, holding, create, edit, remove, restore, add, take, putBack, refresh }
+  /** A post seen with its files (a list, an import) mends stored copies that have none. */
+  function repair(post: Post) {
+    if (!memberOf.value.has(post.id) || !postHasFiles(post)) return
+    if (list.value.some((c) => c.items.some((s) => s.i === post.id && !snapshotHasFiles(s)))) refresh(post)
+  }
+
+  return { list, count, byId, collectionsOf, postsOf, holding, create, edit, remove, restore, add, take, putBack, refresh, repair }
 })

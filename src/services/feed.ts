@@ -5,6 +5,8 @@ import { ref, shallowRef, watch, type Ref, type ShallowRef } from 'vue'
 import type { Post } from '@/api/types'
 import { getFavorites, searchPosts } from '@/api/endpoints'
 import { useSites } from '@/stores/sites'
+import { useFavorites } from '@/stores/favorites'
+import { useCollections } from '@/stores/collections'
 import { hasOrder, tokenize, withDefaultFilter } from '@/query/syntax'
 import { Priority, rememberMediaHost } from '@/api/client'
 
@@ -81,6 +83,7 @@ export function createFeed(key: string, title: string, loader: Loader): Feed {
         if (fresh.length) {
           posts.value = [...posts.value, ...fresh]
           rememberMediaHost(fresh[0].previewUrl ?? fresh[0].fileUrl)
+          mendStored(fresh)
         }
         page++
         if (first) loadedAt.value = Date.now()
@@ -195,6 +198,16 @@ export function mergedFeed(queries: string[], opts: SearchOptions): Feed {
     const posts = [...byId.values()].filter((p) => p.id >= floor).sort((a, b) => b.id - a.id)
     return { posts, done: floor === 0 }
   })
+}
+
+/** Posts seen with their files mend the stored copies (favourites, collections) that lost theirs. */
+function mendStored(list: Post[]) {
+  const favorites = useFavorites()
+  const collections = useCollections()
+  for (const p of list) {
+    favorites.repair(p)
+    collections.repair(p)
+  }
 }
 
 /** A list kept elsewhere (favourites, history, a sorted pool) exposed as a feed that follows it. */

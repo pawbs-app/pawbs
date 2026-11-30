@@ -3,7 +3,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { persistentScoped } from './persist'
 import { useSites } from './sites'
 import { useSettings } from './settings'
-import { fromSnapshot, toSnapshot, type Snapshot } from '@/api/snapshot'
+import { fromSnapshot, mergeSnapshot, toSnapshot, type Snapshot } from '@/api/snapshot'
 import type { Post } from '@/api/types'
 
 const MAX = 300
@@ -36,7 +36,11 @@ export const useHistory = defineStore('history', () => {
     if (useSettings().s.pauseHistory) return
     if (seen.value[0] !== post.id) seen.value = [post.id, ...seen.value.filter((i) => i !== post.id)].slice(0, SEEN_MAX)
     if (items.value[0]?.i === post.id) return
-    const snap = toSnapshot(post, false)
+    // A copy that came without files keeps the ones stored before (api/snapshot mergeSnapshot).
+    const before = items.value.find((s) => s.i === post.id)
+    const snap = before ? mergeSnapshot(before, toSnapshot(post, false)) : toSnapshot(post, false)
+    delete snap.t
+    delete snap.c
     snap.a = Date.now()
     items.value = [snap, ...items.value.filter((s) => s.i !== post.id)].slice(0, MAX)
   }

@@ -5,7 +5,7 @@ import { useSites } from './sites'
 import { useSettings } from './settings'
 import { useUi } from './ui'
 import { useVotes } from './votes'
-import { fromSnapshot, toSnapshot, type Snapshot } from '@/api/snapshot'
+import { fromSnapshot, mergeSnapshot, postHasFiles, sameSnapshot, snapshotHasFiles, toSnapshot, type Snapshot } from '@/api/snapshot'
 import type { Post } from '@/api/types'
 import { addRemoteFavorite, removeRemoteFavorite } from '@/api/endpoints'
 
@@ -125,13 +125,20 @@ export const useFavorites = defineStore('favorites', () => {
     return true
   }
 
-  /** Add many (import), keeping existing entries; returns how many were new. */
+  /** Add many (import), keeping existing entries; returns how many were new. An entry already here
+      that lost its files is repaired from the imported copy. */
   function addMany(list: Post[]): number {
     let n = 0
     const now = Date.now()
     const fresh: Snapshot[] = []
+    const taken = new Set<number>()
     for (const p of list) {
-      if (ids.value.has(p.id) || fresh.some((f) => f.i === p.id)) continue
+      if (ids.value.has(p.id)) {
+        repair(p)
+        continue
+      }
+      if (taken.has(p.id)) continue
+      taken.add(p.id)
       const s = toSnapshot(p)
       s.a = now - n
       fresh.push(s)
@@ -141,16 +148,26 @@ export const useFavorites = defineStore('favorites', () => {
     return n
   }
 
-  /** Refresh stored copies with newer data (URLs, scores) when a post is seen again. */
+  /** Refresh stored copies with newer data (URLs, scores, tags, rating) when a post is seen again. A
+      copy that came without files keeps the stored ones (api/snapshot mergeSnapshot). */
   function refresh(post: Post) {
+    if (post.partial || !ids.value.has(post.id)) return
     const idx = items.value.findIndex((s) => s.i === post.id)
-    if (idx < 0 || post.partial) return
+    if (idx < 0) return
     const old = items.value[idx]
-    const next = toSnapshot(post)
-    next.a = old.a
-    if (old.f === next.f && old.sc === next.sc && old.fc === next.fc && old.t === next.t) return
+    const next = mergeSnapshot(old, toSnapshot(post))
+    if (sameSnapshot(old, next)) return
     items.value[idx] = next
-    cache.set(post.id, post)
+    // The grid shows the fresh post when it has its files; otherwise the merged copy, rebuilt.
+    if (postHasFiles(post)) cache.set(post.id, post)
+    else cache.delete(post.id)
+  }
+
+  /** A post seen with its files (a list, an import) mends a stored copy that has none. */
+  function repair(post: Post) {
+    if (!ids.value.has(post.id) || !postHasFiles(post)) return
+    const old = items.value.find((s) => s.i === post.id)
+    if (old && !snapshotHasFiles(old)) refresh(post)
   }
 
   function clear() {
@@ -158,5 +175,5 @@ export const useFavorites = defineStore('favorites', () => {
     cache.clear()
   }
 
-  return { items, posts, ids, count, has, isSaved, add, remove, toggle, addMany, refresh, clear }
+  return { items, posts, ids, count, has, isSaved, add, remove, toggle, addMany, refresh, repair, clear }
 })

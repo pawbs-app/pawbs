@@ -178,7 +178,7 @@ onBeforeUnmount(stopScrub)
         @load="onLoad"
         @error="onError"
       />
-      <span v-else class="missing">{{ post.deleted ? 'Deleted' : post.kind === 'flash' ? 'Flash' : 'No preview' }} // #{{ post.id }}</span>
+      <span v-else class="missing">{{ post.deleted ? 'Deleted' : post.kind === 'flash' ? 'Flash' : post.fileUrl || post.sampleUrl ? 'No preview' : 'Unavailable' }} // #{{ post.id }}</span>
       <video
         v-if="scrub"
         ref="scrubEl"

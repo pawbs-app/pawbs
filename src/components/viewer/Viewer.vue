@@ -11,6 +11,7 @@ import PoolNav from './PoolNav.vue'
 import LoadingPole from '../LoadingPole.vue'
 import type { Note, Post, VideoSource } from '@/api/types'
 import { getNotes, getPost } from '@/api/endpoints'
+import { withStoredFiles } from '@/api/snapshot'
 import { ApiError, Priority, rememberMediaHost } from '@/api/client'
 import { useGallery } from '@/stores/gallery'
 import { useSettings, type DoubleTap } from '@/stores/settings'
@@ -146,10 +147,12 @@ watch(
         loadError.value = e instanceof ApiError && e.status === 404 ? 'This post does not exist or is hidden from this account.' : (e as Error).message
       }
     } else if (known.partial && !full.value.has(id)) {
-      // Stored copies (favourites, history) lack descriptions and sources: fetch the rest quietly.
+      // Stored copies (favourites, history) lack descriptions and sources: fetch the rest quietly. An
+      // answer without files (withheld from guests, deleted since) keeps the stored copy's files.
       getPost(id, { priority: Priority.Viewer })
-        .then((p) => {
-          if (!p) return
+        .then((fresh) => {
+          if (!fresh) return
+          const p = withStoredFiles(fresh, known)
           const m = new Map(full.value)
           m.set(id, p)
           full.value = m
@@ -2174,7 +2177,11 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
                       ? 'Browsers no longer run Flash. Open the file to keep it or play it elsewhere.'
                       : mainFailed
                         ? 'The file host did not deliver the image.'
-                        : 'The site does not give this file to guests, or it was deleted.'
+                        : post.deleted
+                          ? 'This post was deleted on the site.'
+                          : sites.hasAccount
+                            ? 'The site does not give this file to this account, or it was deleted.'
+                            : 'The site gives this file to signed-in accounts only, or it was deleted.'
                   }}
                 </p>
                 <div class="row">

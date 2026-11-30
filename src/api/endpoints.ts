@@ -119,9 +119,40 @@ export async function getFavorites(p: PageRequest = {}): Promise<Post[]> {
   return normalizePostList(body, site().url)
 }
 
+/** One post. Signed in, a post the site withholds from guests is asked again with the account, like a
+    search page (searchPosts): links, parents, `post #123` and `?post=` show its file too. */
 export async function getPost(id: number, opts: { priority?: Priority; auth?: boolean; signal?: AbortSignal } = {}): Promise<Post | null> {
-  const body = await req<unknown>(`/posts/${id}.json`, { priority: opts.priority ?? Priority.Viewer, auth: opts.auth, signal: opts.signal, ttl: 60_000 })
-  return normalizeSinglePost(body, site().url)
+  const url = site().url
+  const path = `/posts/${id}.json`
+  const forFiles = opts.auth === undefined && useSites().hasAccount && !(siteHealth.kind === 'auth' && siteHealth.site === url)
+  const ro: RequestOptions = {
+    priority: opts.priority ?? Priority.Viewer,
+    auth: opts.auth ?? ((forFiles && withheldFromGuests.has(url)) || undefined),
+    signal: opts.signal,
+    ttl: 60_000,
+  }
+  let post: Post | null
+  try {
+    post = normalizeSinglePost(await req<unknown>(path, ro), url)
+  } catch (e) {
+    if (opts.auth === undefined && ro.auth && refusedKey(e)) {
+      withheldFromGuests.delete(url)
+      return normalizeSinglePost(await req<unknown>(path, { ...ro, auth: false }), url)
+    }
+    throw e
+  }
+  const sent = ro.auth ?? useSettings().s.sendAccountAlways
+  if (!sent && forFiles && post && !post.fileUrl && !post.deleted) {
+    try {
+      const full = normalizeSinglePost(await req<unknown>(path, { ...ro, auth: true }), url)
+      if (full?.fileUrl) withheldFromGuests.add(url)
+      return full ?? post
+    } catch (e) {
+      if (refusedKey(e)) return post
+      throw e
+    }
+  }
+  return post
 }
 
 export async function getPopular(date: string, scale: 'day' | 'week' | 'month', signal?: AbortSignal): Promise<Post[]> {

@@ -58,6 +58,62 @@ export function toSnapshot(p: Post, withTags = true): Snapshot {
   return s
 }
 
+/** Whether a copy holds any picture or video address (none: withheld from guests, deleted, purged). */
+export const snapshotHasFiles = (s: Snapshot) => !!(s.f || s.s || s.p || s.v?.length)
+export const postHasFiles = (p: Post) => !!(p.fileUrl || p.sampleUrl || p.previewUrl || p.videos.length)
+
+/** A fresh copy of a post over a stored one. The site answers without files when it withholds a post
+    from guests or once it is deleted: the stored addresses are kept then, never traded for none (the
+    entry would lose its picture for good). Tags are kept when the fresh copy has none (history copies
+    leave them out). The date it was added stays. */
+export function mergeSnapshot(old: Snapshot, next: Snapshot): Snapshot {
+  const out: Snapshot = { ...next }
+  if (old.a !== undefined) out.a = old.a
+  if (!snapshotHasFiles(next) && snapshotHasFiles(old)) {
+    const { m, x, w, h, z, d, f, s, sw, sh, p, pw, ph, v } = old
+    Object.assign(out, { m, x, w, h, z, d, f, s, sw, sh, p, pw, ph })
+    if (v) out.v = v
+    else delete out.v
+  }
+  if (out.t === undefined && old.t !== undefined) {
+    out.t = old.t
+    if (old.c) out.c = old.c
+  }
+  return out
+}
+
+/** Same content, whatever the order of the fields (copies from backups and older versions). */
+export function sameSnapshot(a: Snapshot, b: Snapshot): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Snapshot>
+  for (const k of keys) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) return false
+  return true
+}
+
+/** A fresh post that came without files, given the stored copy's files (see mergeSnapshot). */
+export function withStoredFiles(fresh: Post, stored: Post): Post {
+  if (postHasFiles(fresh) || !postHasFiles(stored)) return fresh
+  return markRaw({
+    ...fresh,
+    md5: stored.md5 || fresh.md5,
+    ext: stored.ext,
+    kind: stored.kind,
+    size: stored.size,
+    width: stored.width,
+    height: stored.height,
+    duration: stored.duration,
+    fileUrl: stored.fileUrl,
+    sampleUrl: stored.sampleUrl,
+    sampleAltUrl: stored.sampleAltUrl,
+    sampleWidth: stored.sampleWidth,
+    sampleHeight: stored.sampleHeight,
+    previewUrl: stored.previewUrl,
+    previewAltUrl: stored.previewAltUrl,
+    previewWidth: stored.previewWidth,
+    previewHeight: stored.previewHeight,
+    videos: stored.videos,
+  })
+}
+
 export function fromSnapshot(s: Snapshot): Post {
   // Stored copies come back from this browser's storage, but also from backup files and other
   // devices: addresses are web addresses or nothing (they become links and downloads), lists are lists.
