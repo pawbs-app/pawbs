@@ -115,18 +115,17 @@ export async function syncFollows(opts: { retry?: boolean } = {}): Promise<SyncR
 
   // 1. Unfollowed here by the person: removed from the account (the only removal there is), unless
   //    followed again since. One at a time; what is left after a failure waits for the next sync.
+  //    The live list, not a copy: a tag unfollowed while another is being removed joins it and goes
+  //    in turn (a copy written back dropped it, and the pull below then followed it again).
   let removed = 0
-  const pending = [...(st.pending ?? [])]
-  while (pending.length) {
-    const t = pending[0]
+  for (let t = follows.sync.pending?.[0]; t !== undefined; t = follows.sync.pending?.[0]) {
     const id = remote.get(t)
     if (id != null && !followed().has(t)) {
       await unsubscribeTag(id)
       remote.delete(t)
       removed++
     }
-    pending.shift()
-    st.pending = [...pending]
+    follows.sync.pending = (follows.sync.pending ?? []).filter((x) => x !== t)
   }
   // 2. Tags on both sides already: linked. A synced tag gone from the account: marked, kept, and
   //    asked about (Following); back on the account, unmarked.
@@ -144,9 +143,11 @@ export async function syncFollows(opts: { retry?: boolean } = {}): Promise<SyncR
   if (opts.retry) for (const f of plain) delete f.localOnly
   const toPush = plain.filter((f) => !remote.has(onAccount(f)) && !f.removedOnAccount && !f.localOnly)
   const { pushed, refused } = toPush.length ? await pushFollows(toPush, remote) : { pushed: 0, refused: 0 }
-  // 4. On the account and not followed here: followed here.
+  // 4. On the account and not followed here: followed here. Not the ones unfollowed here meanwhile,
+  //    still waiting to leave the account (the next sync removes them).
   const here = followed()
-  const pullTags = [...remote.keys()].filter((t) => !here.has(t))
+  const leaving = new Set(follows.sync.pending ?? [])
+  const pullTags = [...remote.keys()].filter((t) => !here.has(t) && !leaving.has(t))
   followFromAccount(pullTags)
   st.user = site.username
   st.at = Date.now()

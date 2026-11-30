@@ -66,17 +66,26 @@ export const useFollows = defineStore('follows', () => {
       later sign-ins keep whatever was chosen since. */
   const signedInBefore = persistent<string[]>('follows:signed-in', [])
   const syncing = ref(false)
+  /** Asked while a sync was running (a follow or unfollow meanwhile): one more once it ends. */
+  let again = false
   /** Sync now; resolves with what moved, or null when it failed (the reason in sync.error). */
   async function syncNow(retry = false): Promise<SyncReport | null> {
+    if (syncing.value) again = true
     if (syncing.value || !sync.value.on || !sites.hasAccount) return null
     syncing.value = true
+    let ok = false
     try {
-      return await syncFollows({ retry })
+      const r = await syncFollows({ retry })
+      ok = true
+      return r
     } catch (e) {
       sync.value.error = (e as Error).message || String(e)
       return null
     } finally {
       syncing.value = false
+      // (Not after a failure: the next change or start tries again, rather than a loop.)
+      if (again && ok) window.setTimeout(() => void syncNow(), 1000)
+      again = false
     }
   }
   /** Sync off: the follows stay as they are; turned on again later, both lists merge (nothing removed).
