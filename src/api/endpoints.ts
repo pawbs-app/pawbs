@@ -27,10 +27,18 @@ function site() {
   return ep
 }
 
+/** The site has just refused the account's key (services/siteHealth, until another key is entered). */
+const keyRefusedHere = () => siteHealth.kind === 'auth' && siteHealth.site === site().url
+
 function req<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const auth = opts.auth ?? useSettings().s.sendAccountAlways
+  // "The account with every request" (Settings › Sites) stops with a refused key: every search then
+  // failed with the refusal, where the guest's page and the notice saying why are what is wanted.
+  // Requests that need the account ask for it themselves (auth: true).
+  const auth = opts.auth ?? (useSettings().s.sendAccountAlways && !keyRefusedHere())
   return apiRequest<T>(site(), path, { ...opts, auth })
 }
+/** Whether a request with these options goes with the account. */
+const sendsAccount = (opts: RequestOptions) => opts.auth ?? (useSettings().s.sendAccountAlways && !keyRefusedHere())
 
 export interface PageRequest {
   /** A page number, or a cursor "b<id>" (below an id) / "a<id>" (above). */
@@ -77,12 +85,13 @@ export async function searchPosts(tags: string, p: PageRequest = {}): Promise<Po
     auth: own || (forFiles && withheldFromGuests.has(url)) || undefined,
   }
   let posts: Post[]
+  const withAccount = sendsAccount(opts) // (before: a refusal changes the answer)
   try {
     posts = normalizePostList(await req<unknown>('/posts.json', opts), url)
   } catch (e) {
-    // Sent with the account for its files alone, and the key refused: the page as guests see it,
-    // rather than none (the site's notice says why some files are missing).
-    if (!own && opts.auth && refusedKey(e)) {
+    // Sent with the account (for its files, or with every request) and the key refused: the page as
+    // guests see it, rather than none (the site's notice says why some files are missing).
+    if (!own && withAccount && refusedKey(e)) {
       withheldFromGuests.delete(url)
       return normalizePostList(await req<unknown>('/posts.json', { ...opts, auth: false }), url)
     }
@@ -92,8 +101,7 @@ export async function searchPosts(tags: string, p: PageRequest = {}): Promise<Po
   // off): posts the site withholds from guests came without their files, and would be left out. The
   // same page again with the account, as the site shows it to that account; and the next searches on
   // this site go with it straight away (most pages hold such posts once one has).
-  const sent = opts.auth ?? useSettings().s.sendAccountAlways
-  if (!sent && forFiles && posts.some((x) => !x.fileUrl && !x.deleted)) {
+  if (!withAccount && forFiles && posts.some((x) => !x.fileUrl && !x.deleted)) {
     try {
       const full = normalizePostList(await req<unknown>('/posts.json', { ...opts, auth: true }), url)
       withheldFromGuests.add(url)
@@ -132,17 +140,17 @@ export async function getPost(id: number, opts: { priority?: Priority; auth?: bo
     ttl: 60_000,
   }
   let post: Post | null
+  const withAccount = sendsAccount(ro) // (before: a refusal changes the answer)
   try {
     post = normalizeSinglePost(await req<unknown>(path, ro), url)
   } catch (e) {
-    if (opts.auth === undefined && ro.auth && refusedKey(e)) {
+    if (opts.auth === undefined && withAccount && refusedKey(e)) {
       withheldFromGuests.delete(url)
       return normalizeSinglePost(await req<unknown>(path, { ...ro, auth: false }), url)
     }
     throw e
   }
-  const sent = ro.auth ?? useSettings().s.sendAccountAlways
-  if (!sent && forFiles && post && !post.fileUrl && !post.deleted) {
+  if (!withAccount && forFiles && post && !post.fileUrl && !post.deleted) {
     try {
       const full = normalizeSinglePost(await req<unknown>(path, { ...ro, auth: true }), url)
       if (full?.fileUrl) withheldFromGuests.add(url)
