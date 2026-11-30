@@ -103,15 +103,26 @@ export function appRoute(href: string): string | null {
   }
 }
 
-/** A page of the app in a new tab, its route handed over through storage. */
-export function openTraceless(fullPath: string): void {
-  const id = `${Date.now()}-${crypto.getRandomValues(new Uint32Array(1))[0]}`
+/** Hand-overs never taken (a tab that did not open) hold a page's address in plain storage: cleared
+    after a minute, at every start and before each new one. */
+function sweepHandOvers() {
   try {
-    // (Hand-overs never taken, a tab that did not open: cleared after a minute by the next one.)
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i)
       if (k?.startsWith(OPEN) && Date.now() - Number(k.slice(OPEN.length).split('-')[0]) > 60_000) localStorage.removeItem(k)
     }
+  } catch {
+    /* no storage */
+  }
+}
+
+sweepHandOvers()
+
+/** A page of the app in a new tab, its route handed over through storage. */
+export function openTraceless(fullPath: string): void {
+  const id = `${Date.now()}-${crypto.getRandomValues(new Uint32Array(1))[0]}`
+  sweepHandOvers()
+  try {
     localStorage.setItem(`${OPEN}${id}`, fullPath)
   } catch {
     return void window.open(constantUrl(), '_blank', 'noopener')

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { persistent } from './persist'
+import { persistent, vaultMeta } from './persist'
 import { useSettings } from './settings'
 import { parseRange, tokenize, type Token } from '@/query/syntax'
 import type { Post } from '@/api/types'
@@ -177,8 +177,14 @@ export const useBlacklist = defineStore('blacklist', () => {
      session storage, so a reload keeps them off. */
   const OFF_KEY = 'ngg:blacklist-off'
   const off = ref(new Set<string>(readOff()))
+  // (With encryption on, in memory only: blacklist lines are not left readable outside the vault.)
+  const sealed = () => !!vaultMeta()
   function readOff(): string[] {
     try {
+      if (sealed()) {
+        sessionStorage.removeItem(OFF_KEY)
+        return []
+      }
       const v = JSON.parse(sessionStorage.getItem(OFF_KEY) ?? '[]')
       return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
     } catch {
@@ -191,7 +197,7 @@ export const useBlacklist = defineStore('blacklist', () => {
     else next.add(line)
     off.value = next
     try {
-      if (next.size) sessionStorage.setItem(OFF_KEY, JSON.stringify([...next]))
+      if (next.size && !sealed()) sessionStorage.setItem(OFF_KEY, JSON.stringify([...next]))
       else sessionStorage.removeItem(OFF_KEY)
     } catch {
       /* not kept past a reload */

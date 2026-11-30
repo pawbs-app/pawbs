@@ -3,6 +3,7 @@
    for a short while. Every request goes straight from the browser to the site's API. */
 
 import { backgroundAllowed, noteFailure, noteKeyRefused, noteOk } from '@/services/siteHealth'
+import { vaultMeta } from '@/stores/persist'
 
 export const APP_VERSION: string = __APP_VERSION__
 /* Who is asking, on every request (`_client`: a browser cannot set its User-Agent), with a way to reach
@@ -467,7 +468,21 @@ export function preconnect(url: string | null | undefined, kind: ConnKind = 'med
    with the API instead of after the first answer (the first thumbnails then skip a handshake). */
 const MEDIA_HOSTS_KEY = 'ngg:media-hosts'
 let currentSite = ''
+/* With encryption on, nothing readable is kept outside the vault: the hosts (they name the site and
+   its file servers) stay in memory only, and the copy left from before goes. */
+let memHosts: Record<string, string[]> | null = null
 function readHosts(): Record<string, string[]> {
+  if (vaultMeta()) {
+    if (!memHosts) {
+      memHosts = {}
+      try {
+        localStorage.removeItem(MEDIA_HOSTS_KEY)
+      } catch {
+        /* nothing to remove */
+      }
+    }
+    return memHosts
+  }
   try {
     return JSON.parse(localStorage.getItem(MEDIA_HOSTS_KEY) ?? '{}') ?? {}
   } catch {
@@ -487,6 +502,7 @@ export function rememberMediaHost(fileUrl: string | null | undefined) {
   const list = all[currentSite] ?? []
   if (list[0] === origin) return
   all[currentSite] = [origin, ...list.filter((o) => o !== origin)].slice(0, 3)
+  if (vaultMeta()) return void (memHosts = all)
   try {
     localStorage.setItem(MEDIA_HOSTS_KEY, JSON.stringify(all))
   } catch {

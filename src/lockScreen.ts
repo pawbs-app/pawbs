@@ -14,10 +14,24 @@ export async function unlockFirst(): Promise<void> {
   }
   const el = document.getElementById('app')
   if (!el) return
+  // The page the app was on stays out of the address bar while locked (it showed the last search),
+  // and comes back once unlocked. (The router has read it already: it opens there.)
+  const page = location.hash
+  const bare = location.pathname + location.search
+  if (page && page !== '#/') history.replaceState(history.state, '', bare + '#/')
+  // The router's scroll positions, kept in the tab's session storage, are named by the pages they are
+  // for (searches included): gone while locked. The router holds them in memory and writes them back
+  // once the app runs again.
+  try {
+    sessionStorage.removeItem('vue-router:scroll')
+  } catch {
+    /* no session storage */
+  }
   document.documentElement.classList.add('app-on', 'is-locked')
   await new Promise<void>((resolve) => {
     const screen = createApp(LockScreen, {
       onUnlocked: () => {
+        if (page && page !== '#/') history.replaceState(history.state, '', bare + page)
         screen.unmount()
         document.documentElement.classList.remove('is-locked')
         resolve()
