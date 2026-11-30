@@ -8,6 +8,7 @@ import { useVotes } from './votes'
 import { fromSnapshot, mergeSnapshot, postHasFiles, sameSnapshot, snapshotHasFiles, toSnapshot, type Snapshot } from '@/api/snapshot'
 import type { Post } from '@/api/types'
 import { addRemoteFavorite, removeRemoteFavorite } from '@/api/endpoints'
+import { ApiError, Priority } from '@/api/client'
 
 export const useFavorites = defineStore('favorites', () => {
   const sites = useSites()
@@ -46,35 +47,132 @@ export const useFavorites = defineStore('favorites', () => {
     return ids.value.has(id)
   }
 
-  /* The account's favourites follow, one request at a time per post, each sending the state at that
-     moment: saving and unsaving quickly sent both at once, and the site could apply them in the
-     wrong order (the post ended up saved here, not there, or the reverse). */
-  const remoteQueue = new Map<number, Promise<void>>()
+  /* The account's favourites follow through one outbox, sent one request at a time and below the
+     person's own requests: a bulk change of 300 posts held every search for minutes, and the site
+     takes an account's favourite changes one at a time anyway (four at once answered in ~6 s each).
+     Each entry holds the state wanted, so a quick toggle sends only the last one, and a change undone
+     before it went out cancels out (an Undo right after a bulk change sends nothing). "Too many
+     requests" waits and tries again. What still fails is said once, with Retry; the mark goes back to
+     what the account has, and the change is sent again at the next start. */
+  interface Change {
+    scope: string
+    id: number
+    add: boolean
+    /** What the account had before this change was asked for. */
+    from: boolean
+    tries: number
+  }
+  const outbox = new Map<string, Change>()
   const remoteSent = new Map<string, boolean>() // by site and post: what the account was last told
-  function syncRemote(id: number) {
-    const next = (remoteQueue.get(id) ?? Promise.resolve()).then(() => sendRemote(id))
-    remoteQueue.set(id, next)
-    void next.finally(() => {
-      if (remoteQueue.get(id) === next) remoteQueue.delete(id)
+  const inFlight = new Map<string, boolean>() // by site and post: what is being sent right now
+  /** Changes that did not reach the account, per site and for that account only: sent again at the
+      next start (or Retry). */
+  const unsent = persistentScoped<{ user: string; list: [number, boolean][] }>(
+    computed(() => sites.scope),
+    'fav-unsent',
+    () => ({ user: '', list: [] }),
+  )
+  const me = () => sites.active?.username.toLowerCase() ?? ''
+  let working = false
+  let failed: { c: Change; reason: string }[] = []
+  const syncing = () => sites.hasAccount && useSettings().s.syncRemoteFavorites
+
+  /** Ask for the account to have (add) or not have the post. */
+  function want(id: number, add: boolean) {
+    if (!sites.hasAccount) return
+    const scope = sites.scope
+    const key = `${scope}:${id}`
+    const queued = outbox.get(key)
+    if (queued) {
+      if (add === queued.from) outbox.delete(key) // undone before it was sent
+      else queued.add = add
+      return
+    }
+    // What the account will say once what is on its way lands (an Undo while the change it undoes is
+    // being sent must still go out after it).
+    const told = inFlight.has(key) ? inFlight.get(key) : remoteSent.get(key)
+    if (told === add) return // the account already says so
+    outbox.set(key, { scope, id, add, from: told ?? !add, tries: 0 })
+    void work()
+  }
+
+  async function work() {
+    if (working) return
+    working = true
+    try {
+      while (outbox.size) {
+        const [key, c] = outbox.entries().next().value as [string, Change]
+        outbox.delete(key)
+        // Another site in use since (another account): never sent to that one.
+        if (c.scope !== sites.scope || !sites.hasAccount) continue
+        inFlight.set(key, c.add)
+        try {
+          if (c.add) await addRemoteFavorite(c.id, Priority.Background)
+          else await removeRemoteFavorite(c.id, Priority.Background)
+          remoteSent.set(key, c.add)
+        } catch (e) {
+          const status = e instanceof ApiError ? e.status : 0
+          const msg = (e as Error).message
+          // Already in / not in the account's favourites: that is the state wanted.
+          if (status === 404 || status === 422 || /already|not found/i.test(msg)) {
+            remoteSent.set(key, c.add)
+            continue
+          }
+          if ((status === 429 || status === 503) && c.tries < 3) {
+            await new Promise((r) => setTimeout(r, 2000 * (c.tries + 1)))
+            if (!outbox.has(key)) outbox.set(key, { ...c, tries: c.tries + 1 }) // (unless changed meanwhile)
+            continue
+          }
+          failed.push({ c, reason: msg })
+        } finally {
+          inFlight.delete(key)
+        }
+      }
+    } finally {
+      working = false
+    }
+    if (failed.length) report()
+  }
+
+  function report() {
+    const list = failed
+    failed = []
+    const keep = new Map(unsent.value.user === me() ? (unsent.value.list ?? []) : [])
+    for (const { c } of list) {
+      if (c.scope !== sites.scope || outbox.has(`${c.scope}:${c.id}`)) continue // changed again since
+      setRemote(c.id, c.from)
+      keep.set(c.id, c.add)
+    }
+    unsent.value = { user: me(), list: [...keep] }
+    const n = list.length
+    const what = n === 1 ? 'The account’s favourites were not updated' : `${n} changes did not reach the account’s favourites`
+    useUi().toast(`${what} (${list[0].reason}): sent again at the next start`, {
+      tone: 'warn',
+      action: { label: 'Retry', run: sendUnsent },
     })
   }
-  async function sendRemote(id: number) {
-    const settings = useSettings()
-    if (!sites.hasAccount || !settings.s.syncRemoteFavorites) return
-    const add = has(id)
-    const key = `${sites.scope}:${id}`
-    if (remoteSent.get(key) === add) return // already says so (a quick toggle back and forth)
-    try {
-      if (add) await addRemoteFavorite(id)
-      else await removeRemoteFavorite(id)
-      remoteSent.set(key, add)
-    } catch (e) {
-      const msg = (e as Error).message
-      // Already in / not in the account's favourites: that is the state wanted, nothing to report.
-      if (/already|not found|422|404/i.test(msg)) return void remoteSent.set(key, add)
-      useUi().toast(`Saved here, but the account’s favourites were not updated: ${msg}`, { tone: 'warn' })
+
+  function sendUnsent() {
+    const { user, list = [] } = unsent.value
+    if (!list.length) return
+    unsent.value = { user: '', list: [] }
+    if (user !== me()) return // another account's: not this one's to receive
+    for (const [id, add] of list) {
+      // Kept in step with favourites here: what they hold now, whatever was wanted when it failed.
+      const wanted = syncing() ? has(id) : add
+      setRemote(id, wanted)
+      want(id, wanted)
     }
   }
+  // At start (and on signing in), what did not go through last time goes, once the first page has
+  // had its turn.
+  watch(
+    () => sites.hasAccount && sites.scope,
+    (on) => {
+      if (on && unsent.value.list?.length) window.setTimeout(sendUnsent, 5000)
+    },
+    { immediate: true },
+  )
 
   function add(post: Post, opts: { remote?: boolean } = {}) {
     if (has(post.id)) return
@@ -82,13 +180,13 @@ export const useFavorites = defineStore('favorites', () => {
     snap.a = Date.now()
     items.value.unshift(snap)
     cache.set(post.id, post)
-    if (opts.remote !== false) syncRemote(post.id)
+    if (opts.remote !== false && syncing()) want(post.id, true)
   }
 
   function remove(id: number, opts: { remote?: boolean } = {}) {
-    items.value = items.value.filter((s) => s.i !== id)
+    if (has(id)) items.value = items.value.filter((s) => s.i !== id)
     cache.delete(id)
-    if (opts.remote !== false) syncRemote(id)
+    if (opts.remote !== false && syncing()) want(id, false)
   }
 
   /* What the account says, as last changed here; posts loaded with the account also carry it. */
@@ -110,7 +208,11 @@ export const useFavorites = defineStore('favorites', () => {
 
   function toggle(post: Post): boolean {
     if (isSaved(post)) {
+      const onlyThere = !has(post.id)
       remove(post.id)
+      // Only in the account's favourites, with "Also save favourites to the account" off: removing
+      // it is about the account (the button said "Remove"; it used to change nothing anywhere).
+      if (onlyThere && !syncing()) want(post.id, false)
       setRemote(post.id, false)
       return false
     }

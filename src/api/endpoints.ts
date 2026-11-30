@@ -500,12 +500,12 @@ export async function removePostsFromSet(id: number, postIds: number[], onProgre
   }
 }
 
-export async function addRemoteFavorite(postId: number): Promise<void> {
-  await req('/favorites.json', { method: 'POST', body: { post_id: postId }, auth: true, ttl: 0 })
+export async function addRemoteFavorite(postId: number, priority = Priority.User): Promise<void> {
+  await req('/favorites.json', { method: 'POST', body: { post_id: postId }, auth: true, ttl: 0, priority })
 }
 
-export async function removeRemoteFavorite(postId: number): Promise<void> {
-  await req(`/favorites/${postId}.json`, { method: 'DELETE', auth: true, ttl: 0 })
+export async function removeRemoteFavorite(postId: number, priority = Priority.User): Promise<void> {
+  await req(`/favorites/${postId}.json`, { method: 'DELETE', auth: true, ttl: 0, priority })
 }
 
 export interface VoteResult {
