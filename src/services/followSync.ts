@@ -63,11 +63,12 @@ function followFromAccount(tags: string[]) {
 }
 
 /** Add these follows to the account, and link each to the tag the site stored. */
-async function pushFollows(fs: Follow[], remote: Map<string, number>): Promise<{ pushed: number; refused: number }> {
+async function pushFollows(fs: Follow[], remote: Map<string, number>, check = () => {}): Promise<{ pushed: number; refused: number }> {
   let pushed = 0
   let refused = 0
   for (let i = 0; i < fs.length; i += 400) {
     const chunk = fs.slice(i, i + 400)
+    check()
     const { added, skipped } = await subscribeTags(chunk.map((f) => f.tag))
     for (const a of added) remote.set(a.tag, a.id)
     pushed += added.length
@@ -108,7 +109,19 @@ export async function syncFollows(opts: { retry?: boolean } = {}): Promise<SyncR
       delete f.removedOnAccount
     }
   }
+  // The site or account can change while a request is out (e621 ↔ e926, another account): the sync
+  // then stops, before anything more is sent or kept, rather than writing one account's follows to
+  // the other's. It runs again at the next change or start.
+  // (Its values as now: `site` is the store's own object, which changes along with the account.)
+  const at = { url: site.url, user: site.username.toLowerCase() }
+  const check = () => {
+    const now = signedIn()
+    if (!now || now.url !== at.url || now.username.toLowerCase() !== at.user) {
+      throw new Error('The site or account changed during the sync: stopped, nothing more was sent.')
+    }
+  }
   const list: Subscription[] = await listSubscriptions()
+  check()
   const remote = new Map(list.map((s) => [s.tag, s.id]))
   const plain = follows.list.filter((f) => isPlainTag(f.tag))
   const followed = () => new Set(follows.list.filter((f) => isPlainTag(f.tag)).map(onAccount))
@@ -122,6 +135,7 @@ export async function syncFollows(opts: { retry?: boolean } = {}): Promise<SyncR
     const id = remote.get(t)
     if (id != null && !followed().has(t)) {
       await unsubscribeTag(id)
+      check()
       remote.delete(t)
       removed++
     }
@@ -142,7 +156,8 @@ export async function syncFollows(opts: { retry?: boolean } = {}): Promise<SyncR
   //    first (it would otherwise be followed twice, under both names).
   if (opts.retry) for (const f of plain) delete f.localOnly
   const toPush = plain.filter((f) => !remote.has(onAccount(f)) && !f.removedOnAccount && !f.localOnly)
-  const { pushed, refused } = toPush.length ? await pushFollows(toPush, remote) : { pushed: 0, refused: 0 }
+  const { pushed, refused } = toPush.length ? await pushFollows(toPush, remote, check) : { pushed: 0, refused: 0 }
+  check()
   // 4. On the account and not followed here: followed here. Not the ones unfollowed here meanwhile,
   //    still waiting to leave the account (the next sync removes them).
   const here = followed()

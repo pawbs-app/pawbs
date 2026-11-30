@@ -183,7 +183,8 @@ async function connect(): Promise<boolean> {
     steps.value[i].state = 'now'
     sites.add({ url: u, name: siteNameFromUrl(u), username: withAccount.value ? username.value : '', apiKey: withAccount.value ? apiKey.value : '' })
     // The account's blacklist: copied when pawbs has none, else compared (services/blacklistSync).
-    if (account) void compareWithAccount({ force: true, known: { userId: account.id, text: account.blacklistedTags ?? '' } })
+    // (An answer without the blacklist is read again by the compare itself.)
+    if (account) void compareWithAccount({ force: true, known: account.blacklistedTags != null ? { userId: account.id, text: account.blacklistedTags } : undefined })
     // Its followed tags too: synced from its first sign-in here (services/followSync).
     if (account) void syncOnSignIn()
     // A guest: the site's own default blacklist, as its pages apply it to visitors without an account.

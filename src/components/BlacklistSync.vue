@@ -15,7 +15,7 @@ const sites = useSites()
 const ui = useUi()
 
 type Action = 'pull' | 'push' | 'merge'
-const account = ref<{ userId: number; text: string } | null>(null)
+const account = ref<{ userId: number; text: string; key: string } | null>(null)
 const busy = ref<Action | 'read' | ''>('')
 const error = ref('')
 const diff = computed<BlacklistDiff | null>(() => (account.value ? diffBlacklists(blacklist.text, account.value.text) : null))
@@ -25,7 +25,7 @@ const n = (k: number) => `${k} rule${k === 1 ? '' : 's'}`
 const apart = (d: BlacklistDiff) =>
   [d.onlyThere.length && `${n(d.onlyThere.length)} only on the account`, d.onlyHere.length && `${n(d.onlyHere.length)} only in pawbs`].filter(Boolean).join(', ')
 
-async function read(): Promise<{ userId: number; text: string } | null> {
+async function read(): Promise<{ userId: number; text: string; key: string } | null> {
   error.value = ''
   try {
     account.value = await readAccountBlacklist()
@@ -73,7 +73,7 @@ async function apply(action: Action) {
     busy.value = 'push'
     try {
       const text = linesOf(blacklist.text).join('\n')
-      await writeAccountBlacklist(acc.userId, text)
+      await writeAccountBlacklist(acc.userId, text, acc.key)
       account.value = { ...acc, text }
       rememberSynced(text)
       ui.toast(`Blacklist saved to your ${sites.active?.name ?? ''} account`, { tone: 'ok' })

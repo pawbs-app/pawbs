@@ -107,18 +107,34 @@ function account() {
 }
 const accountKey = (s: { url: string; username: string }) => `${s.url}|${s.username.toLowerCase()}`
 
+/* The site or the account can change while a request is out (e621 ↔ e926, another account signed
+   in): what was read for one is never written to the other. A read carries the account it was for
+   (`key`); a write, or anything kept from it, checks it is still the one in use. */
+const CHANGED = 'The site or account changed meanwhile: nothing was sent.'
+const stillOn = (key: string) => {
+  const s = account()
+  return !!s && accountKey(s) === key
+}
+
 /** The account's blacklist, read now. */
-export async function readAccountBlacklist(): Promise<{ userId: number; text: string }> {
+export async function readAccountBlacklist(): Promise<{ userId: number; text: string; key: string }> {
   const s = account()
   if (!s) throw new Error('No account is signed in on this site.')
+  const key = accountKey(s)
   const user = await getUser(s.username)
+  if (!stillOn(key)) throw new Error(CHANGED)
   if (!user) throw new Error('The site did not return the account.')
-  return { userId: user.id, text: user.blacklistedTags ?? '' }
+  // No blacklist in the answer is not an empty one: read as empty, the compare said every rule here
+  // was missing there, and Push replaced the account's list without the confirmation it shows when
+  // rules would go.
+  if (user.blacklistedTags == null) throw new Error('The site did not give the account’s blacklist: it could not be read.')
+  return { userId: user.id, text: user.blacklistedTags, key }
 }
-/** Replace the account's blacklist with this text. */
-export async function writeAccountBlacklist(userId: number, text: string): Promise<void> {
+/** Replace the account's blacklist with this text (`key`: the account it was read for). */
+export async function writeAccountBlacklist(userId: number, text: string, key: string): Promise<void> {
+  if (!stillOn(key)) throw new Error(CHANGED)
   await setAccountBlacklist(userId, text)
-  clearConflict()
+  if (stillOn(key)) clearConflict()
 }
 
 /** Both lists as they are now, settled: what changes from here on is found against them. */
@@ -151,12 +167,13 @@ export async function keepBlacklistInStep(opts: { force?: boolean } = {}): Promi
     return
   }
   if (!opts.force && Date.now() - snap.at < DAY) return
-  let acc: { userId: number; text: string }
+  let acc: { userId: number; text: string; key: string }
   try {
     acc = await readAccountBlacklist()
   } catch {
     return
   }
+  if (acc.key !== key) return // (another account by then: its own turn comes)
   const A0 = linesOf(snap.account)
   const H0 = linesOf(snap.here)
   const A = linesOf(acc.text)
@@ -169,11 +186,12 @@ export async function keepBlacklistInStep(opts: { force?: boolean } = {}): Promi
   try {
     if (addedHere.length) {
       accountText = [...A, ...addedHere].join('\n')
-      await writeAccountBlacklist(acc.userId, accountText)
+      await writeAccountBlacklist(acc.userId, accountText, key)
     }
   } catch {
     return // not saved to the account: tried again next time, nothing remembered
   }
+  if (!stillOn(key)) return
   if (addedThere.length) bl.text = [...H, ...addedThere].join('\n')
   if (removedThere.length || removedHere.length) bl.conflict = { site: s.url, siteName: s.name, user: s.username, userId: acc.userId, account: accountText }
   rememberSynced(accountText)
@@ -206,6 +224,7 @@ export async function compareWithAccount(opts: { force?: boolean; known?: { user
       return // not now (offline, the site down): asked again at the next start
     }
   }
+  if (!stillOn(key)) return
   bl.compared = [...bl.compared.filter((k) => k !== key), key]
   const accountRules = linesOf(acc.text)
   if (!accountRules.length) {
