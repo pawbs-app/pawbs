@@ -14,7 +14,7 @@
    - a new page fades up (PageFx.vue), its title decodes (directives/decode.ts), its head's accent
      draws in;
    - zoom: a picture opening grows out of its thumbnail, cross-fading into it inside a tracking
-     frame; closing shrinks it back (services/zoomFx.ts: a view transition).
+     frame; closing shrinks it back (services/zoomFx.ts: a view transition, or its own animations).
    Decor (always): headings trail off into a hairline, page heads start their rule with a short
    bright accent, thin scrollbars, inverted selection. Colour stays where it means something
    (ratings, votes, offline): see the components. */
@@ -270,6 +270,51 @@
    viewer, which keeps every gesture on the picture for itself, could not zoom it back out. */
 html.is-morphing {
   touch-action: none;
+}
+
+/* The zoom where it is made here rather than by a view transition (services/zoomFx.ts). Opening:
+   the viewer's backdrop and controls fade in around the picture, which stays out until it has been
+   put on the thumbnail's place; the frame fades in with them before it locks on. */
+html.is-zooming .viewer::before,
+html.is-zooming .viewer > :not(.body),
+html.is-zooming .viewer .body > :not(.stage) {
+  animation: fx-in calc(0.3s * var(--fx-speed, 1)) ease-out backwards;
+}
+html.is-zooming .viewer .frame.rv-brackets {
+  animation:
+    fx-lock calc(0.42s * var(--fx-speed, 1)) calc(0.3s * var(--fx-speed, 1)) cubic-bezier(0.2, 0.8, 0.2, 1) backwards,
+    fx-in calc(0.3s * var(--fx-speed, 1)) ease-out backwards;
+}
+html.is-zoom-wait .viewer .media.cur {
+  visibility: hidden;
+}
+/* Closing: over the page that has come back, the viewer's backdrop going and a copy of its picture.
+   And the tracking frame of both ways: four hairlines, each stretched along its length. */
+.fx-zoom,
+.fx-track {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fx-zoom-shade {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+}
+.fx-zoom-pic {
+  position: absolute;
+  display: block;
+}
+.fx-track > i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  background: #fff;
+  transform-origin: 0 0;
 }
 
 /* ---------- decor ---------- */
