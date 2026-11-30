@@ -76,10 +76,13 @@ export const router = createRouter({
     { path: '/receive', name: 'receive', component: lazy.receive, meta: { title: 'Receive', noSite: true } },
     { path: '/:rest(.*)*', redirect: '/' },
   ],
-  scrollBehavior(to, from, saved) {
+  scrollBehavior(to, from, routerSaved) {
     // Opening, stepping through or closing the viewer never moves the page underneath.
     const pop = navPop
     navPop = false
+    // The router's own web history keeps positions for it; the history with no trace keeps them in
+    // the entry's state (services/tracelessHistory), read here on Back and Forward.
+    const saved = routerSaved ?? (pop ? stateScroll() : null)
     const kept = leftAt.get(to.fullPath)
     leftAt.delete(to.fullPath)
     if (to.path === from.path && onlyPostChanged(to, from)) return false
@@ -91,6 +94,11 @@ export const router = createRouter({
     return { top: 0 }
   },
 })
+
+function stateScroll(): { left: number; top: number } | null {
+  const s = (window.history.state as { scroll?: { left?: unknown; top?: unknown } } | null)?.scroll
+  return s && typeof s.top === 'number' ? { left: typeof s.left === 'number' ? s.left : 0, top: s.top } : null
+}
 
 function onlyPostChanged(a: RouteLocationNormalized, b: RouteLocationNormalized): boolean {
   // (`qa`: the query assistant's own step in the history, composables/assistant.)

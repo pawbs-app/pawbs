@@ -35,8 +35,11 @@ export function createTracelessHistory(start: string): RouterHistory {
     true,
   )
 
+  // Where the page was, kept in the entry being left (as the router's own web history does): Back
+  // reads it from there (`history.state.scroll`), and without it every Back landed at the top.
+  const scroll = () => ({ left: window.scrollX, top: window.scrollY })
   function push(to: string, data?: Record<string, unknown>) {
-    write({ ...state, ...(window.history.state as object | null), forward: to } as State, true)
+    write({ ...state, ...(window.history.state as object | null), forward: to, scroll: scroll() } as State, true)
     write({ back: cur, current: to, forward: null, replaced: false, position: state.position + 1, ...data }, false)
     cur = to
   }
@@ -64,6 +67,9 @@ export function createTracelessHistory(start: string): RouterHistory {
     for (const l of listeners) l(cur, from, { delta, type: 'pop', direction: delta ? (delta > 0 ? 'forward' : 'back') : '' } as never)
   }
   window.addEventListener('popstate', onPop)
+  // Leaving or reloading: the position goes with this entry too.
+  const onHide = () => write({ ...state, ...(window.history.state as object | null), scroll: scroll() } as State, true)
+  window.addEventListener('pagehide', onHide)
 
   // A middle click, or a Ctrl / Cmd / Shift click, on a link to a page of the app that nothing else
   // took (a thumbnail's Ctrl / Shift click picks it, for one): a new tab, given its page through
@@ -106,6 +112,7 @@ export function createTracelessHistory(start: string): RouterHistory {
     createHref: (to: string) => `${url}#${to}`,
     destroy() {
       window.removeEventListener('popstate', onPop)
+      window.removeEventListener('pagehide', onHide)
       window.removeEventListener('auxclick', newTab)
       window.removeEventListener('click', newTab)
       listeners.length = 0
