@@ -55,6 +55,25 @@ export const vaultMeta = (): VaultMeta | null => vault?.meta ?? null
 export const isLocked = () => !!vault && !vault.keys
 /** The keys of the unlocked store (to hand to another tab of the app). */
 export const vaultKeys = (): VaultKeys | null => vault?.keys ?? null
+/* Sealed values that did not open at unlock (damaged on disk): left as they are. A key whose slot is
+   one of them is not written there until the person chooses to replace them (replaceDamaged): they
+   were dropped, and the defaults written over them at the next save. */
+const damaged = new Set<string>()
+/** Keys changed meanwhile whose slot is a damaged one: saved once the person says so. */
+const held = new Set<string>()
+export const damagedCount = () => damaged.size
+let onDamagedChange: () => void = () => {}
+export function onDamaged(fn: () => void) {
+  onDamagedChange = fn
+}
+/** The damaged values are given up: what this tab holds for those keys is saved over them. */
+export function replaceDamaged(): void {
+  damaged.clear()
+  for (const k of held) queue(k, mem.get(k) ?? null)
+  held.clear()
+  onDamagedChange()
+}
+
 async function slotFor(keys: VaultKeys, key: string): Promise<string> {
   let slot = slots.get(key)
   if (!slot) {
@@ -74,6 +93,10 @@ async function toOps(batch: [string, string | null][]): Promise<Op[]> {
   const ops: Op[] = []
   for (const [k, v] of batch) {
     const slot = await slotFor(keys, k)
+    if (damaged.has(slot)) {
+      held.add(k)
+      continue
+    }
     ops.push([k, null], [slot, v == null ? null : await seal(keys, slot, k, v)])
   }
   return ops
@@ -219,6 +242,17 @@ export async function initStorage(): Promise<void> {
         return
       }
     }
+    if (metaRaw !== undefined) {
+      // A lock record this version cannot read (damaged, or written by a newer pawbs): the data is
+      // encrypted all the same. Read as "not encrypted", the app started empty and wrote plain data
+      // next to the sealed values. Nothing is written instead, and the notice says why.
+      db = d
+      mem = new Map()
+      backend = 'unavailable'
+      problem = 'Your encrypted data cannot be opened by this version of pawbs: its lock record is damaged or comes from a newer version. Nothing is saved meanwhile; try reloading or updating pawbs.'
+      started = true
+      return
+    }
     let data = new Map<string, string>()
     for (const [k, v] of got.data) if (typeof v === 'string') data.set(k, v)
     const legacy = readLocal()
@@ -280,6 +314,7 @@ export async function unlockStorage(keys: VaultKeys): Promise<number> {
     const pair = await unseal(keys, slot, v)
     if (!pair) {
       bad++
+      damaged.add(slot)
       continue
     }
     out.set(pair[0], pair[1])
@@ -298,6 +333,8 @@ export async function unlockStorage(keys: VaultKeys): Promise<number> {
     with `next` (encryption on, or a new data key), or plain (null: encryption off). */
 async function rewriteAll(next: { meta: VaultMeta; keys: VaultKeys } | null): Promise<void> {
   if (backend !== 'indexeddb') throw new Error('Encryption needs IndexedDB, which this browser does not offer here.')
+  // (Rewriting everything clears the store first: values that did not open would go with it.)
+  if (damaged.size) throw new Error('Some stored values could not be opened: replace them first (the notice at the bottom).')
   await persistNow()
   const before = vault
   // From now on new changes are written the new way; they queue behind the rewrite below.
@@ -381,19 +418,48 @@ async function commitWithRetry(batch: [string, string | null][]) {
     db ??= await openDb()
     await commit(db, ops)
   } catch (e) {
-    if (isQuota(e)) {
-      onQuota(QUOTA_MESSAGE)
-      throw e
-    }
+    if (isQuota(e)) throw e // (commitDirty saves what fits, key by key)
     // A connection the browser closed under us: once more, on a fresh one.
     try {
       db = await openDb()
       await commit(db, ops)
     } catch (e2) {
-      onQuota(isQuota(e2) ? QUOTA_MESSAGE : 'Could not save to this browser’s storage: your last changes may be lost.')
+      if (!isQuota(e2)) onQuota('Could not save to this browser’s storage: your last changes may be lost.')
       throw e2
     }
   }
+}
+
+/* Storage full. The whole batch used to be dropped, every key of it, the small ones that would have
+   fitted too, and none was tried again. Now each key goes on its own: what fits is saved; the rest
+   is kept (`unsaved`) and tried again with the next save, once space is freed. */
+const unsaved = new Set<string>()
+let quotaToldAt = -Infinity
+async function commitEach(batch: [string, string | null][]): Promise<string[]> {
+  const left: string[] = []
+  for (const pair of batch) {
+    try {
+      db ??= await openDb()
+      await commit(db, await toOps([pair]))
+    } catch {
+      left.push(pair[0])
+    }
+  }
+  return left
+}
+/** What the keys left out hold, in words (the start of the quota message). */
+function whatOf(keys: string[]): string {
+  const names: [RegExp, string][] = [
+    [/^fav/, 'favourites'],
+    [/^(viewed|seen)/, 'history'],
+    [/^collections/, 'collections'],
+    [/^follows/, 'follows'],
+    [/^(pool|set)-/, 'saved pools and sets'],
+    [/^blacklist/, 'blacklist'],
+    [/^settings/, 'settings'],
+  ]
+  const found = [...new Set(keys.map((k) => names.find(([re]) => re.test(k))?.[1] ?? 'other data'))]
+  return found.slice(0, 3).join(', ')
 }
 /** Send the changed keys to IndexedDB (one transaction). Resolves once everything sent is on disk;
     rejects if it could not be saved. */
@@ -401,19 +467,32 @@ function commitDirty(): Promise<void> {
   commitQueued = false
   if (backend === 'unavailable') return Promise.reject(new Error('Storage is not available: reload pawbs.'))
   if (backend !== 'indexeddb') return committing
+  // Keys left out when storage was full: tried again with this save, as they are now.
+  for (const k of unsaved) if (!dirty.has(k)) dirty.set(k, mem.get(k) ?? null)
+  unsaved.clear()
   // Nothing new: how the last commit ended (one still running, or failed, is not "saved").
   if (!dirty.size) return lastCommit
   const batch = [...dirty]
   dirty.clear()
   const run = committing
     .then(() => commitWithRetry(batch))
-    .catch((e: unknown) => {
+    .catch(async (e: unknown) => {
+      if (isQuota(e)) {
+        const left = batch.length > 1 ? await commitEach(batch) : batch.map(([k]) => k)
+        for (const k of left) if (!dirty.has(k)) unsaved.add(k)
+        if (!left.length) return // all of it fitted, one at a time
+        // (Said at most once a minute: every later save tries these again.)
+        if (performance.now() - quotaToldAt > 60_000) {
+          quotaToldAt = performance.now()
+          onQuota(`Not saved, browser storage is full (${whatOf(left)}): clear the history, or export and remove favourites (Settings › Data)`)
+        }
+        throw e
+      }
       // Not saved: these keys wait for the next commit rather than staying in memory only, gone at
       // the next reload. As they are now, not as they were in this batch: a later batch (or another
       // tab, or an erase) may have changed them since, and the older value must not come back over
-      // it. Not when storage is full: a key that does not fit would make every later save fail with
-      // it, where a small change alone may still go in.
-      if (!isQuota(e)) for (const [k] of batch) if (!dirty.has(k)) dirty.set(k, mem.get(k) ?? null)
+      // it. (Storage full is handled above: what fits goes in key by key.)
+      for (const [k] of batch) if (!dirty.has(k)) dirty.set(k, mem.get(k) ?? null)
       throw e
     })
   lastCommit = run
