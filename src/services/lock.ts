@@ -15,6 +15,7 @@
 import { ref } from 'vue'
 import { freezeStorage, isLocked, persistNow, vaultKeys, vaultMeta } from '@/stores/persist'
 import type { VaultKeys } from './vault'
+import { clearMedia } from './mediaSession'
 
 /** Encryption is on (and this tab unlocked): the lock button shows. */
 export const vaultOn = ref(false)
@@ -141,6 +142,8 @@ function check() {
 }
 function cover(on: boolean) {
   document.documentElement.classList.toggle('is-covered', on)
+  // Covered: the system's media controls go too (they showed the post over the lock screen).
+  if (on) clearMedia()
 }
 
 let started = false

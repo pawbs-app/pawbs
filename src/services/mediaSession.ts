@@ -1,6 +1,10 @@
 /* The system's media controls (lock screen, notification shade, a headset's buttons) for the video
    playing in the gallery or the feed: its post number, artist and picture, with play, pause, seeking
-   and the previous or next post. Shown only while a video plays; cleared when it stops being one. */
+   and the previous or next post. Shown only while a video plays; cleared when it stops being one.
+   With no trace in history or a disguise, they say nothing about the post or the site: the
+   disguise's name (or "Video"), no artist, no picture. The lock's cover clears them (services/lock). */
+import { disguise } from './disguise'
+import { traceless } from './traceless'
 
 export interface MediaInfo {
   title: string
@@ -30,12 +34,15 @@ function set(action: MediaSessionAction, fn: MediaSessionActionHandler | null) {
 
 export function showMedia(info: MediaInfo, on: MediaHandlers): void {
   if (!session || typeof MediaMetadata === 'undefined') return
-  session.metadata = new MediaMetadata({
-    title: info.title,
-    artist: info.artist,
-    album: info.album,
-    artwork: info.art ? [{ src: info.art }] : [],
-  })
+  const discreet = traceless || !!disguise
+  session.metadata = discreet
+    ? new MediaMetadata({ title: disguise?.name ?? 'Video', artist: '', album: '', artwork: [] })
+    : new MediaMetadata({
+        title: info.title,
+        artist: info.artist,
+        album: info.album,
+        artwork: info.art ? [{ src: info.art }] : [],
+      })
   set('play', on.play)
   set('pause', on.pause)
   set('previoustrack', on.previous ?? null)
