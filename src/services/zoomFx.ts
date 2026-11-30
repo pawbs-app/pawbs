@@ -7,7 +7,7 @@
 
 const NAME = 'rv-zoom'
 
-type ViewTransition = { finished: Promise<void> }
+type ViewTransition = { ready: Promise<void>; finished: Promise<void> }
 type WithTransitions = Document & { startViewTransition?: (update: () => Promise<void>) => ViewTransition }
 
 export function effectsOn(): boolean {
@@ -30,6 +30,32 @@ async function waitFor(find: () => Element | null | undefined, ms: number): Prom
     // view transition waits for the page to change.
     await new Promise((r) => setTimeout(r, 16))
   }
+}
+
+/* The transition's animations wait until its first frame has been drawn. That frame is the slow one
+   (both states of the page are drawn afresh for it: tens of milliseconds in a large Firefox window),
+   and the zoom covers most of its way in its first tenth of a second: with its clock already running,
+   the picture jumped there in one step and only its last part moved. Two frames: the first request
+   is answered before the frame the transition starts in is drawn, the second one after it. */
+function startOnceDrawn(t: ViewTransition) {
+  t.ready.then(
+    () => {
+      const held = document.getAnimations().filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition'))
+      for (const a of held) a.pause()
+      let started = false
+      const start = () => {
+        if (started) return
+        started = true
+        for (const a of held) if (a.playState === 'paused') a.play()
+      }
+      requestAnimationFrame(() => requestAnimationFrame(start))
+      // (No frames, in a window that went to the background: the transition must still end.)
+      setTimeout(start, 300)
+    },
+    () => {
+      /* skipped: nothing to hold */
+    },
+  )
 }
 
 let running = false
@@ -60,6 +86,7 @@ export async function morph(from: Element | null | undefined, change: () => unkn
       target = await waitFor(to, wait)
       if (target) target.style.viewTransitionName = NAME
     })
+    startOnceDrawn(t)
     await t.finished
   } catch {
     /* a transition the browser skipped: the change itself has run */
