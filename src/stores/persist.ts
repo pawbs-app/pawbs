@@ -118,6 +118,20 @@ function openDb(): Promise<IDBDatabase> {
     req.onblocked = () => reject(new Error('IndexedDB blocked'))
   })
 }
+function readOne(d: IDBDatabase, key: string): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const req = d.transaction(STORE, 'readonly').objectStore(STORE).get(key)
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+function parseOr(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
 function readAll(d: IDBDatabase): Promise<Map<string, Stored>> {
   return new Promise((resolve, reject) => {
     const out = new Map<string, Stored>()
@@ -214,6 +228,9 @@ export async function initStorage(): Promise<void> {
   const load = async (wait: number) => {
     if (typeof indexedDB === 'undefined') throw new Error('no IndexedDB')
     const d = await timeout(openDb(), wait)
+    // The lock record first: an encrypted store is read once, at unlock, not now as well.
+    const lock = await timeout(readOne(d, VAULT_KEY), wait)
+    if (typeof lock === 'string' && isVaultMeta(parseOr(lock))) return { d, data: new Map<string, Stored>([[VAULT_KEY, lock]]) }
     return { d, data: await timeout(readAll(d), wait) }
   }
   try {
@@ -305,13 +322,14 @@ export async function unlockStorage(keys: VaultKeys): Promise<number> {
   const out = new Map<string, string>()
   const plain: [string, string][] = []
   let bad = 0
-  for (const [slot, v] of raw) {
+  // Opened all at once (one by one, a large store took that many round trips to the crypto engine).
+  const opened = await Promise.all([...raw].map(async ([slot, v]) => [slot, v, typeof v === 'string' || slot === VAULT_KEY ? null : await unseal(keys, slot, v)] as const))
+  for (const [slot, v, pair] of opened) {
     if (slot === VAULT_KEY) continue
     if (typeof v === 'string') {
       plain.push([slot, v]) // written unencrypted (by a tab that did not know yet): sealed below
       continue
     }
-    const pair = await unseal(keys, slot, v)
     if (!pair) {
       bad++
       damaged.add(slot)
