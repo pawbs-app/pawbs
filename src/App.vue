@@ -150,6 +150,18 @@ startLock(() => ({ idle: settings.s.lockIdle, hidden: settings.s.lockHidden, cov
 // Paste to open (utils/pasted): a post's number or link, a pool's or a search's link, pasted anywhere
 // but in a field, opens it.
 const appRouter = useRouter()
+// In-app links in text rendered from the site (notes, descriptions, comments, wiki: utils/dtext):
+// through the router, in every mode. Followed as plain "#/…" addresses they led nowhere with no trace
+// in history and out of a disguise (the gallery's notes had no handler of their own). A page that
+// handles them itself (closing a panel first) acts before this one; Ctrl, Shift and the middle
+// button keep opening a new tab (services/tracelessHistory, with no trace).
+window.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+  const a = (e.target as Element | null)?.closest?.('a[data-route]') as HTMLAnchorElement | null
+  if (!a?.dataset.route) return
+  e.preventDefault()
+  void appRouter.push(a.dataset.route)
+})
 function onPaste(e: ClipboardEvent) {
   if (gated.value || isTyping(e.target)) return
   const to = pastedTarget(e.clipboardData?.getData('text') ?? '', sites.active?.url)
