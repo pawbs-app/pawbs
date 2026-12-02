@@ -132,7 +132,10 @@ function compile(text: string): Rule[] {
       else if (t.prefix === '~') rule.any.push(f)
       else rule.all.push(f)
     }
-    if (rule.all.length || rule.any.length) rules.push(rule)
+    // A line of "-" terms alone counts too, as on the site: "-rating:s" hides every post not rated
+    // safe. (It was dropped without a word, and not counted, while the site applied it: a blacklist
+    // pulled from the account hid less here than there.)
+    if (rule.all.length || rule.any.length || rule.none.length) rules.push(rule)
   }
   return rules
 }
