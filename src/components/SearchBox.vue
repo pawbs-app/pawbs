@@ -217,8 +217,13 @@ function stopSuggest() {
 
 function accept(s: Suggestion) {
   if (s.whole) {
+    // A whole search picked (recent, followed): it is run, and the field lets go, as after Enter.
+    // Focus kept, the list opened again over the results and a phone's keyboard stayed up.
     text.value = s.insert
     open.value = false
+    items.value = []
+    stopSuggest()
+    input.value?.blur()
     emit('submit', s.insert)
     nextTick(stopSuggest)
     return
