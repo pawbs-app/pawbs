@@ -884,8 +884,28 @@ function clearSlide() {
   slideTimer = null
   slideCount.value = null
 }
+/* A slideshow that nothing moves on any more (a picture that never loads, a step that does not move)
+   stops, rather than keep the screen awake for good with the idle lock held off. A video still
+   playing is waited for. */
+let slideWatch: number | null = null
+function watchSlide() {
+  if (slideWatch != null) clearTimeout(slideWatch)
+  slideWatch = null
+  if (!slideshow.value || slidePaused.value) return
+  const id = post.value?.id
+  const check = () => {
+    slideWatch = null
+    if (!slideshow.value || slidePaused.value || post.value?.id !== id) return
+    const v = video.value
+    if (v && !v.paused && !v.ended) return void (slideWatch = window.setTimeout(check, 30_000))
+    stopSlideshow()
+    flash('Slideshow stopped // nothing moved on')
+  }
+  slideWatch = window.setTimeout(check, S.value.slideshowSeconds * 1000 + 60_000)
+}
 function armSlide() {
   clearSlide()
+  watchSlide()
   const p = post.value
   if (!slideshow.value || slidePaused.value || !p) return
   if (p.kind === 'video' && videoSrc.value && !videoError.value) return // its end moves on (onEnded)
@@ -902,9 +922,16 @@ async function nextSlide() {
     return
   }
   lastDir = 1
+  const from = post.value?.id
   await go(1)
+  // No step (the next page brought nothing to show, or did not come): the end, not a wait for good.
+  if (slideshow.value && alive && post.value?.id === from) {
+    stopSlideshow()
+    flash('End of the slideshow')
+  }
 }
-watch([() => post.value?.id, onScreenLoaded, slideshow, slidePaused, () => S.value.slideshowSeconds], armSlide)
+// (A video that fails once playing moves it on too: its end would never come.)
+watch([() => post.value?.id, onScreenLoaded, slideshow, slidePaused, () => S.value.slideshowSeconds, videoError], armSlide)
 function startSlideshow() {
   slideshow.value = true
   slidePaused.value = false
@@ -929,6 +956,8 @@ function pauseWhenHidden() {
 onMounted(() => document.addEventListener('visibilitychange', pauseWhenHidden))
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', pauseWhenHidden))
 function stopSlideshow() {
+  if (slideWatch != null) clearTimeout(slideWatch)
+  slideWatch = null
   slideshow.value = false
   slidePaused.value = false
   chromeHidden.value = false
@@ -2105,6 +2134,7 @@ onBeforeUnmount(() => {
   document.documentElement.classList.remove('is-locked')
   document.removeEventListener('fullscreenchange', onFsChange)
   lookups.abort()
+  if (slideWatch != null) clearTimeout(slideWatch)
   // (Left by Back, not Close: the page's full screen does not end with the gallery by itself.)
   exitGalleryFullscreen()
   unturn()
