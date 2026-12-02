@@ -27,7 +27,8 @@ import { useGallery } from '@/stores/gallery'
 import { useUi } from '@/stores/ui'
 import { useViewerNav } from '@/composables/viewerNav'
 import { useVisiblePosts } from '@/composables/visible'
-import { atDate, checkQuery, dateLimit, positiveTags, prettyTag, tooManyTerms, withTag } from '@/query/syntax'
+import { atDate, checkQuery, dateLimit, positiveTags, prettyTag, termCount, tooManyTerms, withTag } from '@/query/syntax'
+import { MAX_TAGS } from '@/query/metatags'
 import { openAssistant } from '@/composables/assistant'
 
 const route = useRoute()
@@ -66,8 +67,9 @@ function open(q: string) {
   const opts = { pageSize: settings.s.pageSize, defaultFilter: settings.s.defaultFilter, blockFlash: settings.s.blockFlash }
   currentKey = keyFor(q)
   // More terms than the site takes: it would answer with an error and a Retry that cannot work.
-  // Not asked; the page says why (the hint, and the panel in the grid's place).
-  if (tooManyTerms(q)) {
+  // Not asked; the page says why (the hint, and the panel in the grid's place). Counted as sent: the
+  // default filter and the Flash filter (Settings) add theirs (40 typed passed, and the site refused).
+  if (tooManyTerms(effectiveQuery(q, opts))) {
     feed.value = null
     return
   }
@@ -130,7 +132,16 @@ const newLabel = computed(() => {
   return newFrom.value.at ? `Seen before // last look ${relativeTime(newFrom.value.at)}` : 'Seen before'
 })
 
-const issues = computed(() => checkQuery(query.value).filter((i) => i.level === 'error'))
+const issues = computed(() => {
+  const own = checkQuery(query.value).filter((i) => i.level === 'error')
+  if (own.length) return own
+  // Within the limit as typed, past it with what Settings adds: said with both counts.
+  const typed = termCount(query.value)
+  const sent = termCount(effectiveQuery(query.value, { defaultFilter: settings.s.defaultFilter, blockFlash: settings.s.blockFlash }))
+  return sent > MAX_TAGS
+    ? [{ level: 'error' as const, message: `${sent} terms, ${sent - typed} of them from Settings (the default filter, Flash): the site accepts at most ${MAX_TAGS} in one search` }]
+    : []
+})
 /** The query as the page quotes it: a very long one is cut (the heading and the field keep it whole). */
 const quoted = computed(() => (query.value.length > 120 ? query.value.slice(0, 117) + '…' : query.value))
 const single = computed(() => {

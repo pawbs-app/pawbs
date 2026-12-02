@@ -219,8 +219,12 @@ function checkScalar(kind: MetaTag['kind'], v: string): boolean {
 }
 
 /** More terms than the site takes in one search: it would only answer with an error. */
+/** The terms the site counts against its limit. */
+export function termCount(q: string): number {
+  return tokenize(q).filter((t) => t.kind === 'tag' || t.kind === 'meta').length
+}
 export function tooManyTerms(q: string): boolean {
-  return tokenize(q).filter((t) => t.kind === 'tag' || t.kind === 'meta').length > MAX_TAGS
+  return termCount(q) > MAX_TAGS
 }
 
 export function checkQuery(q: string): Issue[] {
