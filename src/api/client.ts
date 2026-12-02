@@ -318,11 +318,28 @@ function authHeader(auth: SiteAuth): string {
   return 'Basic ' + btoa(bin)
 }
 
+/** The site's reason, in words: its message, or its errors, as a list or by field ("name": ["is too
+    short"] reads "Name is too short"; it was read only as a list, and a refusal by field said nothing). */
+function reasonOf(j: Record<string, unknown>): string | null {
+  const m = j.message ?? j.reason
+  if (typeof m === 'string' && m) return m
+  const e = j.errors
+  if (Array.isArray(e)) return e.filter((x) => typeof x === 'string').join(', ') || null
+  if (e && typeof e === 'object') {
+    const parts = Object.entries(e as Record<string, unknown>).flatMap(([field, v]) =>
+      (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === 'string' && !!x).map((x) => `${field.replace(/_/g, ' ')} ${x}`),
+    )
+    const text = parts.slice(0, 2).join('; ')
+    return text ? text.charAt(0).toUpperCase() + text.slice(1) : null
+  }
+  return null
+}
+
 function messageFor(status: number, body: unknown): string {
   // A web page where an answer was due: the site's protection (its visitor check), not the API.
   if (status === 403 && body === null) return 'The site’s protection turned this request away. Apps cannot pass its visitor check: wait a few minutes and retry'
   const j = body as Record<string, unknown> | null
-  const fromBody = j && typeof j === 'object' ? (j.message ?? j.reason ?? (Array.isArray(j.errors) ? j.errors.join(', ') : null)) : null
+  const fromBody = j && typeof j === 'object' ? reasonOf(j) : null
   const detail = typeof fromBody === 'string' && fromBody && !fromBody.startsWith('SessionLoader') ? ` · ${fromBody}` : ''
   switch (status) {
     case 401:
@@ -338,7 +355,9 @@ function messageFor(status: number, body: unknown): string {
     case 429:
       return 'The site is limiting requests: wait a few seconds and retry'
     case 422:
-      return 'The site could not read the request' + detail
+      // The site's own reason alone ("Name is too short", "You must be 3 days old to downvote posts"):
+      // it is a rule of the site, not a request it could not read.
+      return detail ? detail.slice(3) : 'The site could not read the request'
     case 500:
       return 'The site failed to answer (error 500)' + detail
     case 502:

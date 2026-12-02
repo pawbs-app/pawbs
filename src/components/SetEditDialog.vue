@@ -25,6 +25,7 @@ const error = ref('')
 const short = computed(() => (shortTouched.value ? shortname.value : shortnameFor(name.value)))
 const problem = computed(() => {
   if (!name.value.trim()) return 'Give the set a name'
+  if (name.value.trim().length < 3) return 'The name is too short (3 characters at least)'
   if (name.value.trim().length > 100) return 'The name is too long (100 characters at most)'
   if (!SHORTNAME_RULE.test(short.value)) return 'Short name: 3 to 50 letters, digits or _, with at least one letter'
   return ''
