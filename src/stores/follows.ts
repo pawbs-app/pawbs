@@ -11,6 +11,7 @@ import { Priority } from '@/api/client'
 import { countSynced, syncFollows, type SyncReport } from '@/services/followSync'
 import { countGrouped, type Count } from '@/services/followGroups'
 import { useBlacklist } from './blacklist'
+import { useUi } from './ui'
 import type { Post } from '@/api/types'
 
 export interface Follow {
@@ -282,6 +283,12 @@ export const useFollows = defineStore('follows', () => {
   }
   async function check(force = false) {
     if (checking.value || (!list.value.length && !pools.list.length) || !sites.active) return
+    // Offline: every request would fail (and each follow be asked for in turn); the next check after
+    // the connection comes back does it.
+    if (!useUi().online) {
+      if (force) useUi().toast('Offline: follows are checked once the connection is back')
+      return
+    }
     checking.value = true
     progress.value = 0
     let targets = list.value.filter((f) => force || Date.now() - f.checkedAt > AUTO_CHECK_MS / 2)
@@ -319,9 +326,11 @@ export const useFollows = defineStore('follows', () => {
       } catch {
         /* a group failed: its follows checked on their own below */
       }
+      // Three failures in a row: the site is not answering; the rest waits for the next check.
+      let failedInARow = 0
       for (const f of targets) {
         // The site was switched: these follows (and their counts) belong to the other one.
-        if (sites.scope !== at) break
+        if (sites.scope !== at || failedInARow >= 3) break
         try {
           // Not seen at all yet (a search moved over from the saved ones): the site's newest post is
           // where it starts, rather than a hundred "new" posts that are only old ones.
@@ -342,8 +351,9 @@ export const useFollows = defineStore('follows', () => {
             cur.checkedAt = Date.now()
             if (posts.length) cur.newest = Math.max(cur.newest ?? 0, ...posts.map((p) => p.id))
           }
+          failedInARow = 0
         } catch {
-          /* skip this one */
+          failedInARow++
         }
         done++
         progress.value = done / targets.length

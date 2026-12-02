@@ -25,42 +25,57 @@ export async function countGrouped(fs: Follow[], cap: number, shown: (p: Post) =
   const out = new Map<Follow, Count>()
   const sorted = fs.filter((f) => f.lastSeen > 0).sort((a, b) => b.lastSeen - a.lastSeen)
   const flash = useSettings().s.blockFlash ? ' -type:swf' : ''
-  for (let i = 0; i < sorted.length; i += GROUP) {
+  // A group whose search fails is left out (its follows are checked on their own); what the other
+  // groups settled stays. Three failures in a row: the site is not answering, the rest waits.
+  // (One failure used to throw everything away, and every follow was then asked for on its own:
+  // 300 follows, 300 requests.)
+  let failed = 0
+  for (let i = 0; i < sorted.length && failed < 3; i += GROUP) {
     const group = sorted.slice(i, i + GROUP)
     // One tag alone gains nothing from a group: checked on its own.
     if (group.length < 2) break
-    const oldest = Math.min(...group.map((f) => f.lastSeen))
-    const byTag = new Map(group.map((f) => [f.tag, f]))
-    const counts = new Map<Follow, Count>(group.map((f) => [f, { fresh: 0, newest: 0 }]))
-    let lowest = Infinity
-    let complete = false
-    let page: string | undefined
-    for (let n = 0; n < MAX_PAGES; n++) {
-      const q = `${group.map((f) => `~${f.tag}`).join(' ')} id:>${oldest}${flash}`
-      const posts = await searchPosts(q, { limit: PAGE, page, priority: Priority.Idle, ttl: 0, files: false })
-      for (const p of posts) {
-        lowest = Math.min(lowest, p.id)
-        const visible = shown(p)
-        for (const t of p.tags) {
-          const f = byTag.get(t)
-          if (!f || p.id <= f.lastSeen) continue
-          const c = counts.get(f)!
-          c.newest = Math.max(c.newest, p.id)
-          if (visible) c.fresh++
-        }
-      }
-      if (posts.length < PAGE) {
-        complete = true
-        break
-      }
-      // Every follow of the group settled already: no more pages.
-      if ([...counts].every(([f, c]) => f.lastSeen >= lowest - 1 || c.fresh >= cap)) break
-      page = `b${lowest}`
-    }
-    for (const [f, c] of counts) {
-      // Settled: read back past its last seen post, or past the cap anyway.
-      if (complete || f.lastSeen >= lowest - 1 || c.fresh >= cap) out.set(f, { fresh: Math.min(c.fresh, cap), newest: c.newest })
+    try {
+      await countGroup(group, cap, shown, flash, out)
+      failed = 0
+    } catch {
+      failed++
     }
   }
   return out
+}
+
+/** One group's search: the follows it settles go into `out`. Throws when the search fails. */
+async function countGroup(group: Follow[], cap: number, shown: (p: Post) => boolean, flash: string, out: Map<Follow, Count>): Promise<void> {
+  const oldest = Math.min(...group.map((f) => f.lastSeen))
+  const byTag = new Map(group.map((f) => [f.tag, f]))
+  const counts = new Map<Follow, Count>(group.map((f) => [f, { fresh: 0, newest: 0 }]))
+  let lowest = Infinity
+  let complete = false
+  let page: string | undefined
+  for (let n = 0; n < MAX_PAGES; n++) {
+    const q = `${group.map((f) => `~${f.tag}`).join(' ')} id:>${oldest}${flash}`
+    const posts = await searchPosts(q, { limit: PAGE, page, priority: Priority.Idle, ttl: 0, files: false })
+    for (const p of posts) {
+      lowest = Math.min(lowest, p.id)
+      const visible = shown(p)
+      for (const t of p.tags) {
+        const f = byTag.get(t)
+        if (!f || p.id <= f.lastSeen) continue
+        const c = counts.get(f)!
+        c.newest = Math.max(c.newest, p.id)
+        if (visible) c.fresh++
+      }
+    }
+    if (posts.length < PAGE) {
+      complete = true
+      break
+    }
+    // Every follow of the group settled already: no more pages.
+    if ([...counts].every(([f, c]) => f.lastSeen >= lowest - 1 || c.fresh >= cap)) break
+    page = `b${lowest}`
+  }
+  for (const [f, c] of counts) {
+    // Settled: read back past its last seen post, or past the cap anyway.
+    if (complete || f.lastSeen >= lowest - 1 || c.fresh >= cap) out.set(f, { fresh: Math.min(c.fresh, cap), newest: c.newest })
+  }
 }
