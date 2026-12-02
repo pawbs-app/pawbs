@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { vDecode } from '@/directives/decode'
-import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue'
+import { persistNow } from '@/stores/persist'
 import { relativeTime } from '@/utils/format'
 import { useRoute, useRouter } from 'vue-router'
 import { useRefresh } from '@/services/refresh'
@@ -125,6 +126,17 @@ onDeactivated(flushSeen)
 onBeforeUnmount(flushSeen)
 window.addEventListener('pagehide', flushSeen)
 onBeforeUnmount(() => window.removeEventListener('pagehide', flushSeen))
+/* Hidden (another tab or app, a locked phone): phones rarely send pagehide, and a page in the
+   background may be ended without a word, so the marks are kept now. Written at once: the store's own
+   save on hiding has already run by the time they change. */
+async function keepSeenOnHide() {
+  if (document.visibilityState !== 'hidden' || !pending) return
+  flushSeen()
+  await nextTick() // (the store queues its write)
+  void persistNow().catch(() => {})
+}
+document.addEventListener('visibilitychange', keepSeenOnHide)
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', keepSeenOnHide))
 const newCount = computed(() => (newFrom.value ? shownPosts.value.reduce((n, p) => n + (p.id > newFrom.value!.id ? 1 : 0), 0) : 0))
 /** The line's words, when the list runs newest first (no order: of its own). */
 const newLabel = computed(() => {
