@@ -18,7 +18,7 @@ const tagcache = useTagCache()
 
 const text = ref('')
 const items = ref<TagInfo[]>([])
-const active = ref(0)
+const active = ref(-1)
 const open = ref(false)
 const input = ref<HTMLInputElement | null>(null)
 let timer: number | null = null
@@ -45,6 +45,10 @@ function onInput() {
   const q = text.value.trim()
   if (timer != null) clearTimeout(timer)
   ctrl?.abort()
+  // The list of what was typed before goes at once: Enter must not take a suggestion for older text.
+  open.value = false
+  items.value = []
+  active.value = -1
   if (!q) {
     open.value = false
     return
@@ -58,7 +62,9 @@ function onInput() {
       if (props.category !== undefined) list = list.filter((t) => t.category === props.category)
       tagcache.remember(list.map((t) => ({ name: t.name, category: t.category, postCount: t.postCount })))
       items.value = list.slice(0, 8)
-      active.value = 0
+      // Nothing chosen until ↓ (or Tab, which takes the first): Enter adds what was typed, as typed
+      // (a wildcard such as fox* included), whenever the suggestions arrive.
+      active.value = -1
       open.value = list.length > 0
     } catch {
       /* ignore */
@@ -112,17 +118,17 @@ function onKey(e: KeyboardEvent) {
       return
     }
     e.preventDefault()
-    if (e.key === 'Enter' && open.value && items.value[active.value]) add(items.value[active.value].name)
+    if (e.key === 'Enter' && open.value && active.value >= 0 && items.value[active.value]) add(items.value[active.value].name)
     else if (text.value.trim()) add(text.value)
   } else if (e.key === 'Tab' && open.value && items.value.length) {
     e.preventDefault()
-    add(items.value[active.value].name)
+    add(items.value[Math.max(0, active.value)].name)
   } else if (e.key === 'ArrowDown' && open.value) {
     e.preventDefault()
     active.value = Math.min(items.value.length - 1, active.value + 1)
   } else if (e.key === 'ArrowUp' && open.value) {
     e.preventDefault()
-    active.value = Math.max(0, active.value - 1)
+    active.value = Math.max(-1, active.value - 1)
   } else if (e.key === 'Backspace' && !text.value && props.tags.length) {
     remove(props.tags[props.tags.length - 1])
   } else if (e.key === 'Escape' && open.value) {
