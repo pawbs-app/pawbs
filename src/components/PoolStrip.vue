@@ -3,7 +3,7 @@
    comfortable reading width), each holding its place before it loads so the page never jumps. The
    page in view is reported (reading progress); a page can be opened in the gallery; videos and Flash
    open there. Blacklisted pages stay covered until asked for. */
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import LoadingPole from './LoadingPole.vue'
 import type { Post } from '@/api/types'
@@ -20,7 +20,19 @@ const root = ref<HTMLElement | null>(null)
 const sentinel = ref<HTMLElement | null>(null)
 const MAX_W = 1000
 const width = ref(Math.min(window.innerWidth, MAX_W))
-const onResize = () => (width.value = Math.min(root.value?.clientWidth ?? window.innerWidth, MAX_W))
+// (A page kept alive off screen measures 0 wide: that is not a width, or every page went soft.)
+const onResize = () => {
+  if (!shown) return
+  const w = root.value?.clientWidth ?? window.innerWidth
+  if (w > 0) width.value = Math.min(w, MAX_W)
+}
+/** On screen (not a page kept alive while another shows). */
+let shown = true
+onDeactivated(() => (shown = false))
+onActivated(() => {
+  shown = true
+  onResize()
+})
 
 const src = (p: Post) => pickImageUrl(p, width.value, (width.value * (p.height || 1)) / (p.width || 1), settings.s.imageQuality)
 const ratio = (p: Post) => `${p.width || 1} / ${p.height || 1}`
@@ -71,6 +83,8 @@ watch(
   async (now) => {
     if (now || props.done || props.error || !sentinel.value) return
     await nextTick()
+    // (Off screen, kept alive: detached, its box reads 0 and it went on asking for chunks.)
+    if (!shown || !sentinel.value?.isConnected) return
     if (sentinel.value.getBoundingClientRect().top < window.innerHeight + 2400) emit('more')
   },
 )
