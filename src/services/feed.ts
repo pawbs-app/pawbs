@@ -90,7 +90,9 @@ export function createFeed(key: string, title: string, loader: Loader): Feed {
         // A loader that filters (Flash in a pool chunk) may return nothing yet have more: trust `done`.
         if (r.done ?? r.posts.length === 0) done.value = true
       } catch (e) {
-        if (g === gen && (e as Error).name !== 'AbortError') error.value = (e as Error).message
+        // (Not for a page asked for ahead of need: it is asked again when it is needed, rather than
+        // leaving an error that stayed after the connection came back.)
+        if (g === gen && (e as Error).name !== 'AbortError' && !(ahead && !first)) error.value = (e as Error).message
       } finally {
         if (g === gen) {
           loading.value = false
@@ -229,7 +231,9 @@ const CACHE_MAX = 8
 
 export function cachedFeed(key: string, make: () => Feed): Feed {
   const hit = cache.get(key)
-  if (hit && !hit.error.value) {
+  // Kept unless it failed with nothing to show: a list of 500 posts whose next page failed once came
+  // back at page 1 (its error shows at the end, with Retry).
+  if (hit && (!hit.error.value || hit.posts.value.length)) {
     cache.delete(key)
     cache.set(key, hit)
     return hit
