@@ -114,8 +114,16 @@ function busy(): boolean {
   for (const v of document.querySelectorAll('video')) if (!v.paused && !v.ended) return true
   return !!document.querySelector('[data-slideshow="on"]')
 }
+/** Longer without use than the idle lock allows (Settings › Privacy), counted up to now. */
+function idleTooLong(t: number): boolean {
+  const p = prefs()
+  return p.idle > 0 && t - lastUse >= p.idle * 60_000
+}
 function used() {
   const t = Date.now()
+  // The time without use is tested before this touch counts as use: after the device slept (no
+  // check ran meanwhile), the first touch refreshed the clock, and the idle lock never came.
+  if (!!vaultMeta() && !isLocked() && idleTooLong(t)) return lockNow()
   lastUse = t
   if (t - lastSent > 15_000) {
     lastSent = t
@@ -136,8 +144,7 @@ function check() {
     say({ t: 'shown', id: tabId })
     if (busy()) used()
   }
-  const p = prefs()
-  if (p.idle > 0 && t - lastUse >= p.idle * 60_000) return lockNow()
+  if (idleTooLong(t)) return lockNow()
   if (!shown() && tooLongHidden(t)) lockNow()
 }
 function cover(on: boolean) {
@@ -165,7 +172,7 @@ export function startLock(get: () => LockPrefs): void {
     const vault = !!vaultMeta() && !isLocked()
     if (shown()) {
       // Back in front: a lock that is due happens before anything shows again.
-      if (vault && tooLongHidden(t)) return lockNow()
+      if (vault && (tooLongHidden(t) || idleTooLong(t))) return lockNow()
       lastShown = t
       say({ t: 'shown', id: tabId })
       cover(false)
