@@ -70,6 +70,56 @@ interface Job {
    ahead of it in the queue. */
 const PER_SECOND = 2
 const BACKGROUND_GAP_MS = 1000
+/* The sites' limit is the browser's, not a tab's: two or three tabs of the app together went past 2
+   requests a second. Each start is now asked for under one lock shared by the app's tabs (Web Locks),
+   against the starts of the last second kept in a small database of its own (IndexedDB: what one tab
+   wrote, the next reads; messages between tabs arrived too late, and tabs waking at the same moment
+   started together). A tab alone gets its turn at once (a few ms). Without Web Locks or storage,
+   each tab keeps to its own limit, as before. */
+const RATE_DB = 'pawbs-rate'
+let rateDb: Promise<IDBDatabase | null> | null = null
+function openRateDb(): Promise<IDBDatabase | null> {
+  return (rateDb ??= new Promise((resolve) => {
+    try {
+      if (typeof navigator === 'undefined' || !navigator.locks || typeof indexedDB === 'undefined') return resolve(null)
+      const req = indexedDB.open(RATE_DB, 1)
+      req.onupgradeneeded = () => req.result.createObjectStore('s')
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => resolve(null)
+      req.onblocked = () => resolve(null)
+    } catch {
+      resolve(null)
+    }
+  }))
+}
+/** A start for this tab within the limit of all the app's tabs: 0 when granted (and counted), else
+    how long to wait. */
+async function sharedTurn(): Promise<number> {
+  const d = await openRateDb()
+  if (!d) return 0
+  try {
+    return await navigator.locks.request(RATE_DB, () =>
+      new Promise<number>((resolve) => {
+        const tx = d.transaction('s', 'readwrite')
+        const os = tx.objectStore('s')
+        const got = os.get('starts')
+        got.onsuccess = () => {
+          const now = Date.now()
+          const list = (Array.isArray(got.result) ? (got.result as unknown[]) : [])
+            .filter((t): t is number => typeof t === 'number' && now - t < 1000 && t <= now + 1000)
+            .sort((a, b) => a - b)
+          if (list.length >= PER_SECOND) return resolve(Math.max(1, Math.ceil(list[list.length - PER_SECOND] + 1000 - now)))
+          list.push(now)
+          os.put(list, 'starts')
+          tx.oncomplete = () => resolve(0)
+        }
+        tx.onerror = tx.onabort = () => resolve(0)
+      }),
+    )
+  } catch {
+    return 0
+  }
+}
 class Scheduler {
   private queue: Job[] = []
   private tokens = 3
@@ -132,6 +182,7 @@ class Scheduler {
       j.drop()
       return false
     })
+    if (this.asking) return
     while (this.queue.length && this.active < this.maxActive) {
       this.refill()
       const now = performance.now()
@@ -142,23 +193,41 @@ class Scheduler {
       // (The queue is sorted: a background job first means only background jobs wait.)
       const background = this.queue[0].priority >= Priority.Background
       if (background) wait = Math.max(wait, Math.ceil(this.lastBackground + BACKGROUND_GAP_MS - now))
-      if (wait > 0) {
-        // A sooner turn (the second's oldest start expiring before the bucket refills) moves the timer up.
-        if (this.timer == null || now + wait < this.due) {
-          if (this.timer != null) clearTimeout(this.timer)
-          this.due = now + wait
-          this.timer = window.setTimeout(() => {
-            this.timer = null
-            this.pump()
-          }, wait)
-        }
-        return
-      }
-      this.tokens -= 1
-      this.starts.push(now)
-      if (background) this.lastBackground = now
-      const job = this.queue.shift()!
-      job.run()
+      if (wait > 0) return this.wakeIn(wait)
+      // This tab may start one: the app's other tabs have their say (sharedTurn), then the first job
+      // in the queue at that moment starts.
+      this.asking = true
+      void sharedTurn().then((later) => {
+        this.asking = false
+        if (later > 0) return this.wakeIn(later)
+        this.startFirst()
+        this.pump()
+      })
+      return
+    }
+  }
+  /** Whether this tab is asking the others for a turn (one at a time). */
+  private asking = false
+  private startFirst() {
+    const job = this.queue.shift()
+    if (!job) return // (cancelled meanwhile: the turn goes unused)
+    const now = performance.now()
+    this.refill()
+    this.tokens -= 1
+    this.starts.push(now)
+    if (job.priority >= Priority.Background) this.lastBackground = now
+    job.run()
+  }
+  private wakeIn(wait: number) {
+    // A sooner turn (the second's oldest start expiring before the bucket refills) moves the timer up.
+    const now = performance.now()
+    if (this.timer == null || now + wait < this.due) {
+      if (this.timer != null) clearTimeout(this.timer)
+      this.due = now + wait
+      this.timer = window.setTimeout(() => {
+        this.timer = null
+        this.pump()
+      }, wait)
     }
   }
 
