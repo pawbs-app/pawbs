@@ -3,7 +3,7 @@
    the pool it is, and the pages before and after it, each opened in the pool's own gallery (its pages
    in order; Back comes back here). The gallery's own previous and next, keys and swipes keep stepping
    through the list it was opened from: this only adds two buttons. */
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from '../Icon.vue'
 import type { Pool, Post } from '@/api/types'
 import { getPool } from '@/api/endpoints'
@@ -14,21 +14,34 @@ const emit = defineEmits<{ navigate: [path: string] }>()
 
 const pool = ref<Pool | null>(null)
 const poolId = computed(() => props.post.pools.find((id) => id !== props.inPool) ?? null)
+// (Asked for once the post has been shown for a moment, and cancelled when it changes: stepping fast
+// through a list asked for every pool passed.)
+let ctrl: AbortController | null = null
+let timer = 0
 watch(
   poolId,
-  async (id) => {
+  (id) => {
     if (pool.value?.id === id) return
     pool.value = null
+    ctrl?.abort()
+    clearTimeout(timer)
     if (id == null) return
-    try {
-      const p = await getPool(id)
-      if (poolId.value === id) pool.value = p
-    } catch {
-      /* no chip */
-    }
+    const my = (ctrl = new AbortController())
+    timer = window.setTimeout(async () => {
+      try {
+        const p = await getPool(id, my.signal)
+        if (poolId.value === id) pool.value = p
+      } catch {
+        /* no chip */
+      }
+    }, 400)
   },
   { immediate: true },
 )
+onBeforeUnmount(() => {
+  ctrl?.abort()
+  clearTimeout(timer)
+})
 const at = computed(() => (pool.value ? pool.value.postIds.indexOf(props.post.id) : -1))
 const prev = computed(() => (pool.value && at.value > 0 ? pool.value.postIds[at.value - 1] : null))
 const next = computed(() => (pool.value && at.value >= 0 && at.value < pool.value.postIds.length - 1 ? pool.value.postIds[at.value + 1] : null))

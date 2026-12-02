@@ -131,6 +131,30 @@ const blacklisted = computed(() => (post.value ? blacklist.match(post.value) : n
 const inFeed = computed(() => order.value.some((p) => p.id === postId.value))
 const moreToLoad = computed(() => inFeed.value && !!feed.value && !feed.value.done.value)
 
+/* The lookups for the post on screen (the rest of a stored copy, notes, its pools' names): started
+   once it has been shown for a moment, and cancelled when it is left. Held → through a list queued
+   ~90 requests at 2 a second, which delayed the details of the post stopped on and went on after the
+   gallery closed. */
+let lookups = new AbortController()
+let lookupsFor: number | null = null
+/** Runs `fn` with a signal for this post after `ms`, unless the post is left before. */
+function lookUp(id: number, ms: number, fn: (signal: AbortSignal) => void) {
+  if (lookupsFor !== id) {
+    lookups.abort()
+    lookups = new AbortController()
+    lookupsFor = id
+  }
+  const signal = lookups.signal
+  const timer = window.setTimeout(() => !signal.aborted && fn(signal), ms)
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
+}
+watch(postId, (id) => {
+  if (id !== lookupsFor) {
+    lookups.abort()
+    lookupsFor = null
+  }
+})
+
 watch(
   postId,
   async (id) => {
@@ -150,17 +174,19 @@ watch(
     } else if (known.partial && !full.value.has(id)) {
       // Stored copies (favourites, history) lack descriptions and sources: fetch the rest quietly. An
       // answer without files (withheld from guests, deleted since) keeps the stored copy's files.
-      getPost(id, { priority: Priority.Viewer })
-        .then((fresh) => {
-          if (!fresh) return
-          const p = withStoredFiles(fresh, known)
-          const m = new Map(full.value)
-          m.set(id, p)
-          full.value = m
-          favorites.refresh(p)
-          collections.refresh(p)
-        })
-        .catch(() => {})
+      lookUp(id, 400, (signal) =>
+        getPost(id, { priority: Priority.Viewer, signal })
+          .then((fresh) => {
+            if (!fresh || postId.value !== id) return
+            const p = withStoredFiles(fresh, known)
+            const m = new Map(full.value)
+            m.set(id, p)
+            full.value = m
+            favorites.refresh(p)
+            collections.refresh(p)
+          })
+          .catch(() => {}),
+      )
     }
   },
   { immediate: true },
@@ -175,7 +201,10 @@ watch(postId, () => (unblurred.value = 0))
 // Its pools' names, ready for the right-click menu.
 watch(
   () => post.value?.pools,
-  (ids) => ids?.length && wantPoolNames(ids),
+  (ids) => {
+    const id = post.value?.id
+    if (id && ids?.length) lookUp(id, 400, () => wantPoolNames(ids))
+  },
   { immediate: true },
 )
 
@@ -951,15 +980,17 @@ const notes = ref<Note[]>([])
 const noteHtml = computed(() => new Map(notes.value.map((n) => [n.id, renderDText(n.body, sites.origin)])))
 watch(
   () => [post.value?.id, post.value?.hasNotes, S.value.showNotes] as const,
-  async ([id, has, show]) => {
+  ([id, has, show]) => {
     notes.value = []
     if (!id || !has || !show) return
-    try {
-      const n = await getNotes(id)
-      if (post.value?.id === id) notes.value = n
-    } catch {
-      /* no notes */
-    }
+    lookUp(id, 250, async (signal) => {
+      try {
+        const n = await getNotes(id, signal)
+        if (post.value?.id === id) notes.value = n
+      } catch {
+        /* no notes */
+      }
+    })
   },
   { immediate: true },
 )
@@ -2073,6 +2104,7 @@ onBeforeUnmount(() => {
   holdPreloads(false)
   document.documentElement.classList.remove('is-locked')
   document.removeEventListener('fullscreenchange', onFsChange)
+  lookups.abort()
   // (Left by Back, not Close: the page's full screen does not end with the gallery by itself.)
   exitGalleryFullscreen()
   unturn()
