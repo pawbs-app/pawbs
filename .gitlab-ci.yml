@@ -218,9 +218,17 @@ smoke-test:
       if grep -qi '^content-encoding:' id.txt; then echo "A client without compression got a compressed file"; exit 1; fi
       curl -fsS -H 'Accept-Encoding: br' http://app:8080/ -o index.br
       test "$(head -c 15 index.br)" != '<!doctype html>'
-      # Unknown addresses: the app (a mistyped link still opens it), but as a 404 for search engines.
-      test "$(curl -sS -o unknown.html -w '%{http_code}' http://app:8080/some/unknown/path)" = 404
+      # Unknown addresses: a single name gets the app (a mistyped link still opens it), as a 404 for
+      # search engines; one with a folder in it goes to the app's home (served there, the app's
+      # relative files were not found); a post's address on the site to that post in the app.
+      test "$(curl -sS -o unknown.html -w '%{http_code}' http://app:8080/unknownpage)" = 404
       grep -q '<title>pawbs' unknown.html
+      curl -sS -o /dev/null -D deep.txt http://app:8080/some/unknown/path
+      grep -q '^HTTP/1.1 302' deep.txt
+      tr -d '\r' < deep.txt | grep -qix 'location: /'
+      curl -sS -o /dev/null -D post.txt http://app:8080/posts/123
+      grep -q '^HTTP/1.1 302' post.txt
+      tr -d '\r' < post.txt | grep -qix 'location: /#/post/123'
       test "$(curl -sS -o /dev/null -w '%{http_code}' 'http://app:8080/?site=x')" = 200
       test "$(curl -sS -o /dev/null -w '%{http_code}' http://app:8080/index.html)" = 200
       # Device transfer relay (deploy/sync.js under njs): each transfer is handed out once.

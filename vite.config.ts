@@ -169,6 +169,10 @@ export default defineConfig({
         // opened in the browser (to pass the CDN's check), they must reach the network. Workbox matches
         // these against the path and the query: an address with "/sync/" in its query passes too.
         navigateFallbackDenylist: [/\/sync\//, /^[^?]*\/check($|\?)/, sitePage, /^\/as\//],
+        // Only the app's own addresses: the root and single names without a file extension. An address
+        // with a folder in it (served the app there, its relative files were missing and the loader
+        // turned for good) or a file (/sitemap.xml, /llms-full.txt, /.well-known/…) goes to the server.
+        navigateFallbackAllowlist: [/^\/[^/?.]*(\?.*)?$/],
         cleanupOutdatedCaches: true,
         // A new version activates at once and takes over open pages, which then reload on it.
         skipWaiting: true,
