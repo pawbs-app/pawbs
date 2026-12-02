@@ -118,11 +118,12 @@ function cancel(e: Entry) {
 }
 
 function pump() {
-  // Drop queued or loading entries nobody wants anymore.
+  // Drop queued or loading entries nobody wants anymore, the one that was on screen included: with no
+  // lookahead behind (Light, Off, data saver), every picture stepped past went on downloading.
   for (const e of [...entries.values()]) {
     const p = wantedPriority(e.url)
     if (p === null) {
-      if (e.state === 'queued' || (e.state === 'loading' && e.priority > 0)) cancel(e)
+      if (e.state === 'queued' || e.state === 'loading') cancel(e)
     } else e.priority = p
   }
   // Keep a bounded set of decoded images: the wanted ones and the most recently used.
