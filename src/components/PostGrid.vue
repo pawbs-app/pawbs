@@ -382,9 +382,26 @@ watch(
     seen = { posts: n, visible: shown }
   },
 )
-const stalled = computed(() => blankRun.value >= BLANK_PAGES && !props.done && !props.error)
+// The same when pages come and the grid does not grow at all (posts that cannot be laid out): never
+// a page loaded after page behind a screen that stays as it is.
+const flatRun = ref(0)
+let lastHeight = -1
+watch(
+  () => props.posts.length,
+  async (n, was) => {
+    // What is drawn, not what the layout computed (a layout this version does not know drew nothing).
+    await nextTick()
+    if (!shown || !root.value?.isConnected) return // (a kept page off screen measures nothing)
+    const h = root.value.offsetHeight
+    if (n > (was ?? 0) && lastHeight >= 0 && h <= lastHeight) flatRun.value++
+    else if (h > lastHeight || n < (was ?? 0)) flatRun.value = 0
+    lastHeight = n ? h : -1
+  },
+)
+const stalled = computed(() => (blankRun.value >= BLANK_PAGES || flatRun.value >= BLANK_PAGES) && !props.done && !props.error)
 function keepLooking() {
   blankRun.value = 0
+  flatRun.value = 0
   if (!props.loading) emit('more', false)
 }
 /* The connection is back: a page that failed without one is asked for again, with no press on

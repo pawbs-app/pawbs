@@ -174,10 +174,58 @@ export const DEFAULT_SETTINGS: Settings = {
   upvoteOnFavorite: false,
 }
 
+/* What each setting may hold. Settings come back from storage, a backup, a transfer or another version
+   of pawbs: one with a value this version does not know (a layout name, a size of -5) was kept, and
+   the grid then drew nothing and loaded page after page behind an empty screen. Such a value takes
+   its default. */
+const CHOICES: { [K in keyof Settings]?: readonly Settings[K][] } = {
+  layout: ['justified', 'masonry', 'grid', 'feed'],
+  layoutPhone: ['justified', 'masonry', 'grid', 'feed'],
+  gridFit: ['contain', 'cover'],
+  blacklistMode: ['hide', 'mask'],
+  seenPosts: ['show', 'dim', 'hide'],
+  poolLayout: ['list', 'large', 'grid'],
+  poolReader: ['grid', 'scroll'],
+  poolsTab: ['browse', 'library'],
+  setsTab: ['collections', 'browse', 'library', 'mine'],
+  imageQuality: ['auto', 'sample', 'original'],
+  videoQuality: ['auto', 'original', '720p', '480p'],
+  wheelAction: ['none', 'navigate', 'zoom'],
+  doubleTap: ['zoom', 'favorite', 'vote', 'none'],
+  doubleTapVideo: ['seek', 'same'],
+  hand: ['right', 'left'],
+  longPress: ['menu', 'browser'],
+  zoomMode: ['fit', 'width', 'actual'],
+  preloadMode: ['off', 'light', 'balanced', 'aggressive'],
+  gridPreload: ['off', 'light', 'balanced', 'aggressive'],
+}
+const RANGES: { [K in keyof Settings]?: [number, number] } = {
+  thumbSize: [60, 600],
+  thumbSizePhone: [60, 600],
+  pageSize: [20, 320],
+  lockIdle: [0, 10080],
+  lockHidden: [-1, 10080],
+  volume: [0, 1],
+  seekStep: [1, 60],
+  idleDelay: [500, 600000],
+  slideshowSeconds: [1, 600],
+}
+/** The settings with every value this version cannot use back to its default; the keys changed. */
+export function checkSettings(s: Settings): (keyof Settings)[] {
+  const bad: (keyof Settings)[] = []
+  for (const [k, list] of Object.entries(CHOICES) as [keyof Settings, readonly unknown[]][]) if (!list.includes(s[k])) bad.push(k)
+  for (const [k, [lo, hi]] of Object.entries(RANGES) as [keyof Settings, [number, number]][]) {
+    const v = s[k] as unknown
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) bad.push(k)
+  }
+  return bad
+}
+
 export const useSettings = defineStore('settings', () => {
   // Before 1.2.1 the wheel had an on/off "step between posts" switch: keep that choice.
   const stored = readJson<Partial<Settings> & { wheelNavigation?: boolean }>('settings', {})
   const s = persistent<Settings>('settings', { ...DEFAULT_SETTINGS }, { merge: true })
+  for (const k of checkSettings(s.value)) (s.value as unknown as Record<string, unknown>)[k] = DEFAULT_SETTINGS[k]
   if (stored.wheelAction === undefined && stored.wheelNavigation) s.value.wheelAction = 'navigate'
   delete (s.value as Partial<Settings> & { wheelNavigation?: boolean }).wheelNavigation
   // Before 1.9.1 a double-click on a thumbnail could switch every picture to 1:1 without anyone
