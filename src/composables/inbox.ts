@@ -6,6 +6,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import { useFollows, type Follow } from '@/stores/follows'
 import { usePoolLibrary, type SavedPool } from '@/stores/poolLibrary'
 import { useSites } from '@/stores/sites'
+import { useUi } from '@/stores/ui'
 import { looksExplicit } from '@/utils/sfwWords'
 import { prettyTag } from '@/query/syntax'
 
@@ -64,9 +65,18 @@ export function useInbox() {
     if (e.follow) follows.markSeen(e.follow.tag)
     else if (e.pool) pools.markRead(e.pool.id)
   }
+  /** Unfollow a row, or take a pool out of the library: one press, so it says so and offers Undo
+      (an unfollow also leaves the account a few seconds later with sync on; Undo calls that off). */
   function remove(e: InboxEntry) {
-    if (e.follow) follows.unfollow(e.follow.tag)
-    else if (e.pool) pools.remove(e.pool.id)
+    const ui = useUi()
+    if (e.follow) {
+      const gone = follows.unfollow(e.follow.tag)
+      if (gone) ui.toast(`Unfollowed ${e.label}`, { action: { label: 'Undo', run: () => follows.restore(gone) } })
+    } else if (e.pool) {
+      const saved = { ...e.pool }
+      pools.remove(e.pool.id)
+      ui.toast(`${e.label} removed from the library`, { action: { label: 'Undo', run: () => pools.putBack(saved) } })
+    }
   }
   function markAllSeen(newestId?: number) {
     follows.markAllSeen(newestId)

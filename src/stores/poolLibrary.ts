@@ -116,5 +116,11 @@ export const usePoolLibrary = defineStore('poolLibrary', () => {
     if (s && s.seenCount !== p.postCount) s.seenCount = p.postCount
   }
 
-  return { list, count, isSaved, get, newPages, save, remove, toggle, refresh, markSeen, markRead, check }
+  /** Undo of a removal: the saved pool back as it was (its reading place and new pages included). */
+  function putBack(p: SavedPool) {
+    if (list.value.some((x) => x.id === p.id)) return
+    list.value = [...list.value, p].sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))
+  }
+
+  return { list, count, isSaved, get, newPages, save, remove, putBack, toggle, refresh, markSeen, markRead, check }
 })

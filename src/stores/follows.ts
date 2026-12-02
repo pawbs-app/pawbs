@@ -216,13 +216,30 @@ export const useFollows = defineStore('follows', () => {
 
   /** Unfollow, by the person: with sync on, a tag that is on the account is removed from it too (at
       the next sync, services/followSync). The only way a tag ever leaves the account. */
-  function unfollow(tag: string) {
+  function unfollow(tag: string): { follow: Follow; at: number } | null {
     const k = normalize(tag)
-    const f = list.value.find((x) => x.tag === k)
+    const at = list.value.findIndex((x) => x.tag === k)
+    const f = at >= 0 ? list.value[at] : undefined
     list.value = list.value.filter((x) => x.tag !== k)
     if (sync.value.on && f?.synced && !f.removedOnAccount && !list.value.some((x) => (x.synced ?? x.tag) === f.synced)) {
       sync.value.pending = [...new Set([...(sync.value.pending ?? []), f.synced])]
     }
+    return f ? { follow: f, at } : null
+  }
+  /** Undo of an unfollow: the follow back as it was, at its place. Its removal from the account is
+      called off when it has not gone yet; gone already, it is added to the account again by the next
+      sync (as a follow made here). */
+  function restore(gone: { follow: Follow; at: number }) {
+    const f = { ...gone.follow }
+    if (list.value.some((x) => x.tag === f.tag)) return
+    const t = f.synced
+    if (t) {
+      if (sync.value.pending?.includes(t)) sync.value.pending = sync.value.pending.filter((x) => x !== t)
+      else if (sync.value.on) delete f.synced
+    }
+    const next = [...list.value]
+    next.splice(Math.min(gone.at, next.length), 0, f)
+    list.value = next
   }
 
   function rename(tag: string, name: string) {
@@ -377,6 +394,7 @@ export const useFollows = defineStore('follows', () => {
     progress,
     totalFresh,
     find,
+    restore,
     isFollowed,
     kindOf,
     categoryClass,
