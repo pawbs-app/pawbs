@@ -5,8 +5,6 @@ import { useRoute, useRouter } from 'vue-router'
 import type { Post } from '@/api/types'
 import { morph, thumbPicture, viewerPicture } from '@/services/zoomFx'
 
-let openedFrom: string | null = null
-
 export function useViewerNav() {
   const router = useRouter()
   const route = useRoute()
@@ -25,7 +23,6 @@ export function useViewerNav() {
   /** Opens a post; its thumbnail, when on screen, zooms into the viewer (services/zoomFx). */
   function openPost(p: Post | number) {
     const id = typeof p === 'number' ? p : p.id
-    openedFrom = route.fullPath
     const go = () => router.push({ path: route.path, query: { ...route.query, post: String(id) } })
     void morph(thumbPicture(id), go, viewerPicture)
   }
@@ -39,10 +36,11 @@ export function useViewerNav() {
     const { post: _drop, ...rest } = route.query
     void _drop
     const target = router.resolve({ path: route.path, query: rest }).fullPath
+    // The step before is the list: Back closes (no second entry for the list). Read from the history
+    // entry itself (both histories keep it), not from a mark in memory: after a reload the mark was
+    // gone, the list was put in place of the post, and the next Back landed on the same list.
     const back = (window.history.state as { back?: string } | null)?.back
-    const ours = openedFrom === target && back === target
-    openedFrom = null
-    if (ours) return backTo(target)
+    if (back === target) return backTo(target)
     return router.replace({ path: route.path, query: rest })
   }
   /** Back (our own entry: Back closes the viewer rather than stacking entries), resolved once the
