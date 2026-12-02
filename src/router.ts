@@ -118,8 +118,11 @@ router.beforeEach((to, from) => {
     // Back with a sheet or a menu open over the page: that closes, the page stays (services/backClose).
     // Back with posts selected: out of the selection, and still on the page (a phone's or tablet's
     // Back is the way out of any mode; it used to leave the page and drop the selection with it).
+    // Not when this Back only closes the gallery (or the assistant) over the list the posts were picked
+    // on: that closes, and the selection stays (it took two presses, the first one dropping it).
     const selection = useSelection()
-    const close = takeBack() ?? (selection.active ? () => selection.clear() : null)
+    const closesOverlay = to.path === from.path && ((!!from.query.post && !to.query.post) || (!!from.query.qa && !to.query.qa))
+    const close = takeBack() ?? (selection.active && !closesOverlay ? () => selection.clear() : null)
     if (close) {
       close()
       navPop = false

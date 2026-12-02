@@ -10,7 +10,7 @@ import Icon from './Icon.vue'
 import MoreSheet from './MoreSheet.vue'
 import { useSites } from '@/stores/sites'
 import { useInbox } from '@/composables/inbox'
-import { useSelection } from '@/stores/selection'
+import { listKey, useSelection } from '@/stores/selection'
 import { currentRefresh } from '@/services/refresh'
 
 const route = useRoute()
@@ -19,7 +19,7 @@ const inbox = useInbox()
 const sel = useSelection()
 const moreOpen = ref(false)
 /* Posts being picked: the selection bar takes this one's place (SelectionBar, the same test). */
-const picking = computed(() => sel.active && sel.path === route.path && !route.query.post)
+const picking = computed(() => sel.active && sel.path === listKey(route) && !route.query.post)
 
 const favTo = computed(() =>
   sites.hasAccount && sites.active ? { path: '/posts', query: { q: `fav:${sites.active.username}` } } : { path: '/favorites' },

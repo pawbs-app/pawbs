@@ -20,7 +20,7 @@ import { useVisiblePosts } from '@/composables/visible'
 import { useKeyLayer } from '@/services/keyboard'
 import { openInNewTab, openMenu, type MenuEntry } from '@/services/contextMenu'
 import { usePostActions } from '@/composables/postActions'
-import { useSelection, type SelectAction } from '@/stores/selection'
+import { listKey, useSelection, type SelectAction } from '@/stores/selection'
 import { gridAhead } from '@/services/netinfo'
 import { release, want } from '@/services/preloader'
 import { phone } from '@/composables/phone'
@@ -88,9 +88,9 @@ const { visible } = useVisiblePosts(toRef(props, 'posts'), { keepHidden: () => !
 
 // ---------- picking posts (see stores/selection) ----------
 const sel = useSelection()
-const selecting = computed(() => sel.active && sel.path === route.path)
+const selecting = computed(() => sel.active && sel.path === listKey(route))
 function pick(p: Post, how: 'toggle' | 'range') {
-  sel.bind(route.path, () => visible.value, props.selectActions ?? [])
+  sel.bind(listKey(route), () => visible.value, props.selectActions ?? [])
   if (how === 'range') sel.range(p)
   else sel.toggle(p)
 }

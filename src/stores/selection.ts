@@ -12,12 +12,22 @@ export interface SelectAction {
 }
 
 /* Posts picked in a grid (Ctrl/Cmd-click, Shift-click for a run, or a post's menu › Select), to act
-   on together from the bar at the bottom. A selection belongs to the page it was made on: going to
-   another page drops it; the gallery opening over the page keeps it. */
+   on together from the bar at the bottom. A selection belongs to the list it was made on (the page and
+   its query): another page or another search drops it; the gallery or the assistant opening over the
+   list keeps it. (Tied to the path alone, a selection made on one search stayed for the next, and the
+   bar acted on the first search's posts.) */
+export function listKey(route: { path: string; query: Record<string, unknown> }): string {
+  const q = Object.entries(route.query)
+    .filter(([k]) => k !== 'post' && k !== 'qa')
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${String(v)}`)
+    .join('&')
+  return q ? `${route.path}?${q}` : route.path
+}
 export const useSelection = defineStore('selection', () => {
   /** In the order picked. */
   const picked = shallowRef(new Map<number, Post>())
-  /** The page (route path) the selection belongs to. */
+  /** The list (listKey) the selection belongs to. */
   const path = ref('')
   const anchor = ref<number | null>(null)
   // The grid's posts as shown (for runs and "all"), and what the page adds to the bar.

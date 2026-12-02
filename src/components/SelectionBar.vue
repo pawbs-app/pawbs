@@ -8,7 +8,7 @@ import Icon from './Icon.vue'
 import BulkSaveDialog from './BulkSaveDialog.vue'
 import { DOWNLOADS } from '@/features'
 import type { Post } from '@/api/types'
-import { useSelection } from '@/stores/selection'
+import { listKey, useSelection } from '@/stores/selection'
 import { useFavorites } from '@/stores/favorites'
 import { useHidden } from '@/stores/hidden'
 import { useMySets } from '@/stores/mySets'
@@ -27,9 +27,9 @@ const actions = usePostActions()
 const bulk = ref<Post[] | null>(null)
 const bar = ref<HTMLElement | null>(null)
 
-// Another page: the selection was for the one left.
+// Another page or another search: the selection was for the list left.
 watch(
-  () => route.path,
+  () => listKey(route),
   (p) => p !== sel.path && sel.clear(),
 )
 // Posts put out of sight leave the selection.
@@ -38,7 +38,7 @@ watch(
   (gone) => sel.drop(sel.posts.filter((p) => gone.has(p.id)).map((p) => p.id)),
 )
 
-const shown = computed(() => sel.active && sel.path === route.path && !route.query.post)
+const shown = computed(() => sel.active && sel.path === listKey(route) && !route.query.post)
 // Toasts rise above the bar while it shows. (On a phone it takes the tab bar's place, which they
 // already clear.)
 watch(
