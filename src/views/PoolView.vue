@@ -128,6 +128,26 @@ watch(
   },
 )
 
+/* A page opened by its address (the gallery's pool buttons, a reload, a link): the pool's pages load
+   up to it, so that the gallery steps through the pool from there and loads the next ones ahead. Only
+   the first hundred came before, and a later page stood alone in the gallery (Next ended there). */
+let reaching = 0
+watch(
+  () => [feed.value, route.name === 'pool' ? Number(route.query.post) || 0 : 0] as const,
+  async ([f, id]) => {
+    const my = ++reaching
+    const page = id ? pageIndex.value.get(id) : undefined
+    if (!f || !page) return
+    // Pages come in order: once the last one loaded is past it, a page still missing is hidden.
+    const short = () => {
+      const ps = f.posts.value
+      return !ps.some((p) => p.id === id) && (!ps.length || pageOf(ps[ps.length - 1]) < page)
+    }
+    while (my === reaching && feed.value === f && short() && !f.done.value && !f.error.value) await f.loadMore()
+  },
+  { immediate: true },
+)
+
 /** The post at (or just after) a page, loading the pool that far. */
 async function postAt(page: number): Promise<Post | undefined> {
   const f = feed.value

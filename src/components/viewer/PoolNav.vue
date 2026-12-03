@@ -3,14 +3,22 @@
    the pool it is, and the pages before and after it, each opened in the pool's own gallery (its pages
    in order; Back comes back here). The gallery's own previous and next, keys and swipes keep stepping
    through the list it was opened from: this only adds two buttons. */
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import Icon from '../Icon.vue'
 import type { Pool, Post } from '@/api/types'
-import { getPool } from '@/api/endpoints'
+import { getPool, searchPosts } from '@/api/endpoints'
+import { Priority } from '@/api/client'
 import { prettyTag } from '@/query/syntax'
+import { useSettings } from '@/stores/settings'
 
 const props = defineProps<{ post: Post; /** The pool whose gallery this already is: left out. */ inPool?: number | null }>()
-const emit = defineEmits<{ navigate: [path: string] }>()
+const emit = defineEmits<{
+  /** post: the page opened, when already fetched (the gallery shows it at once). */
+  navigate: [path: string, post?: Post]
+  /** The pool's pages before and after this one, once fetched (the gallery loads the next one ahead). */
+  pages: [pages: { prev: Post | null; next: Post | null }]
+}>()
+const settings = useSettings()
 
 const pool = ref<Pool | null>(null)
 const poolId = computed(() => props.post.pools.find((id) => id !== props.inPool) ?? null)
@@ -38,14 +46,48 @@ watch(
   },
   { immediate: true },
 )
-onBeforeUnmount(() => {
-  ctrl?.abort()
-  clearTimeout(timer)
-})
 const at = computed(() => (pool.value ? pool.value.postIds.indexOf(props.post.id) : -1))
 const prev = computed(() => (pool.value && at.value > 0 ? pool.value.postIds[at.value - 1] : null))
 const next = computed(() => (pool.value && at.value >= 0 && at.value < pool.value.postIds.length - 1 ? pool.value.postIds[at.value + 1] : null))
-const open = (id: number | null) => id != null && pool.value && emit('navigate', `/pools/${pool.value.id}?post=${id}`)
+
+/* The pages before and after, in one small request once the pool is known (not with preloading off):
+   the buttons then open them at once, where "Post #… // loading" showed while the page was fetched. */
+const pages = shallowRef<Post[]>([])
+let pagesCtrl: AbortController | null = null
+watch(
+  [prev, next],
+  ([a, b]) => {
+    pagesCtrl?.abort()
+    pagesCtrl = null
+    pages.value = []
+    emit('pages', { prev: null, next: null })
+    const ids = [a, b].filter((id): id is number => id != null)
+    if (!ids.length || settings.s.preloadMode === 'off') return
+    const my = (pagesCtrl = new AbortController())
+    searchPosts(`id:${ids.join(',')} status:any`, { limit: ids.length, signal: my.signal, priority: Priority.Background })
+      .then((found) => {
+        if (my.signal.aborted) return
+        pages.value = found
+        emit('pages', { prev: found.find((p) => p.id === a) ?? null, next: found.find((p) => p.id === b) ?? null })
+      })
+      .catch(() => {
+        /* the buttons fetch the page themselves */
+      })
+  },
+)
+onBeforeUnmount(() => {
+  ctrl?.abort()
+  pagesCtrl?.abort()
+  clearTimeout(timer)
+})
+const open = (id: number | null) =>
+  id != null &&
+  pool.value &&
+  emit(
+    'navigate',
+    `/pools/${pool.value.id}?post=${id}`,
+    pages.value.find((p) => p.id === id),
+  )
 </script>
 
 <template>

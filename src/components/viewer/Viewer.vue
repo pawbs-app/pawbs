@@ -1065,9 +1065,14 @@ function goTo(i: number) {
   if (p) nav.stepTo(p.id)
 }
 
+/* The pages before and after the post on screen in its pool, opened by the pool's buttons when the
+   gallery was opened from another list (PoolNav, once it has fetched them). */
+const poolPages = shallowRef<{ prev: Post | null; next: Post | null }>({ prev: null, next: null })
+watch(postId, () => (poolPages.value = { prev: null, next: null }))
+
 // After each step: scroll back to the top, warm what comes next, load more when near the end.
 watch(
-  [index, () => list.value.length, stageW, stageH, () => S.value.preloadMode, zoom, () => blacklist.active, () => blacklist.revealed],
+  [index, () => list.value.length, stageW, stageH, () => S.value.preloadMode, zoom, () => blacklist.active, () => blacklist.revealed, poolPages],
   () => {
     const i = index.value
     const l = list.value
@@ -1100,6 +1105,15 @@ watch(
       if (blacklist.match(p)) continue
       items.push({ url: p.previewUrl, priority: 6 + k / 10 })
     }
+    // The pool's next page (its › button): its picture after the list's own next ones, unless only
+    // one is looked ahead; its thumbnail and the previous page's with the others.
+    const { prev: poolPrev, next: poolNext } = poolPages.value
+    if (poolNext && !blacklist.match(poolNext)) {
+      const d = displayFor(poolNext)
+      if (la.ahead > 1) items.push({ url: pickImageUrl(poolNext, d.w, d.h, S.value.imageQuality), priority: la.ahead + 0.25 })
+      if (la.thumbs) items.push({ url: poolNext.previewUrl, priority: 6.05 })
+    }
+    if (poolPrev && la.thumbs && !blacklist.match(poolPrev)) items.push({ url: poolPrev.previewUrl, priority: 6.06 })
     want('viewer', items)
     // Videos held ready: the current one (so it is not dropped before the viewer adopts it), the next
     // one ahead, and the one just left (stepping back).
@@ -1311,7 +1325,9 @@ function close(zoom: unknown = true) {
 function searchFor(q: string) {
   router.push({ path: '/posts', query: { q } })
 }
-function navigateTo(path: string) {
+function navigateTo(path: string, p?: Post) {
+  // A page of a pool already fetched (PoolNav): shown at once, while that pool's pages load.
+  if (p) standalone.value = p
   router.push(path)
 }
 
@@ -2353,7 +2369,7 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
             {{ zoom === 'width' ? 'Width' : '1:1' }}<Icon name="close" :size="10" />
           </button>
           <!-- A page of a pool, opened from another list: its pool's previous and next pages (PoolNav). -->
-          <PoolNav v-if="post.pools.length" :post="post" :in-pool="route.name === 'pool' ? Number(route.params.id) : null" @navigate="navigateTo" />
+          <PoolNav v-if="post.pools.length" :post="post" :in-pool="route.name === 'pool' ? Number(route.params.id) : null" @navigate="navigateTo" @pages="poolPages = $event" />
         </div>
         <div v-if="SHOW_READOUTS" class="tr">
           <span v-if="post" class="tabular">Score {{ post.score.total }} // Fav {{ post.favCount }}</span>
