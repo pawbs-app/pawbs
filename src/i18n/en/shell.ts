@@ -25,7 +25,8 @@ export default {
   'shell.time.hoursAgo': '{n} h ago',
   'shell.time.daysAgo': '{n} d ago',
   'shell.time.monthsAgo': '{n} mo ago',
-  'shell.time.yearsAgo': '{n} y ago',
+  // {n}: years with one decimal, "1.5"; {count} picks the form.
+  'shell.time.yearsAgo': { other: '{n} y ago' },
 
   // A post's rating.
   'shell.rating.s': 'Safe',
@@ -222,6 +223,11 @@ export default {
   'shell.bytes.kb': '{n} KB',
   'shell.bytes.mb': '{n} MB',
   'shell.bytes.gb': '{n} GB',
+  // Large counts, short (thumbnails, tag suggestions). {n}: "5.0", "12".
+  'shell.count.thousands': '{n}k',
+  'shell.count.millions': '{n}M',
+  // A share in a small chip (related tags, similar pictures). {n}: "84".
+  'shell.percent': '{n}%',
 
   // The connection as Settings describes it (services/netinfo); the parts are joined with " · ".
   'shell.net.dataSaver': 'data saver on',

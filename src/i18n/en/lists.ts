@@ -16,7 +16,7 @@ export default {
 
   // Readouts under a name or in a page's head, their parts set apart by " // ": "12 posts // updated 3 d ago // private".
   // {n}: the number of posts (in bold in a page's head).
-  'lists.readout.posts': { other: '{n} posts' },
+  'lists.readout.posts': { one: '{n} post', other: '{n} posts' },
   // {time}: how long ago, as "3 d ago".
   'lists.readout.updated': 'updated {time}',
   'lists.readout.thisBrowser': 'this browser',
@@ -92,7 +92,7 @@ export default {
   'lists.pools.sortLibrary': 'Sort the library',
   'lists.pools.layout.label': 'Layout',
   'lists.pools.offline': 'The site did not answer: showing the saved copies.',
-  'lists.pools.newPages': { other: '{count} pages since you last opened it' },
+  'lists.pools.newPages': { one: '{count} page since you last opened it', other: '{count} pages since you last opened it' },
   'lists.pools.firstPages': 'First pages',
   'lists.pools.ended': 'ended',
   // How far it was read: page {page} of {total}.
@@ -128,7 +128,7 @@ export default {
   'lists.pool.unsave': 'Remove from the pool library',
   'lists.pool.save': 'Save to the pool library',
   'lists.pool.addLoaded': 'Add the loaded pages to a collection…',
-  'lists.pool.hidden': { other: '{count} of its pages are not shown: hidden from guests or by this site, or filtered out (Flash).' },
+  'lists.pool.hidden': { one: '{count} of its pages is not shown: hidden from guests or by this site, or filtered out (Flash).', other: '{count} of its pages are not shown: hidden from guests or by this site, or filtered out (Flash).' },
   'lists.pool.empty': 'Empty pool',
   'lists.pool.loading': 'Loading pool',
 
@@ -182,10 +182,10 @@ export default {
   'lists.set.edit': 'Edit the set…',
   'lists.set.delete': 'Delete the set…',
   'lists.set.addLoaded': 'Add the loaded posts to a collection…',
-  'lists.set.hidden': { other: '{count} of its posts are not shown: hidden from guests or by this site, or filtered out (default filter, Flash).' },
+  'lists.set.hidden': { one: '{count} of its posts is not shown: hidden from guests or by this site, or filtered out (default filter, Flash).', other: '{count} of its posts are not shown: hidden from guests or by this site, or filtered out (default filter, Flash).' },
   'lists.set.empty': 'Empty set',
   'lists.set.deleteTitle': 'Delete set',
-  'lists.set.deleteConfirm': { other: 'Delete {name} ({count} posts) from your account? The posts stay on the site; only the set goes. This cannot be undone.' },
+  'lists.set.deleteConfirm': { one: 'Delete {name} ({count} post) from your account? The posts stay on the site; only the set goes. This cannot be undone.', other: 'Delete {name} ({count} posts) from your account? The posts stay on the site; only the set goes. This cannot be undone.' },
   'lists.set.deleting': 'Deleting…',
   'lists.set.loading': 'Loading set',
 
@@ -194,7 +194,7 @@ export default {
   'lists.collection.removeSelected': 'Remove the selected posts from this collection',
   'lists.collection.all': 'All collections',
   // When a filter hides some: {n} the posts shown (in bold), {count} all the collection's posts.
-  'lists.collection.postsOf': { other: '{n} / {count} posts' },
+  'lists.collection.postsOf': { one: '{n} / {count} post', other: '{n} / {count} posts' },
   // An example of the filter's syntax: "tag" is any tag, "-" and "rating:s" stay as they are.
   'lists.collection.filter': 'Filter: tag -tag rating:s',
   'lists.collection.filterLabel': 'Filter the collection',
@@ -218,8 +218,8 @@ export default {
   'lists.addTo.titleOne': 'Add to… // #{id}',
   'lists.addTo.titleMany': { other: 'Add {count} posts to…' },
   // {title}: the page or list the posts come from; {left}: how many of them the blacklist hides.
-  'lists.addTo.from': { other: 'From {title}: {count} posts.' },
-  'lists.addTo.fromLeftOut': { other: 'From {title}: {count} posts ({left} hidden by the blacklist left out).' },
+  'lists.addTo.from': { one: 'From {title}: {count} post.', other: 'From {title}: {count} posts.' },
+  'lists.addTo.fromLeftOut': { one: 'From {title}: {count} post ({left} hidden by the blacklist left out).', other: 'From {title}: {count} posts ({left} hidden by the blacklist left out).' },
   'lists.addTo.collections': 'Collections',
   'lists.addTo.findColl': 'Find a collection',
   'lists.addTo.findCollLabel': 'Filter collections',

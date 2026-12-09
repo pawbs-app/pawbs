@@ -1,0 +1,433 @@
+/* French: the messages of en/search.ts. */
+import type english from '../en/search'
+import type { Translation } from '../messages'
+
+/* Searching: the search box, the query assistant, tag categories, metatags. */
+export default {
+  // Yes and no, as values of a filter that takes true or false (the search box's suggestions).
+  'search.value.yes': 'Oui',
+  'search.value.no': 'Non',
+
+  // Sort orders (order:…): the search box's suggestions, the assistant's Sort list; with a hint.
+  'search.order.newest': 'Plus récents',
+  'search.order.newestHint': 'Par défaut : les plus récents d’abord',
+  'search.order.oldest': 'Plus anciens',
+  'search.order.oldestHint': 'Les plus anciens d’abord',
+  'search.order.score': 'Score',
+  'search.order.scoreHint': 'Meilleur score d’abord',
+  'search.order.scoreAsc': 'Score le plus bas',
+  'search.order.favcount': 'Favoris',
+  'search.order.favcountHint': 'Le plus de favoris d’abord',
+  'search.order.favcountAsc': 'Le moins de favoris',
+  'search.order.random': 'Aléatoire',
+  // randseed: is a term of the search language: keep it as it is.
+  'search.order.randomHint': 'Ordre mélangé ; ajoutez randseed: pour le reproduire',
+  'search.order.hot': 'Tendance',
+  'search.order.hotHint': 'Récents et bien accueillis',
+  'search.order.commentCount': 'Plus commentés',
+  'search.order.commentBumped': 'Commentés récemment',
+  'search.order.mpixels': 'Plus haute résolution',
+  'search.order.mpixelsAsc': 'Plus basse résolution',
+  'search.order.filesize': 'Plus gros fichiers',
+  'search.order.filesizeAsc': 'Plus petits fichiers',
+  'search.order.duration': 'Vidéos les plus longues',
+  'search.order.durationAsc': 'Vidéos les plus courtes',
+  'search.order.landscape': 'Plus larges d’abord',
+  'search.order.portrait': 'Plus hauts d’abord',
+  'search.order.tagcount': 'Le plus de tags',
+  'search.order.tagcountAsc': 'Le moins de tags',
+  'search.order.change': 'Modifiés récemment',
+  'search.order.note': 'Annotés récemment',
+
+  // File types (type:…), in the search box's suggestions.
+  'search.type.jpg': 'Image JPEG',
+  'search.type.png': 'Image PNG',
+  'search.type.webp': 'Image WebP',
+  'search.type.gif': 'GIF (souvent animé)',
+  'search.type.webm': 'Vidéo WebM',
+  'search.type.mp4': 'Vidéo MP4',
+  'search.type.swf': 'Flash',
+
+  // Moderation states (status:…): the search box's suggestions, the assistant's Status list; with a hint.
+  'search.status.active': 'Actif',
+  'search.status.activeHint': 'Approuvé et visible',
+  'search.status.pending': 'En attente',
+  'search.status.pendingHint': 'En attente d’approbation',
+  'search.status.flagged': 'Signalé',
+  'search.status.flaggedHint': 'Signalé pour suppression',
+  'search.status.deleted': 'Supprimé',
+  'search.status.modqueue': 'File de modération',
+  'search.status.modqueueHint': 'En attente ou signalé',
+  'search.status.any': 'Tous',
+  'search.status.anyHint': 'Inclut les posts supprimés',
+
+  // Upload dates (date:…): the search box's suggestions, the assistant's Uploaded list.
+  'search.date.today': 'Aujourd’hui',
+  'search.date.yesterday': 'Hier',
+  'search.date.week': 'Depuis une semaine',
+  'search.date.month': 'Depuis un mois',
+  'search.date.year': 'Depuis un an',
+  'search.date.decade': 'Depuis dix ans',
+
+  // Filters (metatags): a name, and a hint on what it does (the search box's suggestions, the
+  // assistant's syntax help). Terms of the search language inside a hint (order:random, none, any,
+  // status:deleted, today, 3_days_ago, YYYY-MM-DD, KB, W:H) stay as they are.
+  'search.meta.order': 'Tri',
+  'search.meta.orderHint': 'Ordre des résultats',
+  'search.meta.randseed': 'Graine aléatoire',
+  'search.meta.randseedHint': 'order:random reproductible',
+  'search.meta.rating': 'Classification',
+  'search.meta.ratingHint': 's, q ou e (sûr, douteux, explicite)',
+  'search.meta.type': 'Type de fichier',
+  'search.meta.typeHint': 'Le format du fichier',
+  'search.meta.score': 'Score',
+  'search.meta.scoreHint': 'Votes positifs moins votes négatifs',
+  'search.meta.favcount': 'Favoris',
+  'search.meta.favcountHint': 'Nombre d’ajouts aux favoris',
+  'search.meta.commentCount': 'Commentaires',
+  'search.meta.commentCountHint': 'Nombre de commentaires',
+  'search.meta.tagcount': 'Nombre de tags',
+  'search.meta.tagcountHint': 'Nombre total de tags',
+  'search.meta.gentags': 'Tags généraux',
+  'search.meta.gentagsHint': 'Nombre de tags généraux',
+  'search.meta.arttags': 'Tags d’artiste',
+  'search.meta.arttagsHint': 'Nombre de tags d’artiste',
+  'search.meta.chartags': 'Tags de personnage',
+  'search.meta.chartagsHint': 'Nombre de tags de personnage',
+  'search.meta.copytags': 'Tags de copyright',
+  'search.meta.copytagsHint': 'Nombre de tags de copyright',
+  'search.meta.spectags': 'Tags d’espèce',
+  'search.meta.spectagsHint': 'Nombre de tags d’espèce',
+  'search.meta.metatags': 'Tags méta',
+  'search.meta.metatagsHint': 'Nombre de tags méta',
+  'search.meta.lortags': 'Tags de lore',
+  'search.meta.lortagsHint': 'Nombre de tags de lore',
+  'search.meta.invtags': 'Tags invalides',
+  'search.meta.invtagsHint': 'Nombre de tags invalides',
+  'search.meta.id': 'ID du post',
+  'search.meta.idHint': 'Un ID ou une plage',
+  'search.meta.date': 'Date de publication',
+  'search.meta.dateHint': 'YYYY-MM-DD, une plage, ou today, week, month, year, 3_days_ago…',
+  'search.meta.width': 'Largeur',
+  'search.meta.widthHint': 'En pixels',
+  'search.meta.height': 'Hauteur',
+  'search.meta.heightHint': 'En pixels',
+  'search.meta.mpixels': 'Mégapixels',
+  'search.meta.mpixelsHint': 'Largeur × hauteur ÷ 1 000 000',
+  'search.meta.ratio': 'Proportions',
+  'search.meta.ratioHint': 'Largeur ÷ hauteur, ou W:H',
+  'search.meta.filesize': 'Taille du fichier',
+  'search.meta.filesizeHint': 'En KB ou MB',
+  'search.meta.duration': 'Durée',
+  'search.meta.durationHint': 'Durée de la vidéo en secondes',
+  'search.meta.md5': 'MD5',
+  'search.meta.md5Hint': 'L’empreinte du fichier',
+  'search.meta.user': 'Publié par',
+  'search.meta.userHint': 'Publié par cet utilisateur',
+  'search.meta.fav': 'Favori de',
+  'search.meta.favHint': 'Dans les favoris de cet utilisateur',
+  'search.meta.approver': 'Approuvé par',
+  'search.meta.approverHint': 'Approuvé par cet utilisateur',
+  'search.meta.commenter': 'Commenté par',
+  'search.meta.commenterHint': 'Commenté par cet utilisateur',
+  'search.meta.noter': 'Annoté par',
+  'search.meta.noterHint': 'A des notes de cet utilisateur',
+  'search.meta.voted': 'Voté par',
+  'search.meta.votedHint': 'Voté par cet utilisateur (votre compte uniquement)',
+  'search.meta.upvote': 'Vote positif',
+  'search.meta.upvoteHint': 'Vote positif de cet utilisateur (votre compte uniquement)',
+  'search.meta.downvote': 'Vote négatif',
+  'search.meta.downvoteHint': 'Vote négatif de cet utilisateur (votre compte uniquement)',
+  'search.meta.pool': 'Pool',
+  'search.meta.poolHint': 'Un pool par ID ou par nom',
+  'search.meta.set': 'Set',
+  'search.meta.setHint': 'Un set de posts par ID ou nom court',
+  'search.meta.parent': 'Parent',
+  'search.meta.parentHint': 'Enfants de ce post, ou none / any',
+  'search.meta.parentNone': 'Sans parent',
+  'search.meta.parentAny': 'Avec un parent',
+  'search.meta.child': 'Enfants',
+  'search.meta.childNone': 'Sans enfants',
+  'search.meta.childAny': 'Avec des enfants',
+  'search.meta.childHint': 'none ou any',
+  'search.meta.ischild': 'Est un enfant',
+  'search.meta.ischildHint': 'A un post parent',
+  'search.meta.isparent': 'Est un parent',
+  'search.meta.isparentHint': 'A des posts enfants',
+  'search.meta.inpool': 'Dans un pool',
+  'search.meta.inpoolHint': 'Fait partie d’un pool',
+  'search.meta.status': 'Statut',
+  'search.meta.statusHint': 'État de modération',
+  'search.meta.ratinglocked': 'Classification verrouillée',
+  'search.meta.notelocked': 'Notes verrouillées',
+  'search.meta.source': 'Source',
+  'search.meta.sourceHint': 'L’URL de la source commence par…, ou none',
+  'search.meta.sourceNone': 'Sans source',
+  'search.meta.hassource': 'Avec une source',
+  'search.meta.description': 'Description',
+  'search.meta.descriptionHint': 'La description contient',
+  'search.meta.hasdescription': 'Avec une description',
+  'search.meta.note': 'Texte des notes',
+  'search.meta.noteHint': 'Les notes contiennent',
+  'search.meta.delreason': 'Motif de suppression',
+  'search.meta.delreasonHint': 'Avec status:deleted',
+
+  // Headings of the groups of filters (the assistant's syntax help).
+  'search.metaGroup.sort': 'Tri',
+  'search.metaGroup.content': 'Contenu',
+  'search.metaGroup.counts': 'Compteurs',
+  'search.metaGroup.file': 'Fichier',
+  'search.metaGroup.people': 'Personnes',
+  'search.metaGroup.relations': 'Relations',
+  'search.metaGroup.status': 'Statut',
+  'search.metaGroup.text': 'Texte',
+  'search.metaGroup.other': 'Autres',
+
+  // Groups of file types (the assistant's Media buttons).
+  'search.media.image': 'Image',
+  'search.media.animated': 'GIF',
+  'search.media.video': 'Vidéo',
+  'search.media.flash': 'Flash',
+
+  // A tag's category, beside a suggested tag.
+  'search.category.artist': 'Artiste',
+  'search.category.contributor': 'Contributeur',
+  'search.category.copyright': 'Copyright',
+  'search.category.character': 'Personnage',
+  'search.category.species': 'Espèce',
+  'search.category.general': 'Général',
+  'search.category.lore': 'Lore',
+  'search.category.meta': 'Méta',
+  'search.category.invalid': 'Invalide',
+
+  // The small mark before a query chip: a tag left out of the results, or one of several alternatives
+  // (TagChips). In capitals, as short as possible.
+  'search.chip.not': 'SANS',
+  'search.chip.or': 'OU',
+
+  // A pool's kind, in lower case in a pool's details (pool lists and pages, search suggestions).
+  'search.poolCategory.series': 'série',
+  'search.poolCategory.collection': 'collection',
+
+  // A tag category as the heading over its tags (a post's info panel).
+  'search.categoryHeading.artist': 'Artistes',
+  'search.categoryHeading.contributor': 'Contributeurs',
+  'search.categoryHeading.copyright': 'Copyrights',
+  'search.categoryHeading.character': 'Personnages',
+  'search.categoryHeading.species': 'Espèces',
+  'search.categoryHeading.general': 'Généraux',
+  'search.categoryHeading.lore': 'Lore',
+  'search.categoryHeading.meta': 'Méta',
+  'search.categoryHeading.invalid': 'Invalides',
+
+  // Problems found in a query (the assistant; under the search field of a results page). {term}: a
+  // term as typed; {key}: a filter's name in the search language (rating); {example}: a sample term.
+  // Signs and terms of the search language (~, -, ~( … ), order:, ~tag, 5..10) stay as they are.
+  'search.issue.tooMany': {
+    one: '{count} terme : le site en accepte au plus {max} par recherche',
+    other: '{count} termes : le site en accepte au plus {max} par recherche',
+  },
+  'search.issue.unopened': 'Parenthèse fermante sans parenthèse ouvrante',
+  'search.issue.unclosed': 'Un groupe n’est pas fermé : ajoutez « ) »',
+  'search.issue.twice': '« {term} » apparaît deux fois',
+  'search.issue.contradiction': '« {term} » est à la fois demandé et exclu : aucun post ne peut correspondre',
+  'search.issue.loneOr': '« {term} » est le seul terme « l’un de » : ajoutez-en un autre, ou retirez le ~',
+  'search.issue.mixedOr': 'Tous les termes ~ forment un seul ensemble « l’un de », quel que soit leur type : regroupez-les avec ~( … ) pour séparer les ensembles',
+  'search.issue.loneTilde': 'Un « ~ » seul ne correspond à rien : écrivez ~tag, ou ~( … ) pour un groupe',
+  'search.issue.loneMinus': 'Un « - » seul n’exclut rien : écrivez -tag, ou -( … ) pour un groupe',
+  'search.issue.severalOrders': 'Plusieurs tris (order:) : un seul s’applique',
+  'search.issue.randseed': 'randseed: n’a d’effet qu’avec order:random',
+  'search.issue.severalWildcards': 'Plusieurs jokers : le site peut les refuser ou les tronquer ; gardez-en un seul',
+  'search.issue.tooBroad': '« {term} » est trop large pour être développé',
+  'search.issue.noValue': '« {term} » demande une valeur, par exemple {example}',
+  // {values}: a few values the filter takes, separated by commas.
+  'search.issue.badValue': '« {value} » n’est pas une valeur de {key}: (essayez {values}…)',
+  'search.issue.notBool': '{key}: accepte true ou false',
+  'search.issue.badRange': '« {term} » contient une plage mal formée (utilisez 5..10, >5, <=10)',
+  'search.issue.unreadable': '« {term} » : valeur illisible pour {key}: (par exemple {example})',
+  // {near}: the filter's name it is closest to.
+  'search.issue.unknownKey': '« {key}: » n’est pas un filtre connu du site : vouliez-vous dire {near}: ?',
+
+  // The search field (SearchBox): its name (also the hint in it, unless the page gives another).
+  'search.box.label': 'Rechercher des tags',
+  // Headings in the list of suggestions of an empty field: followed searches, then recent ones.
+  'search.box.groupFollowing': 'Suivies',
+  'search.box.groupRecent': 'Récentes',
+  // Beside a suggested user name: the account signed in.
+  'search.box.yourAccount': 'Votre compte',
+  // The kind of a suggestion (a noun): a filter such as order:.
+  'search.box.filter': 'Filtre',
+  'search.box.assistantTitle': 'Assistant de recherche (Q)',
+  'search.box.assistant': 'Assistant',
+  'search.box.suggestions': 'Suggestions',
+  // The kind of a suggestion: a recent search, a followed one.
+  'search.box.recent': 'Récente',
+  'search.box.saved': 'Enregistrée',
+
+  // A row of tags with a field to type more (TagChips).
+  'search.chips.placeholder': 'Ajouter un tag',
+  'search.chips.remove': 'Retirer {tag}',
+
+  // A range of two values, from and to (the assistant's Score, Width…). {label}: the field's name.
+  'search.range.min': 'Min',
+  'search.range.max': 'Max',
+  'search.range.minLabel': '{label} : minimum',
+  'search.range.maxLabel': '{label} : maximum',
+
+  // The query assistant (QueryAssistant): tags.
+  'search.assistant.tags': 'Tags',
+  'search.assistant.allOf': 'Tous ces tags',
+  'search.assistant.allOfLabel': 'Tous ces tags',
+  'search.assistant.anyOf': 'L’un de ces tags',
+  'search.assistant.atLeastOne': 'au moins un',
+  'search.assistant.anyOfLabel': 'L’un de ces tags',
+  'search.assistant.noneOf': 'Aucun de ces tags',
+  'search.assistant.noneOfLabel': 'Aucun de ces tags',
+  'search.assistant.combinations': 'Combinaisons',
+  'search.assistant.combinationsHint': 'Cherchez l’un de plusieurs groupes de tags, ou empêchez des tags d’apparaître ensemble.',
+  'search.assistant.eitherSet': 'L’un de ces groupes',
+  // {n}: the set's number.
+  'search.assistant.eitherSetN': 'L’un de ces groupes, groupe {n}',
+  'search.assistant.eitherPlaceholder': 'Tags d’une alternative',
+  'search.assistant.addSet': 'Ajouter un groupe',
+  // “All of these”: the name of the first field (search.assistant.allOf).
+  'search.assistant.secondSet': 'Ajoutez un second groupe : un groupe seul revient à « Tous ces tags ».',
+  'search.assistant.neverTogether': 'Jamais ensemble',
+  // {n}: the set's number.
+  'search.assistant.neverTogetherN': 'Jamais ensemble, groupe {n}',
+  'search.assistant.neverPlaceholder': 'Tags qui ne doivent pas tous apparaître',
+  'search.assistant.plainGroups': 'Groupes tels que saisis',
+
+  // The query assistant: filters.
+  'search.assistant.filters': 'Filtres',
+  'search.assistant.rating': 'Classification',
+  'search.assistant.media': 'Médias',
+  'search.assistant.newestDefault': 'Plus récents (par défaut)',
+  // Label of the upload date list.
+  'search.assistant.uploaded': 'Publication',
+  'search.assistant.anyTime': 'Toutes les dates',
+  'search.assistant.betweenDates': 'Entre deux dates…',
+  'search.assistant.between': 'Entre',
+  'search.assistant.withinDays': 'Les · derniers jours',
+  'search.assistant.score': 'Score',
+  // A sample value in an empty field.
+  'search.assistant.example': 'p. ex. {value}',
+  'search.assistant.favourites': 'Favoris',
+  'search.assistant.width': 'Largeur',
+  'search.assistant.height': 'Hauteur',
+  // Units after a field's name: pixels, seconds.
+  'search.assistant.pixels': 'px',
+  'search.assistant.seconds': 's',
+  'search.assistant.shape': 'Format',
+  'search.assistant.anyShape': 'Tous les formats',
+  'search.assistant.landscape': 'Paysage',
+  'search.assistant.portrait': 'Portrait',
+  'search.assistant.square': 'Carré',
+  'search.assistant.phone': '9:16 (téléphone)',
+  'search.assistant.videoLength': 'Durée de la vidéo',
+  'search.assistant.fileSize': 'Taille du fichier',
+  'search.assistant.comments': 'Commentaires',
+  'search.assistant.more': 'Personnes, pools, etc.',
+  'search.assistant.uploadedBy': 'Publié par',
+  'search.assistant.userName': 'Nom d’utilisateur',
+  'search.assistant.favouritesOf': 'Dans les favoris de',
+  'search.assistant.yourAccount': 'Votre compte',
+  // A button: the account signed in.
+  'search.assistant.me': 'Moi',
+  'search.assistant.pool': 'Pool',
+  'search.assistant.findPool': 'Rechercher un pool par nom',
+  'search.assistant.status': 'Statut',
+  'search.assistant.statusDefault': 'Par défaut (masque les supprimés)',
+  'search.assistant.sourceStarts': 'La source commence par',
+  // *site.example* and none are terms of the search language: keep them as they are.
+  'search.assistant.sourcePlaceholder': '*site.example* ou none',
+  'search.assistant.descriptionContains': 'La description contient',
+  'search.assistant.aWord': 'Un mot',
+  'search.assistant.tagCount': 'Nombre de tags',
+  'search.assistant.hasSource': 'Avec une source',
+  'search.assistant.hasDescription': 'Avec une description',
+  'search.assistant.inPool': 'Dans un pool',
+  'search.assistant.hasParent': 'Avec un parent',
+  'search.assistant.hasChildren': 'Avec des enfants',
+  // The three choices of a yes / no filter.
+  'search.assistant.triAny': 'Tous',
+  'search.assistant.triYes': 'Oui',
+  'search.assistant.triNo': 'Non',
+  'search.assistant.otherTerms': 'Autres termes',
+
+  // The query assistant: the query, its syntax help.
+  'search.assistant.query': 'Requête',
+  // {used}: the terms in the query; {count}: the most the site takes.
+  'search.assistant.terms': { one: '{used} / {count} terme', other: '{used} / {count} termes' },
+  'search.assistant.copy': 'Copier',
+  'search.assistant.syntax': 'Syntaxe',
+  'search.assistant.hideSyntax': 'Masquer la syntaxe',
+  'search.assistant.everyPost': 'Tous les posts, les plus récents d’abord',
+  // What the terms on their left mean (tag, -tag, ~a ~b, tag*, ( a b )…); the letters a, b, c, d are
+  // the tags of those terms.
+  'search.assistant.helpTag': 'doit avoir ce tag',
+  'search.assistant.helpNot': 'ne doit pas avoir ce tag',
+  'search.assistant.helpOr': 'au moins l’un d’eux (tous les termes ~ forment un seul ensemble)',
+  'search.assistant.helpWildcard': 'joker : tout tag qui commence ainsi',
+  'search.assistant.helpGroup': 'un groupe, traité comme un seul terme',
+  'search.assistant.helpEither': 'soit a et b, soit c et d',
+  'search.assistant.helpNotTogether': 'pas a et b ensemble',
+  'search.assistant.helpRange': 'une plage ; aussi >5, >=5, <10, <=10',
+
+  // The query assistant: its actions.
+  'search.assistant.cleared': 'Requête effacée',
+  'search.assistant.copied': 'Requête copiée',
+  'search.assistant.followed': 'Vous suivez cette recherche → ses nouveaux posts apparaissent dans Suivis',
+  'search.assistant.nameSearch': 'Nom de la recherche (facultatif)',
+  'search.assistant.nameSearchLabel': 'Nom de la recherche',
+  // A button (a verb): follow the search, with the name typed.
+  'search.assistant.followConfirm': 'Suivre',
+  'search.assistant.dontFollow': 'Ne pas suivre',
+  'search.assistant.renameTitle': 'Recherche suivie : la renommer',
+  'search.assistant.followTitle': 'Suivre cette recherche : compter ses nouveaux posts',
+  // A button; {wide}: the next message, shown on wide screens only.
+  'search.assistant.follow': 'Suivre{wide}…',
+  'search.assistant.following': 'Vous suivez{wide}…',
+  // Starts with a space: it follows the word Follow or Following.
+  'search.assistant.followWide': ' cette recherche',
+  'search.assistant.search': 'Rechercher',
+
+  // Tags frequent in the results, to narrow or widen the search (RelatedTags).
+  'search.related.label': 'Tags associés',
+  'search.related.refine': 'Affiner',
+  // {share}: a percentage.
+  'search.related.title': '{share} % des posts affichés · cliquez pour l’exiger, Maj+clic pour l’exclure',
+
+  // What the blacklist caught among a page's posts (BlacklistHere).
+  'search.blacklistHere.title': 'Liste noire sur cette page',
+  // {count}: the posts caught; {total}: the posts loaded.
+  'search.blacklistHere.caught': {
+    one: '{count} post chargé sur {total} correspond à une ligne.',
+    other: '{count} posts chargés sur {total} correspondent à une ligne.',
+  },
+  'search.blacklistHere.none': 'Aucun post chargé ici ne correspond à une ligne.',
+  'search.blacklistHere.switchedOff': 'Une ligne désactivée laisse ses posts s’afficher jusqu’à la fermeture de pawbs.',
+  'search.blacklistHere.posts': { one: '{count} post', other: '{count} posts' },
+  'search.blacklistHere.searched': 'mise de côté : c’est ce que vous cherchez',
+  // {line}: a line of the blacklist.
+  'search.blacklistHere.hide': 'Masquer ce qui correspond à {line}',
+  'search.blacklistHere.edit': 'Modifier la liste noire',
+  'search.blacklistHere.allOn': 'Tout réactiver',
+
+  // Jump a search back to a date (JumpDateDialog).
+  'search.jump.title': 'Aller à une date',
+  'search.jump.hint': 'Posts publiés ce jour-là ou avant, les plus récents d’abord.',
+  // {query}: the search, without its date.
+  'search.jump.hintQuery': 'Posts publiés ce jour-là ou avant, les plus récents d’abord (« {query} »).',
+  'search.jump.date': 'Date',
+  'search.jump.weekAgo': 'Il y a une semaine',
+  'search.jump.monthAgo': 'Il y a un mois',
+  'search.jump.sixMonthsAgo': 'Il y a 6 mois',
+  'search.jump.yearAgo': 'Il y a un an',
+  'search.jump.twoYearsAgo': 'Il y a 2 ans',
+  'search.jump.fiveYearsAgo': 'Il y a 5 ans',
+  'search.jump.noDateTitle': 'Revenir aux posts les plus récents',
+  'search.jump.noDate': 'Sans date',
+  // A button: run the search from that date.
+  'search.jump.go': 'Y aller',
+} satisfies Translation<typeof english>

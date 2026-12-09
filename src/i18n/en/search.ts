@@ -196,6 +196,11 @@ export default {
   'search.category.meta': 'Meta',
   'search.category.invalid': 'Invalid',
 
+  // The small mark before a query chip: a tag left out of the results, or one of several alternatives
+  // (TagChips). In capitals, as short as possible.
+  'search.chip.not': 'NOT',
+  'search.chip.or': 'OR',
+
   // A pool's kind, in lower case in a pool's details (pool lists and pages, search suggestions).
   'search.poolCategory.series': 'series',
   'search.poolCategory.collection': 'collection',
@@ -389,7 +394,7 @@ export default {
   // What the blacklist caught among a page's posts (BlacklistHere).
   'search.blacklistHere.title': 'Blacklisted here',
   // {count}: the posts caught; {total}: the posts loaded.
-  'search.blacklistHere.caught': { other: '{count} of the {total} posts loaded match a line.' },
+  'search.blacklistHere.caught': { one: '{count} of the {total} posts loaded matches a line.', other: '{count} of the {total} posts loaded match a line.' },
   'search.blacklistHere.none': 'No post loaded here matches a line.',
   'search.blacklistHere.switchedOff': 'A line switched off lets its posts show until pawbs is closed.',
   'search.blacklistHere.posts': { one: '{count} post', other: '{count} posts' },

@@ -13,6 +13,11 @@ export type Plural = {
 export type Message = string | Plural
 export type Catalog = { readonly [key: string]: Message }
 
+/** Another language's catalog for English catalog E: E's keys only, a plain message where E has one (its
+    calls pass no number), forms by number where E has them or where the language needs them. A key left
+    out falls back to English. */
+export type Translation<E> = { readonly [K in keyof E]?: E[K] extends string ? string : Message }
+
 /** The placeholders of a message: `{name}` → 'name'; a message that varies with a number takes `count` too. */
 type Names<S> = S extends `${string}{${infer P}}${infer R}` ? P | Names<R> : never
 type ParamsOf<M> = M extends string ? Names<M> : M extends Plural ? Names<M[keyof M] & string> | 'count' : never

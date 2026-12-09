@@ -1,4 +1,4 @@
-import { t } from '@/i18n'
+import { formatNumber, t } from '@/i18n'
 
 export { formatBytes } from '@/services/download'
 
@@ -19,9 +19,9 @@ export function formatTime(sec: number): string {
 }
 
 export function formatCount(n: number): string {
-  if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`
-  if (Math.abs(n) >= 10_000) return `${Math.round(n / 1000)}k`
-  if (Math.abs(n) >= 1000) return `${(n / 1000).toFixed(1)}k`
+  if (Math.abs(n) >= 1_000_000) return t('shell.count.millions', { n: formatNumber(n / 1_000_000, n >= 10_000_000 ? 0 : 1) })
+  if (Math.abs(n) >= 10_000) return t('shell.count.thousands', { n: formatNumber(Math.round(n / 1000)) })
+  if (Math.abs(n) >= 1000) return t('shell.count.thousands', { n: formatNumber(n / 1000, 1) })
   return String(n)
 }
 
@@ -41,7 +41,8 @@ export function relativeTime(iso: string | number): string {
   if (diff < 86400) return t('shell.time.hoursAgo', { n: Math.floor(diff / 3600) })
   if (diff < 86400 * 30) return t('shell.time.daysAgo', { n: Math.floor(diff / 86400) })
   if (diff < 86400 * 365) return t('shell.time.monthsAgo', { n: Math.floor(diff / 86400 / 30) })
-  return t('shell.time.yearsAgo', { n: (diff / 86400 / 365).toFixed(1) })
+  const years = Math.round(diff / 86400 / 36.5) / 10
+  return t('shell.time.yearsAgo', { n: formatNumber(years, 1), count: years })
 }
 
 /** A rating's name (read when shown: the language may change). */

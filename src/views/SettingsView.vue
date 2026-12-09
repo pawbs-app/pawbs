@@ -52,6 +52,7 @@ import { canTurn } from '@/services/screenTurn'
 import { checkQuery } from '@/query/syntax'
 import { useInstall } from '@/composables/install'
 import { t, tr, T } from '@/i18n/settings'
+import { browserLanguage, formatNumber, locales, nativeName, savedLanguage, setLocale, useBrowserLanguage } from '@/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -249,6 +250,11 @@ const gridPreloadModes = computed<{ key: PreloadMode; title: string; text: strin
 
 // The grid's layout: this device's (a phone held upright has its own, composables/layout).
 const layout = useLayout()
+/* The interface's language: '' lets the browser's languages decide. */
+const languages = locales()
+const saved = savedLanguage()
+const language = ref(saved && languages.includes(saved) ? saved : '')
+watch(language, (l) => void (l ? setLocale(l) : useBrowserLanguage()))
 
 // ---------- blacklist ----------
 // A guest: the site's default rules missing from pawbs's blacklist (services/blacklistSync), added on request.
@@ -575,6 +581,16 @@ void DEFAULT_SETTINGS
       <!-- Browsing -->
       <template v-else-if="section === 'browsing'">
         <section class="block">
+          <h2 class="rv-heading rv-label">{{ t('settings.language.title') }}</h2>
+          <label class="rv-setting">
+            <span>{{ t('settings.language.label') }} <span class="faint">{{ t('settings.language.hint') }}</span></span>
+            <select v-model="language" class="rv-select fit">
+              <option value="">{{ t('settings.language.auto', { name: nativeName(browserLanguage()) }) }}</option>
+              <option v-for="l in languages" :key="l" :value="l" :lang="l">{{ nativeName(l) }}</option>
+            </select>
+          </label>
+        </section>
+        <section class="block">
           <h2 class="rv-heading rv-label">{{ t('settings.browsing.title') }}</h2>
           <div class="rv-setting">
             <span>{{ t('grid.layout.label') }}</span>
@@ -695,8 +711,8 @@ void DEFAULT_SETTINGS
           <label class="rv-setting">
             <span>{{ t('settings.pictures.idle') }}</span>
             <select v-model.number="S.idleDelay" class="rv-select w120">
-              <option :value="1500">{{ t('settings.pictures.seconds', { n: 1.5 }) }}</option>
-              <option :value="2500">{{ t('settings.pictures.seconds', { n: 2.5 }) }}</option>
+              <option :value="1500">{{ t('settings.pictures.seconds', { n: formatNumber(1.5) }) }}</option>
+              <option :value="2500">{{ t('settings.pictures.seconds', { n: formatNumber(2.5) }) }}</option>
               <option :value="4000">{{ t('settings.pictures.seconds', { n: 4 }) }}</option>
               <option :value="8000">{{ t('settings.pictures.seconds', { n: 8 }) }}</option>
               <option :value="600000">{{ t('settings.pictures.never') }}</option>
@@ -1330,6 +1346,11 @@ void DEFAULT_SETTINGS
 }
 .w120 {
   width: 120px;
+}
+/* As wide as its longest choice. */
+.fit {
+  width: auto;
+  max-width: 100%;
 }
 .val {
   min-width: 56px;

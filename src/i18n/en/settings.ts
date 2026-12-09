@@ -4,7 +4,7 @@ export default {
   'settings.section.sites': 'Sites & account',
   'settings.section.sitesSub': 'The sites you browse, signing in',
   'settings.section.browsing': 'Browsing',
-  'settings.section.browsingSub': 'The grid, and what every search adds',
+  'settings.section.browsingSub': 'Language, the grid, and what every search adds',
   'settings.section.viewer': 'Gallery',
   'settings.section.viewerSub': 'Pictures and videos, full screen',
   'settings.section.preloading': 'Preloading',
@@ -46,6 +46,12 @@ export default {
   'settings.account.guest': 'Browsing works as a guest. Add a user name and API key (Edit above) to vote, keep favourites in the account and use its blacklist.',
 
   // Settings › Browsing: the grid (its layout and size: grid.layout.*, grid.size).
+  // The interface's language, first in Browsing. {name}: the language the browser's settings pick,
+  // in that language ("English", "Français").
+  'settings.language.title': 'Language',
+  'settings.language.label': 'Language of the interface',
+  'settings.language.hint': '(tags, comments and descriptions stay as the site has them)',
+  'settings.language.auto': 'Automatic: {name}',
   'settings.browsing.title': 'Grid',
   'settings.browsing.px': '{n} px',
   'settings.browsing.gridFit': 'Grid squares show',
@@ -185,7 +191,7 @@ export default {
   'settings.blacklist.hint': 'One rule per line, in the search language. A post is hidden when every term of a line matches: {tag}, {not} (unless), {any} (any), {wild}, {rating}, {type}, {score}. Lines starting with # are notes.',
   'settings.blacklist.rulesLabel': 'Blacklist rules, one per line',
   // {n}: the number of rules, in bold.
-  'settings.blacklist.rules': { one: '{n} rules', other: '{n} rules' },
+  'settings.blacklist.rules': { one: '{n} rule', other: '{n} rules' },
   'settings.blacklist.mode': 'Blacklisted posts',
   'settings.blacklist.modeHide': 'Hidden',
   'settings.blacklist.modeMask': 'Masked',

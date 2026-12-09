@@ -37,6 +37,7 @@ import { installedWindow, setTraceless, traceless } from '@/services/traceless'
 import { disguise } from '@/services/disguise'
 import { useRoute } from 'vue-router'
 import { t } from '@/i18n/settings'
+import { locale } from '@/i18n'
 
 const settings = useSettings()
 const S = settings.s
@@ -52,7 +53,7 @@ const methods = computed(() => meta.value?.methods ?? [])
 const passwords = computed(() => methods.value.filter((m) => m.type === 'password'))
 const passkeys = computed(() => methods.value.filter((m) => m.type === 'passkey'))
 const recovery = computed(() => methods.value.find((m) => m.type === 'recovery'))
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+const day = (iso: string) => new Date(iso).toLocaleDateString(locale.value === 'en' ? undefined : locale.value, { year: 'numeric', month: 'short', day: 'numeric' })
 
 const idleChoices = computed(() => [
   { v: 1, label: t('privacy.autoLock.minutes', { count: 1 }) },
@@ -315,7 +316,7 @@ async function copyCode() {
 }
 function saveCode() {
   if (!flow.value) return
-  const text = `${t('privacy.codeFile.title')}\n\n${flow.value.code}\n\n${t('privacy.codeFile.unlocks', { host: location.host, date: new Date().toLocaleDateString() })}\n${t('privacy.codeFile.keep')}\n`
+  const text = `${t('privacy.codeFile.title')}\n\n${flow.value.code}\n\n${t('privacy.codeFile.unlocks', { host: location.host, date: new Date().toLocaleDateString(locale.value === 'en' ? undefined : locale.value) })}\n${t('privacy.codeFile.keep')}\n`
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
   a.download = 'pawbs-recovery-code.txt'

@@ -24,6 +24,8 @@ export default {
   'decoy.calculator.delete': 'delete',
   'decoy.calculator.clear': 'clear',
   'decoy.calculator.error': 'Error',
+  // The decimal sign, on its key and in the numbers shown.
+  'decoy.calculator.point': '.',
 
   // The notes disguise (decoys/notes).
   'decoy.notes.search': 'Search notes',

@@ -20,10 +20,11 @@ import { t } from '@/i18n'
 const PREFIX = 'ngg:'
 const DB_NAME = 'nggallery'
 const STORE = 'kv'
-/** Kept in localStorage directly, not app data: a cache of picture hosts (another module), and the
-    marker saying this browser's data now lives in IndexedDB. */
+/** Kept in localStorage directly, not app data: a cache of picture hosts (another module), the
+    language chosen (i18n/lang, read before the storage opens, even while it is locked), and the marker
+    saying this browser's data now lives in IndexedDB. */
 const MARKER = '@storage'
-const LOCAL_ONLY = new Set(['media-hosts', MARKER])
+const LOCAL_ONLY = new Set(['media-hosts', 'lang', MARKER])
 const quotaMessage = () => t('shell.storage.full')
 
 type Listener = (msg: string) => void

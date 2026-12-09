@@ -29,12 +29,15 @@ export function mount(root: HTMLElement, ctx: DecoyContext) {
   const exprEl = el.querySelector('.expr') as HTMLElement
   const valEl = el.querySelector('.val') as HTMLElement
   const keysEl = el.querySelector('.keys') as HTMLElement
+  // Numbers are kept with "." and shown with the language's decimal sign.
+  const point = dt('decoy.calculator.point')
+  const shown = (s: string) => s.replace('.', point)
   for (const k of KEYS) {
     const b = document.createElement('button')
     b.type = 'button'
-    b.textContent = k
+    b.textContent = k === '.' ? point : k
     b.className = k === '=' ? 'eq' : OPS.has(k) ? 'op' : ['AC', '±', '%'].includes(k) ? 'fn' : ''
-    b.setAttribute('aria-label', { '÷': dt('decoy.calculator.divide'), '×': dt('decoy.calculator.times'), '−': dt('decoy.calculator.minus'), '+': dt('decoy.calculator.plus'), '±': dt('decoy.calculator.plusMinus'), '⌫': dt('decoy.calculator.delete'), AC: dt('decoy.calculator.clear') }[k] ?? k)
+    b.setAttribute('aria-label', { '÷': dt('decoy.calculator.divide'), '×': dt('decoy.calculator.times'), '−': dt('decoy.calculator.minus'), '+': dt('decoy.calculator.plus'), '±': dt('decoy.calculator.plusMinus'), '⌫': dt('decoy.calculator.delete'), AC: dt('decoy.calculator.clear'), '.': point }[k] ?? k)
     b.onclick = () => press(k)
     keysEl.append(b)
   }
@@ -50,8 +53,8 @@ export function mount(root: HTMLElement, ctx: DecoyContext) {
   const fmt = (n: number) => (Number.isFinite(n) ? String(parseFloat(n.toPrecision(12))) : dt('decoy.calculator.error'))
   const apply = (a: number, b: number, o: string) => (o === '+' ? a + b : o === '−' ? a - b : o === '×' ? a * b : b === 0 ? NaN : a / b)
   const render = () => {
-    valEl.textContent = cur
-    exprEl.textContent = acc !== null && op ? `${fmt(acc)} ${op}` : ''
+    valEl.textContent = shown(cur)
+    exprEl.textContent = acc !== null && op ? `${shown(fmt(acc))} ${op}` : ''
   }
 
   function press(k: string) {

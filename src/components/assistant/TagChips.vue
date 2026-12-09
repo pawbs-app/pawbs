@@ -143,7 +143,7 @@ function onKey(e: KeyboardEvent) {
 
 <template>
   <div class="chips" :class="'tone-' + tone" @click.self="input?.focus()">
-    <span v-for="tag in tags" :key="tag" class="chip" :class="{ 'is-not': tone === 'not', 'is-or': tone === 'or' }">
+    <span v-for="tag in tags" :key="tag" class="chip" :class="{ 'is-not': tone === 'not', 'is-or': tone === 'or' }" :data-mark="tone === 'not' ? t('search.chip.not') : tone === 'or' ? t('search.chip.or') : undefined">
       <span class="t" :class="'cat-' + (tagcache.category(tag) ?? 0)">{{ prettyTag(tag) }}</span>
       <button class="x" type="button" :title="t('search.chips.remove', { tag })" @click="remove(tag)"><Icon name="close" /></button>
     </span>

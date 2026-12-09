@@ -16,10 +16,10 @@
 import { shallowRef } from 'vue'
 import core from './en'
 import { fill, resolveIn, type Catalog, type Message, type Raw, type Translate } from './messages'
-import { pickLanguage, saveLanguage } from './lang'
+import { browserPick, forgetLanguage, nativeName, pickLanguage, saveLanguage, savedLanguage } from './lang'
 import { loadDecoyText } from './decoy'
 
-export { fill }
+export { fill, nativeName, savedLanguage }
 export type { Catalog, Message, Plural, Raw, Translate } from './messages'
 export type CoreKey = keyof typeof core & string
 
@@ -43,9 +43,10 @@ export function locales(): string[] {
   return [...all]
 }
 
+/* A part that does not load (offline before it was ever stored, say) leaves its messages in English. */
 async function load(lang: string, names: Iterable<string>): Promise<Record<string, Message>> {
   if (lang === 'en') return {}
-  const mods = await Promise.all([...names].map((n) => others[`./${lang}/${n}.ts`]?.()))
+  const mods = await Promise.all([...names].map((n) => others[`./${lang}/${n}.ts`]?.().catch(() => undefined)))
   return Object.assign({}, ...mods.map((m) => m?.default ?? {}))
 }
 
@@ -63,6 +64,27 @@ export async function setLocale(lang: string, { save = true } = {}): Promise<voi
   document.documentElement.lang = lang
   if (save) saveLanguage(lang)
   revision.value++
+}
+
+/** The language the browser's settings pick, whatever is chosen here. */
+export function browserLanguage(): string {
+  return browserPick(locales())
+}
+
+/** Let the browser's languages decide again, from now on. */
+export async function useBrowserLanguage(): Promise<void> {
+  forgetLanguage()
+  await setLocale(pickLanguage(locales()), { save: false })
+}
+
+const numberFormats = new Map<string, Intl.NumberFormat>()
+/** A number written the language's way ("1.5", "1,5"), without grouping: `digits` decimals exactly,
+    or as many as it has, up to three. */
+export function formatNumber(n: number, digits?: number): string {
+  const key = `${locale.value} ${digits ?? ''}`
+  let f = numberFormats.get(key)
+  if (!f) numberFormats.set(key, (f = new Intl.NumberFormat(locale.value, { useGrouping: false, minimumFractionDigits: digits ?? 0, maximumFractionDigits: digits ?? 3 })))
+  return f.format(n)
 }
 
 /** A part of the catalogs loaded with the pages that need it (./settings.ts). */

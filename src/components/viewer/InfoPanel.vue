@@ -315,7 +315,7 @@ void router
           @click="emit('navigate', `/similar/${post.id}?post=${s.post.id}`)"
         >
           <img v-if="s.post.previewUrl" :src="s.post.previewUrl" :class="{ masked: blacklist.match(s.post) }" alt="" loading="lazy" decoding="async" />
-          <span class="pct tabular" :class="{ close: s.score >= 85 }">{{ Math.round(s.score) }}%</span>
+          <span class="pct tabular" :class="{ close: s.score >= 85 }">{{ t('shell.percent', { n: Math.round(s.score) }) }}</span>
         </button>
       </div>
       <button v-if="similar?.length" v-new-tab="`/similar/${post.id}`" class="rv-small-btn" type="button" @click="emit('navigate', `/similar/${post.id}`)">{{ t('viewer.info.seeAll', { count: similar.length }) }}</button>

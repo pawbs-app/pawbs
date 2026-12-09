@@ -22,10 +22,10 @@ export default {
   'pages.home.followHint': 'Follow a tag, an artist or a whole search (the Follow button on its results), or save a pool, to see here what is new since you last looked.',
   // Home: the site's trends.
   'pages.home.trending': 'Trending today',
-  'pages.home.searchedToday': { other: 'Searched {count} times today' },
+  'pages.home.searchedToday': { one: 'Searched once today', other: 'Searched {count} times today' },
   'pages.home.rising': 'Rising',
   // {n}: the number of posts, formatted (1.2k).
-  'pages.home.risingPosts': { other: '{n} posts' },
+  'pages.home.risingPosts': { one: '{n} post', other: '{n} posts' },
   // Home: recent searches, recently viewed posts, keyboard keys.
   'pages.home.recentSearches': 'Recent searches',
   'pages.home.forget': 'Forget',
@@ -89,8 +89,8 @@ export default {
   // Favourites (FavoritesView).
   'pages.favorites.title': 'Favourites',
   // {n}: the number of posts shown (in bold); {count}: all favourites.
-  'pages.favorites.count': { other: '{n} posts' },
-  'pages.favorites.countOf': { other: '{n} / {count} posts' },
+  'pages.favorites.count': { one: '{n} post', other: '{n} posts' },
+  'pages.favorites.countOf': { one: '{n} / {count} post', other: '{n} / {count} posts' },
   // The words after the colon are the filter's syntax.
   'pages.favorites.filter': 'Filter: tag -tag rating:s',
   'pages.favorites.filterLabel': 'Filter favourites',
@@ -102,7 +102,7 @@ export default {
   'pages.favorites.importTitle': 'Copy the favourites of {name} on the site into this list',
   'pages.favorites.importing': 'Importing {n}…',
   'pages.favorites.import': 'Import from account',
-  'pages.favorites.imported': { other: '{count} posts added from {name}’s favourites ({read} read)' },
+  'pages.favorites.imported': { one: '{count} post added from {name}’s favourites ({read} read)', other: '{count} posts added from {name}’s favourites ({read} read)' },
   'pages.favorites.searchAccount': 'Search the account’s favourites on the site',
   'pages.favorites.collectTitle': 'Add these favourites to a collection…',
   // The list's name in the collection dialog ("From favourites: 12 posts").
@@ -138,7 +138,7 @@ export default {
   'pages.history.title': 'History',
   // {n}: the number (in bold).
   'pages.history.viewed': { other: '{n} viewed' },
-  'pages.history.searches': { other: '{n} searches' },
+  'pages.history.searches': { one: '{n} search', other: '{n} searches' },
   'pages.history.privateTitle': 'Nothing is added to the history while it is on',
   'pages.history.private': 'Private session on',
   'pages.history.clearViewed': 'Clear viewed',
@@ -203,7 +203,7 @@ export default {
   'pages.followList.save': 'Save as a file',
   'pages.followList.fromFile': 'From a file…',
   'pages.followList.follow': { '=0': 'Follow', other: 'Follow {count}' },
-  'pages.followList.copied': { other: '{count} follows copied' },
+  'pages.followList.copied': { one: '{count} follow copied', other: '{count} follows copied' },
   'pages.followList.copyFailed': 'Could not copy the list',
   'pages.followList.tooLarge': 'That file is too large for a list of follows',
   'pages.followList.followed': { other: 'Following {count} more' },
@@ -298,7 +298,7 @@ export default {
   // {n}: the number of new posts, maybe with a "+" (100+).
   'pages.menu.openNew': { other: 'Open: {n} new' },
   'pages.menu.openNewTab': 'Open in a new tab',
-  'pages.menu.onlyNew': { other: 'Only the {n} new posts' },
+  'pages.menu.onlyNew': { one: 'Only the {n} new post', other: 'Only the {n} new posts' },
   'pages.menu.markSeen': 'Mark seen',
   'pages.menu.openNewPages': { one: 'Open: {count} new page', other: 'Open: {count} new pages' },
   'pages.menu.removeFromLibrary': 'Remove from the library',

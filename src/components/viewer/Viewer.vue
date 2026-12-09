@@ -45,7 +45,7 @@ import { usePostActions } from '@/composables/postActions'
 import { DOWNLOADS } from '@/features'
 import { formatBytes, formatTime, RATING_LABEL } from '@/utils/format'
 import { renderDText } from '@/utils/dtext'
-import { t } from '@/i18n'
+import { formatNumber, t } from '@/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -697,7 +697,7 @@ function cycleRate() {
   const rates = [1, 1.5, 2, 0.5, 0.75]
   rate.value = rates[(rates.indexOf(rate.value) + 1) % rates.length]
   if (video.value) video.value.playbackRate = rate.value
-  flash(t('viewer.video.speed', { rate: rate.value }))
+  flash(t('viewer.video.speed', { rate: formatNumber(rate.value) }))
 }
 function toggleLoop() {
   settings.s.loopVideos = !S.value.loopVideos
@@ -1292,7 +1292,7 @@ function onStageMenu(e: MouseEvent) {
           hint: 'A',
           run: cycleAB,
         },
-      isVideo && { label: t('viewer.video.speed', { rate: rate.value }), icon: 'speed', run: cycleRate },
+      isVideo && { label: t('viewer.video.speed', { rate: formatNumber(rate.value) }), icon: 'speed', run: cycleRate },
       isVideo && canPip && { label: inPip.value ? t('viewer.pip.back') : t('viewer.pip.on'), icon: 'pip', checked: inPip.value, run: togglePip },
       'sep',
       ...actions.postEntries(p, flash),
@@ -1300,7 +1300,7 @@ function onStageMenu(e: MouseEvent) {
       image && { label: t('viewer.zoom.fit'), checked: zoom.value === 'fit' && zoomFactor.value === null, hint: 'Z', run: () => setZoom('fit') },
       image && { label: t('viewer.zoom.fitWidth'), checked: zoom.value === 'width' && zoomFactor.value === null, run: () => setZoom('width') },
       image && { label: t('viewer.zoom.actual'), checked: zoom.value === 'actual' && zoomFactor.value === null, run: () => setZoom('actual') },
-      zoomFactor.value !== null && { label: t('viewer.zoom.back', { factor: zoomFactor.value.toFixed(1) }), icon: 'fit', run: resetZoom },
+      zoomFactor.value !== null && { label: t('viewer.zoom.back', { factor: formatNumber(zoomFactor.value, 1) }), icon: 'fit', run: resetZoom },
       'sep',
       { label: t('viewer.menu.details'), checked: panel.value, hint: 'I', run: () => (panel.value = !panel.value) },
       { label: slideshow.value ? t('viewer.menu.stopSlideshow') : t('viewer.menu.slideshow'), icon: 'slideshow', checked: slideshow.value, hint: 'P', run: toggleSlideshow },
@@ -2360,7 +2360,7 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
           <!-- Zoomed: this picture (free zoom), or every picture (Width or 1:1 chosen; said here because
                a phone shows no zoom switch). Either chip goes back to the whole picture. -->
           <button v-if="zoomFactor !== null" class="zoom-chip tabular" type="button" :title="t('viewer.zoom.chipTitle')" @click="resetZoom">
-            {{ t('viewer.zoom.chip', { factor: zoomFactor.toFixed(1) }) }}<Icon name="close" :size="10" />
+            {{ t('viewer.zoom.chip', { factor: formatNumber(zoomFactor, 1) }) }}<Icon name="close" :size="10" />
           </button>
           <button
             v-else-if="zoom !== 'fit' && scrollable && post.kind !== 'video'"

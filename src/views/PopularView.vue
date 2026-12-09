@@ -15,7 +15,7 @@ import { useSettings } from '@/stores/settings'
 import { useSites } from '@/stores/sites'
 import { useViewerNav } from '@/composables/viewerNav'
 import { isoDate } from '@/utils/format'
-import { t } from '@/i18n'
+import { locale, t } from '@/i18n'
 
 type Scale = 'day' | 'week' | 'month'
 const route = useRoute()
@@ -81,7 +81,7 @@ watch(scale, () => (back.value = 0))
 
 const label = computed(() => {
   const d = new Date(date.value + 'T12:00:00')
-  if (scale.value === 'month') return d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+  if (scale.value === 'month') return d.toLocaleDateString(locale.value === 'en' ? 'en-GB' : locale.value, { month: 'long', year: 'numeric' })
   if (scale.value === 'week') return t('pages.popular.weekOf', { date: date.value })
   return date.value
 })

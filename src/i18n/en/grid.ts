@@ -107,8 +107,8 @@ export default {
   // The line under the last post: "End // 120 posts // 3 hidden".
   'grid.end.label': 'End',
   // {n}: the number of posts, in bold.
-  'grid.end.posts': '{n} posts',
-  'grid.end.hidden': '{count} hidden',
+  'grid.end.posts': { one: '{n} post', other: '{n} posts' },
+  'grid.end.hidden': { other: '{count} hidden' },
 
   // The bar for posts picked in a grid (SelectionBar).
   'grid.selection.label': 'Selected posts',

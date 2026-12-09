@@ -50,7 +50,7 @@ const tags = computed(() => {
       @contextmenu="onMenu($event, tag.name)"
     >
       <span class="t" :class="'cat-' + (tagcache.category(tag.name) ?? 0)">{{ prettyTag(tag.name) }}</span>
-      <span class="share tabular">{{ tag.share }}%</span>
+      <span class="share tabular">{{ t('shell.percent', { n: tag.share }) }}</span>
     </button>
   </div>
 </template>

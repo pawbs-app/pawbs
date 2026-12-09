@@ -205,7 +205,7 @@ export default {
   'viewer.info.poolUnnamed': 'pool #{id}',
   'viewer.info.parent': 'Parent',
   'viewer.info.children': 'Children',
-  'viewer.info.childPosts': { other: '{count} posts' },
+  'viewer.info.childPosts': { one: '{count} post', other: '{count} posts' },
   'viewer.info.sources': 'Sources',
   'viewer.info.description': 'Description',
   'viewer.info.searchTag': 'Search {tag}',
@@ -259,7 +259,7 @@ export default {
   'viewer.strip.show': 'Show this page',
   'viewer.strip.open': 'Page {page}: open in the gallery',
   'viewer.strip.page': 'Page {page}',
-  'viewer.strip.end': { other: 'End // {count} pages' },
+  'viewer.strip.end': { one: 'End // {count} page', other: 'End // {count} pages' },
 
   // Text from the site (descriptions, comments, notes): a folded section without a title of its own (dtext).
   'viewer.dtext.section': 'Section',

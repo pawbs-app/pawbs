@@ -274,14 +274,10 @@ html.is-locked body {
   border-style: dashed;
   color: var(--text-2);
 }
-.chip.is-not::before {
-  content: 'NOT';
-  font-size: 0.5625rem;
-  letter-spacing: 0.14em;
-  color: var(--text-3);
-}
+/* The mark before an excluded tag or an alternative: NOT, OR, in the language in use (data-mark). */
+.chip.is-not::before,
 .chip.is-or::before {
-  content: 'OR';
+  content: attr(data-mark);
   font-size: 0.5625rem;
   letter-spacing: 0.14em;
   color: var(--text-3);

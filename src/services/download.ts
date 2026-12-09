@@ -6,7 +6,7 @@ import { Zip, ZipPassThrough } from 'fflate'
 import type { Post } from '@/api/types'
 import { cleanExt } from '@/api/normalize'
 import { readJson, writeJson } from '@/stores/persist'
-import { t } from '@/i18n'
+import { formatNumber, t } from '@/i18n'
 
 type CorsState = 'yes' | 'no'
 // Read on first use: this module loads before stored data has (see stores/persist, initStorage).
@@ -280,7 +280,7 @@ export function saveJson(data: unknown, name: string) {
 export function formatBytes(n: number): string {
   if (!n) return t('shell.bytes.b', { n: 0 })
   if (n < 1024) return t('shell.bytes.b', { n })
-  if (n < 1024 * 1024) return t('shell.bytes.kb', { n: (n / 1024).toFixed(0) })
-  if (n < 1024 * 1024 * 1024) return t('shell.bytes.mb', { n: (n / 1024 / 1024).toFixed(1) })
-  return t('shell.bytes.gb', { n: (n / 1024 / 1024 / 1024).toFixed(2) })
+  if (n < 1024 * 1024) return t('shell.bytes.kb', { n: formatNumber(n / 1024, 0) })
+  if (n < 1024 * 1024 * 1024) return t('shell.bytes.mb', { n: formatNumber(n / 1024 / 1024, 1) })
+  return t('shell.bytes.gb', { n: formatNumber(n / 1024 / 1024 / 1024, 2) })
 }

@@ -1,10 +1,11 @@
 import { createRouter, createWebHashHistory, type RouteLocationNormalized } from 'vue-router'
+import { watch } from 'vue'
 import { useSites } from '@/stores/sites'
 import { useSelection } from '@/stores/selection'
 import { takeBack } from '@/services/backClose'
 import { pageTitle, startRoute, traceless } from '@/services/traceless'
 import { createTracelessHistory } from '@/services/tracelessHistory'
-import { t, type CoreKey } from '@/i18n'
+import { locale, t, type CoreKey } from '@/i18n'
 import HomeView from '@/views/HomeView.vue'
 import PostsView from '@/views/PostsView.vue'
 
@@ -157,12 +158,18 @@ router.afterEach((to) => {
   // A first visit (set up, no site yet): what pawbs is stays on the page, under the first screen
   // (index.html, #landing), for the visitor and for the search engine that renders this page.
   document.documentElement.classList.toggle('first-visit', to.name === 'setup' && !useSites().sites.length)
+  showTitle(to)
+})
+// Another language: the tab's title follows.
+watch(locale, () => showTitle(router.currentRoute.value))
+
+function showTitle(to: RouteLocationNormalized) {
   const title = to.meta.title ? t(to.meta.title as Extract<CoreKey, `shell.page.${string}`>) : ''
   const whole = typeof to.query.q === 'string' && to.query.q ? to.query.q : ''
   // (A tab's title, a history entry: a very long query is cut.)
   const q = whole.length > 80 ? whole.slice(0, 77) + '…' : whole
   pageTitle(q ? `${q} · ${BRAND}` : to.name === 'home' || to.name === 'setup' ? t('shell.page.full') : title ? `${title} · ${BRAND}` : BRAND)
-})
+}
 
 /** Warm the lazily loaded views once the first screen is up. */
 export function prefetchViews() {
