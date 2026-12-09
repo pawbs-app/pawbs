@@ -137,8 +137,18 @@ export default defineConfig({
       input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), as: fileURLToPath(new URL('./as.html', import.meta.url)) },
       output: {
         // Each decoy (src/decoys/) its own file, named so the service worker leaves them out of what
-        // it stores ahead (only the one in use is kept, once used).
-        chunkFileNames: (c) => (c.facadeModuleId && /[\\/]src[\\/]decoys[\\/]/.test(c.facadeModuleId) ? 'assets/decoy-[name]-[hash].js' : 'assets/[name]-[hash].js'),
+        // it stores ahead (only the one in use is kept, once used). The interface's text (src/i18n:
+        // another language's catalogs, the disguises' words the app also starts with) is named apart
+        // from them, so it is stored ahead with the app.
+        chunkFileNames: (c) => {
+          const facade = c.facadeModuleId ?? ''
+          if (/[\\/]src[\\/]decoys[\\/]/.test(facade)) return 'assets/decoy-[name]-[hash].js'
+          const lang = /[\\/]src[\\/]i18n[\\/]([\w-]+)[\\/][\w-]+\.ts$/.exec(facade)
+          if (lang) return `assets/i18n-${lang[1]}-[name]-[hash].js`
+          if (c.moduleIds.some((id) => /[\\/]src[\\/]i18n[\\/]decoy\.ts$/.test(id))) return 'assets/i18n-decoy-[hash].js'
+          if (c.moduleIds.length && c.moduleIds.every((id) => /[\\/]src[\\/]i18n[\\/]/.test(id))) return 'assets/i18n-[name]-[hash].js'
+          return 'assets/[name]-[hash].js'
+        },
       },
     },
   },

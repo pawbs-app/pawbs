@@ -17,8 +17,11 @@ export function decoyLocales(): string[] {
 /** The disguises' words in `language` (else the device's language), before a disguise shows. */
 export async function loadDecoyText(language = pickLanguage(decoyLocales())): Promise<void> {
   const load = language === 'en' ? undefined : others[`./${language}/decoy.ts`]
-  current = load ? (await load()).default : {}
-  lang = load ? language : 'en'
+  // Words that do not load (offline before they were ever stored) leave the disguises in English.
+  const words = load ? await load().then((m) => m.default, () => undefined) : undefined
+  current = words ?? {}
+  lang = words ? language : 'en'
+  document.documentElement.lang = lang
 }
 
 function lookup(key: string, params?: Record<string, unknown>): string {
