@@ -19,6 +19,7 @@
    code: until 1.14.4 it went with every transfer, which left the ones received by QR code open to
    that offline search too. */
 import { fromBase64, toBase64, transform } from './backupCrypto'
+import { t } from '@/i18n/setup'
 
 const DATA_CONTEXT = new TextEncoder().encode('NgGallery transfer v1')
 const KEY_CONTEXT = new TextEncoder().encode('NgGallery transfer key v1')
@@ -39,11 +40,7 @@ export interface SentTransfer {
 
 export class TransferGoneError extends Error {
   constructor(byCode = false) {
-    super(
-      byCode
-        ? 'No transfer waits under this code: check the digits. Each code works once, for 5 minutes.'
-        : 'This transfer is gone: it was already received, cancelled, or expired (5 minutes). Send it again.',
-    )
+    super(byCode ? t('setup.transfer.goneCode') : t('setup.transfer.gone'))
     this.name = 'TransferGoneError'
   }
 }
@@ -53,14 +50,16 @@ function base(): string {
 }
 async function api(path: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(base() + API + path, { ...init, cache: 'no-store', credentials: 'same-origin' })
-  if (res.status === 429) throw new Error('Too many attempts: wait a minute and try again.')
+  if (res.status === 429) throw new Error(t('setup.transfer.tooMany'))
   return res
 }
 
 /** Whether this server runs the relay (a static host serving only the app does not). */
 /** What this server says about its relay. "none": it answered, and runs no relay (a static host
     serving only the app); "unreachable": no usable answer this time (no connection, an extension
-    blocking the request, the CDN's bot check, the server restarting), worth asking again. */
+    blocking the request, the CDN's bot check, the server restarting), worth asking again. Its
+    `detail`: 'timeout', 'offline', 'failed' (the request did not go through), 'challenge', or
+    "HTTP <status>"; put in words by relayProblem. */
 export type RelayState = { ok: true } | { ok: false; reason: 'none' } | { ok: false; reason: 'unreachable'; detail: string }
 
 export async function relayStatus(): Promise<RelayState> {
@@ -68,7 +67,7 @@ export async function relayStatus(): Promise<RelayState> {
   try {
     res = await fetch(base() + API + 'health', { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(8000) })
   } catch (e) {
-    const detail = e instanceof DOMException && e.name === 'TimeoutError' ? 'no answer in 8 s' : navigator.onLine === false ? 'offline' : 'the request did not go through'
+    const detail = e instanceof DOMException && e.name === 'TimeoutError' ? 'timeout' : navigator.onLine === false ? 'offline' : 'failed'
     return { ok: false, reason: 'unreachable', detail }
   }
   // The CDN in front held the request for a bot check (a page meant for a person, not this call).
@@ -97,13 +96,14 @@ export function relayProblem(s: RelayState): { title: string; text: string; chec
   if (s.ok || s.reason === 'none') return null
   if (s.detail === 'challenge')
     return {
-      title: 'Held for a check',
-      text: 'The site’s protection wants this browser to pass a check before it lets transfers through. Pass it in the tab that opens: it closes itself once passed, and this clears on its own.',
+      title: t('setup.relay.checkTitle'),
+      text: t('setup.relay.checkText'),
       check: true,
     }
+  const detail = s.detail === 'timeout' ? t('setup.relay.timeout') : s.detail === 'offline' ? t('setup.relay.offline') : s.detail === 'failed' ? t('setup.relay.failed') : s.detail
   return {
-    title: 'Transfer service unreachable',
-    text: `It did not answer (${s.detail}). No connection, an extension blocking requests, or the server restarting can cause this.`,
+    title: t('setup.relay.unreachable'),
+    text: t('setup.relay.unreachableText', { detail }),
     check: false,
   }
 }
@@ -139,14 +139,14 @@ function randomCode(): string {
 async function relaySalts(): Promise<{ cur: string; prev: string }> {
   const res = await api('salt')
   const j = res.ok ? ((await res.json()) as { cur?: unknown; prev?: unknown }) : null
-  if (typeof j?.cur !== 'string' || typeof j.prev !== 'string') throw new Error(`The relay did not answer (error ${res.status}).`)
+  if (typeof j?.cur !== 'string' || typeof j.prev !== 'string') throw new Error(t('setup.transfer.noAnswer', { status: res.status }))
   return { cur: j.cur, prev: j.prev }
 }
 
 /** From the code and a relay salt, slowly: the lookup the relay finds the transfer by, and the key the
     transfer key is wrapped with (both from one PBKDF2, split with HKDF). */
 async function codeSecrets(code: string, salt: string): Promise<{ lookup: string; wrap: CryptoKey }> {
-  const enc = (t: string) => new TextEncoder().encode(t)
+  const enc = (text: string) => new TextEncoder().encode(text)
   const material = await crypto.subtle.importKey('raw', enc(code), 'PBKDF2', false, ['deriveBits'])
   const master = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc(`${CODE_CONTEXT}|${salt}`), iterations: CODE_ITERATIONS }, material, 256)
   const hk = await crypto.subtle.importKey('raw', master, 'HKDF', false, ['deriveBits', 'deriveKey'])
@@ -167,8 +167,8 @@ export async function sendTransfer(data: unknown, withCode = false): Promise<Sen
   const link = (id: string) => `${base()}#/receive?id=${id}&k=${b64url(raw)}`
   if (!withCode) {
     const res = await api('slots', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: toBase64(box) }) })
-    if (res.status === 413) throw new Error('This data is too large to transfer.')
-    if (!res.ok) throw new Error(`The relay refused the transfer (error ${res.status}).`)
+    if (res.status === 413) throw new Error(t('setup.transfer.tooLarge'))
+    if (!res.ok) throw new Error(t('setup.transfer.refused', { status: res.status }))
     const j = (await res.json()) as { id: string; owner: string; ttl: number }
     return { id: j.id, owner: j.owner, ttl: j.ttl, code: '', link: link(j.id) }
   }
@@ -183,20 +183,20 @@ export async function sendTransfer(data: unknown, withCode = false): Promise<Sen
       body: JSON.stringify({ data: toBase64(box), code: { lookup, wrapped: toBase64(wrapped) } }),
     })
     if (res.status === 409) continue // that code is in use right now: draw another
-    if (res.status === 413) throw new Error('This data is too large to transfer.')
-    if (!res.ok) throw new Error(`The relay refused the transfer (error ${res.status}).`)
+    if (res.status === 413) throw new Error(t('setup.transfer.tooLarge'))
+    if (!res.ok) throw new Error(t('setup.transfer.refused', { status: res.status }))
     const j = (await res.json()) as { id: string; owner: string; ttl: number }
     return { id: j.id, owner: j.owner, ttl: j.ttl, code, link: link(j.id) }
   }
-  throw new Error('The relay is busy: try again.')
+  throw new Error(t('setup.transfer.busy'))
 }
 
-export async function transferState(t: SentTransfer): Promise<'waiting' | 'taken' | 'gone'> {
-  const res = await api(`slots/${t.id}/status`)
+export async function transferState(sent: SentTransfer): Promise<'waiting' | 'taken' | 'gone'> {
+  const res = await api(`slots/${sent.id}/status`)
   // Only the relay's own answer says it is gone: an error in between (the relay restarting, the CDN
   // holding the request) says nothing about the transfer, which may still be waiting.
   if (res.status === 404 || res.status === 410) return 'gone'
-  if (!res.ok) throw new Error(`The relay did not answer (error ${res.status}).`)
+  if (!res.ok) throw new Error(t('setup.transfer.noAnswer', { status: res.status }))
   return ((await res.json()) as { state: 'waiting' | 'taken' | 'gone' }).state
 }
 
@@ -209,7 +209,7 @@ async function decode(raw: Uint8Array<ArrayBuffer>, boxB64: string): Promise<unk
   try {
     body = await open(await aesKey(raw, ['decrypt']), fromBase64(boxB64), DATA_CONTEXT)
   } catch {
-    throw new Error('This transfer could not be decrypted: the code or QR code does not match it.')
+    throw new Error(t('setup.transfer.undecryptable'))
   }
   const zipped = body[0] === 0x1f && body[1] === 0x8b
   // (Capped: a transfer cannot make this tab unpack more than a backup could hold.)
@@ -239,7 +239,7 @@ export function parseTransferLink(text: string): { id: string; key: string; app:
 export async function receiveByKey(id: string, key: string): Promise<unknown> {
   const res = await api(`slots/${id}`)
   if (res.status === 404) throw new TransferGoneError()
-  if (!res.ok) throw new Error(`The relay did not answer (error ${res.status}).`)
+  if (!res.ok) throw new Error(t('setup.transfer.noAnswer', { status: res.status }))
   const j = (await res.json()) as { data: string }
   return decode(fromB64url(key), j.data)
 }
@@ -247,7 +247,7 @@ export async function receiveByKey(id: string, key: string): Promise<unknown> {
 /** Receive with the 8-digit code. */
 export async function receiveByCode(code: string): Promise<unknown> {
   const digits = code.replace(/\D/g, '')
-  if (digits.length !== 8) throw new Error('The code has 8 digits.')
+  if (digits.length !== 8) throw new Error(t('setup.transfer.digits'))
   // Made in this window or the last one: both derivations, side by side.
   const salts = await relaySalts()
   const [now, before] = await Promise.all([codeSecrets(digits, salts.cur), codeSecrets(digits, salts.prev)])
@@ -257,14 +257,14 @@ export async function receiveByCode(code: string): Promise<unknown> {
     body: JSON.stringify({ lookups: [now.lookup, before.lookup] }),
   })
   if (res.status === 404) throw new TransferGoneError(true)
-  if (!res.ok) throw new Error(`The relay did not answer (error ${res.status}).`)
+  if (!res.ok) throw new Error(t('setup.transfer.noAnswer', { status: res.status }))
   const j = (await res.json()) as { data: string; wrapped: string; lookup?: string }
   const wrap = j.lookup === before.lookup ? before.wrap : now.wrap
   let raw: Uint8Array<ArrayBuffer>
   try {
     raw = await open(wrap, fromBase64(j.wrapped), KEY_CONTEXT)
   } catch {
-    throw new Error('This transfer could not be decrypted with this code.')
+    throw new Error(t('setup.transfer.wrongCode'))
   }
   return decode(raw, j.data)
 }

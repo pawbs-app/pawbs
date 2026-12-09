@@ -6,6 +6,7 @@ import Icon from './Icon.vue'
 import { openCheck } from '@/services/held'
 import { relayProblem, type RelayState } from '@/services/transfer'
 import { useUi } from '@/stores/ui'
+import { t } from '@/i18n/setup'
 
 const props = defineProps<{ state: RelayState | null; checking?: boolean }>()
 const emit = defineEmits<{ retry: [] }>()
@@ -24,11 +25,11 @@ const problem = computed(() => {
       <div class="rv-label">{{ problem.title }}</div>
       <p class="rv-selectable">{{ problem.text }}</p>
       <div class="row">
-        <button v-if="problem.check" class="rv-btn rv-btn--sm" type="button" title="Opens a tab that closes itself once passed" @click="openCheck">
-          <Icon name="external" />Pass the check
+        <button v-if="problem.check" class="rv-btn rv-btn--sm" type="button" :title="t('setup.relay.passTitle')" @click="openCheck">
+          <Icon name="external" />{{ t('setup.relay.pass') }}
         </button>
         <button class="rv-btn rv-btn--sm" type="button" :disabled="checking" @click="emit('retry')">
-          <Icon name="retry" />{{ checking ? 'Asking…' : 'Try again' }}
+          <Icon name="retry" />{{ checking ? t('setup.relay.asking') : t('setup.relay.retry') }}
         </button>
       </div>
     </div>

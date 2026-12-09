@@ -13,6 +13,7 @@ import { useCollections, type Collection } from '@/stores/collections'
 import { useUi } from '@/stores/ui'
 import { shortnameFor, SHORTNAME_RULE } from '@/services/setNames'
 import { useVisiblePosts } from '@/composables/visible'
+import { t } from '@/i18n/lists'
 
 const props = defineProps<{ posts: Post[]; title?: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -48,10 +49,10 @@ function toggleColl(c: Collection) {
   const n = ids.value.length
   if (collHolding(c) === 'all') {
     const snaps = collections.take(c.id, ids.value)
-    ui.toast(n === 1 ? `Removed from ${c.name}` : `${snaps.length} posts removed from ${c.name}`, { action: { label: 'Undo', run: () => collections.putBack(c.id, snaps) } })
+    ui.toast(n === 1 ? t('lists.toast.removed', { name: c.name }) : t('lists.toast.removedMany', { count: snaps.length, name: c.name }), { action: { label: t('common.undo'), run: () => collections.putBack(c.id, snaps) } })
   } else {
     const k = collections.add(c.id, chosen.value)
-    ui.toast(n === 1 ? `Added to ${c.name}` : `${k} post${k === 1 ? '' : 's'} added to ${c.name}`, { tone: 'ok' })
+    ui.toast(n === 1 ? t('lists.toast.added', { name: c.name }) : t('lists.toast.addedMany', { count: k, name: c.name }), { tone: 'ok' })
   }
 }
 // No collection yet: straight to naming the first one.
@@ -61,7 +62,7 @@ function makeColl() {
   const name = collName.value.trim()
   if (!name) return
   const c = collections.create(name, '', chosen.value)
-  ui.toast(`Collection ${c.name} made with ${c.items.length} post${c.items.length === 1 ? '' : 's'}`, { tone: 'ok' })
+  ui.toast(t('lists.addTo.collectionMade', { name: c.name, count: c.items.length }), { tone: 'ok' })
   makingColl.value = false
   collName.value = ''
 }
@@ -91,10 +92,10 @@ async function toggle(s: PostSet) {
   try {
     if (state === 'all') {
       const n = await mine.take(s.id, ids.value, (d) => work.value && (work.value.done = d))
-      ui.toast(ids.value.length === 1 ? `Removed from ${s.name}` : `${n} post${n === 1 ? '' : 's'} removed from ${s.name}`)
+      ui.toast(ids.value.length === 1 ? t('lists.toast.removed', { name: s.name }) : t('lists.toast.removedMany', { count: n, name: s.name }))
     } else {
       const n = await mine.add(s.id, ids.value, (d) => work.value && (work.value.done = d))
-      ui.toast(ids.value.length === 1 ? `Added to ${s.name}` : `${n} post${n === 1 ? '' : 's'} added to ${s.name}`, { tone: 'ok' })
+      ui.toast(ids.value.length === 1 ? t('lists.toast.added', { name: s.name }) : t('lists.toast.addedMany', { count: n, name: s.name }), { tone: 'ok' })
     }
   } catch (e) {
     error.value = (e as Error).message
@@ -108,7 +109,7 @@ const making = ref(false)
 const newName = ref('')
 const newPublic = ref(false)
 const newShort = computed(() => shortnameFor(newName.value))
-const newProblem = computed(() => (!newName.value.trim() ? 'Name it' : !SHORTNAME_RULE.test(newShort.value) ? 'Use at least one letter' : ''))
+const newProblem = computed(() => (!newName.value.trim() ? t('lists.addTo.nameIt') : !SHORTNAME_RULE.test(newShort.value) ? t('lists.addTo.oneLetter') : ''))
 async function makeSet() {
   if (work.value || newProblem.value) return
   error.value = ''
@@ -116,7 +117,7 @@ async function makeSet() {
   try {
     const s = await mine.create({ name: newName.value.trim(), shortname: newShort.value, description: '', isPublic: newPublic.value, transferOnDelete: true })
     await mine.add(s.id, ids.value, (d) => work.value && (work.value.done = d))
-    ui.toast(`Set ${s.name} made with ${ids.value.length} post${ids.value.length === 1 ? '' : 's'}`, { tone: 'ok' })
+    ui.toast(t('lists.addTo.setMade', { name: s.name, count: ids.value.length }), { tone: 'ok' })
     making.value = false
     newName.value = ''
   } catch (e) {
@@ -130,17 +131,17 @@ function openSet(s: PostSet) {
   emit('close')
   void router.push(`/sets/${s.id}`)
 }
-const heading = computed(() => (ids.value.length === 1 ? `Add to… // #${ids.value[0]}` : `Add ${ids.value.length} posts to…`))
+const heading = computed(() => (ids.value.length === 1 ? t('lists.addTo.titleOne', { id: ids.value[0] }) : t('lists.addTo.titleMany', { count: ids.value.length })))
 </script>
 
 <template>
   <Dialog :title="heading" @close="!work && emit('close')">
     <p v-if="title && ids.length > 1" class="rv-hint">
-      From {{ title }}: {{ ids.length }} posts<template v-if="leftOut"> ({{ leftOut }} hidden by the blacklist left out)</template>.
+      {{ leftOut ? t('lists.addTo.fromLeftOut', { title, count: ids.length, left: leftOut }) : t('lists.addTo.from', { title, count: ids.length }) }}
     </p>
     <section class="part">
-      <h3 class="rv-label">Collections <span class="faint">// this browser</span></h3>
-      <input v-if="collections.count > 6" v-model="collFilter" class="rv-input" type="search" placeholder="Find a collection" aria-label="Filter collections" />
+      <h3 class="rv-label">{{ t('lists.addTo.collections') }} <span class="faint">// {{ t('lists.readout.thisBrowser') }}</span></h3>
+      <input v-if="collections.count > 6" v-model="collFilter" class="rv-input" type="search" :placeholder="t('lists.addTo.findColl')" :aria-label="t('lists.addTo.findCollLabel')" />
       <ul v-if="shownColls.length" class="sets">
         <li v-for="c in shownColls" :key="c.id">
           <button
@@ -155,25 +156,25 @@ const heading = computed(() => (ids.value.length === 1 ? `Add to… // #${ids.va
             <span class="name ellipsis">{{ c.name }}</span>
             <span class="count tabular">{{ c.items.length }}</span>
           </button>
-          <button class="rv-icon-btn open" type="button" :title="`Open ${c.name}`" @click="openColl(c)"><Icon name="chevron-right" /></button>
+          <button class="rv-icon-btn open" type="button" :title="t('lists.addTo.open', { name: c.name })" @click="openColl(c)"><Icon name="chevron-right" /></button>
         </li>
       </ul>
-      <p v-else-if="collections.count" class="rv-hint">No collection matches « {{ collFilter }} ».</p>
+      <p v-else-if="collections.count" class="rv-hint">{{ t('lists.addTo.noCollMatch', { filter: collFilter }) }}</p>
       <form v-if="makingColl" class="new coll" @submit.prevent="makeColl">
-        <input v-model="collName" class="rv-input" type="text" maxlength="100" placeholder="Name of the new collection" aria-label="Name of the new collection" autofocus />
-        <button class="rv-btn rv-btn--primary" type="submit" :disabled="!collName.trim()"><Icon name="plus" />Make and add</button>
+        <input v-model="collName" class="rv-input" type="text" maxlength="100" :placeholder="t('lists.addTo.newCollName')" :aria-label="t('lists.addTo.newCollName')" autofocus />
+        <button class="rv-btn rv-btn--primary" type="submit" :disabled="!collName.trim()"><Icon name="plus" />{{ t('lists.addTo.makeAndAdd') }}</button>
       </form>
-      <button v-else class="rv-btn rv-btn--sm" type="button" @click="makingColl = true"><Icon name="plus" />New collection…</button>
+      <button v-else class="rv-btn rv-btn--sm" type="button" @click="makingColl = true"><Icon name="plus" />{{ t('lists.new.collection') }}</button>
     </section>
 
     <section v-if="mine.available" class="part">
-      <h3 class="rv-label">Sets <span class="faint">// your account on the site</span></h3>
-      <div v-if="mine.loading && !mine.loaded" class="center"><LoadingPole label="Loading your sets" /></div>
+      <h3 class="rv-label">{{ t('lists.addTo.sets') }} <span class="faint">// {{ t('lists.addTo.setsHint') }}</span></h3>
+      <div v-if="mine.loading && !mine.loaded" class="center"><LoadingPole :label="t('lists.mine.loading')" /></div>
       <p v-else-if="mine.error" class="rv-hint bad rv-selectable">
-        {{ mine.error }} <button class="rv-small-btn" type="button" @click="mine.load(true)">Retry</button>
+        {{ mine.error }} <button class="rv-small-btn" type="button" @click="mine.load(true)">{{ t('common.retry') }}</button>
       </p>
       <template v-else>
-        <input v-if="mine.sets.length > 6" v-model="filter" class="rv-input" type="search" placeholder="Find one of your sets" aria-label="Filter your sets" />
+        <input v-if="mine.sets.length > 6" v-model="filter" class="rv-input" type="search" :placeholder="t('lists.addTo.findSet')" :aria-label="t('lists.addTo.findSetLabel')" />
         <ul v-if="shown.length" class="sets">
           <li v-for="s in shown" :key="s.id">
             <button
@@ -187,30 +188,30 @@ const heading = computed(() => (ids.value.length === 1 ? `Add to… // #${ids.va
             >
               <span class="box" aria-hidden="true"><Icon v-if="holding(s) === 'all'" name="check" :size="12" /><Icon v-else-if="holding(s) === 'some'" name="minus" :size="12" /></span>
               <span class="name ellipsis">{{ s.name }}</span>
-              <span v-if="!s.isPublic" class="badge">private</span>
+              <span v-if="!s.isPublic" class="badge">{{ t('lists.visibility.private') }}</span>
               <span class="count tabular">
                 <template v-if="work?.setId === s.id">{{ work.total > 100 ? `${work.done} / ${work.total}` : '…' }}</template>
                 <template v-else>{{ s.postCount }}</template>
               </span>
             </button>
-            <button class="rv-icon-btn open" type="button" :title="`Open ${s.name}`" @click="openSet(s)"><Icon name="chevron-right" /></button>
+            <button class="rv-icon-btn open" type="button" :title="t('lists.addTo.open', { name: s.name })" @click="openSet(s)"><Icon name="chevron-right" /></button>
           </li>
         </ul>
-        <p v-else-if="mine.sets.length" class="rv-hint">No set of yours matches « {{ filter }} ».</p>
-        <p v-else class="rv-hint">No set yet: make the first one below.</p>
+        <p v-else-if="mine.sets.length" class="rv-hint">{{ t('lists.addTo.noSetMatch', { filter }) }}</p>
+        <p v-else class="rv-hint">{{ t('lists.addTo.noSet') }}</p>
 
         <form v-if="making" class="new" @submit.prevent="makeSet">
-          <input v-model="newName" class="rv-input" type="text" maxlength="100" placeholder="Name of the new set" aria-label="Name of the new set" autofocus />
-          <label class="rv-setting"><span>Public</span><input v-model="newPublic" class="rv-switch" type="checkbox" /></label>
-          <button class="rv-btn rv-btn--primary" type="submit" :disabled="!!work || !!newProblem"><Icon name="plus" />{{ work?.setId === -1 ? 'Making…' : 'Make and add' }}</button>
+          <input v-model="newName" class="rv-input" type="text" maxlength="100" :placeholder="t('lists.addTo.newSetName')" :aria-label="t('lists.addTo.newSetName')" autofocus />
+          <label class="rv-setting"><span>{{ t('lists.addTo.public') }}</span><input v-model="newPublic" class="rv-switch" type="checkbox" /></label>
+          <button class="rv-btn rv-btn--primary" type="submit" :disabled="!!work || !!newProblem"><Icon name="plus" />{{ work?.setId === -1 ? t('lists.addTo.making') : t('lists.addTo.makeAndAdd') }}</button>
         </form>
-        <button v-else class="rv-btn rv-btn--sm" type="button" :disabled="!!work" @click="making = true"><Icon name="plus" />New set…</button>
+        <button v-else class="rv-btn rv-btn--sm" type="button" :disabled="!!work" @click="making = true"><Icon name="plus" />{{ t('lists.new.set') }}</button>
       </template>
       <p v-if="error" class="rv-hint bad rv-selectable" role="alert">{{ error }}</p>
     </section>
     <template #footer>
       <span class="rv-spacer"></span>
-      <button class="rv-btn" type="button" :disabled="!!work" @click="emit('close')">Done</button>
+      <button class="rv-btn" type="button" :disabled="!!work" @click="emit('close')">{{ t('common.done') }}</button>
     </template>
   </Dialog>
 </template>

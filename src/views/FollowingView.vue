@@ -22,6 +22,7 @@ import FollowSyncPanel from '@/components/FollowSyncPanel.vue'
 import FollowsDroppedNotice from '@/components/FollowsDroppedNotice.vue'
 import FollowListDialog from '@/components/FollowListDialog.vue'
 import { markSubscriptionsSeen } from '@/api/endpoints'
+import { t, tr, T } from '@/i18n'
 
 const route = useRoute()
 const follows = useFollows()
@@ -121,12 +122,12 @@ useRefresh(() => {
 <template>
   <div class="page">
     <div class="page-head">
-      <h1 v-decode="'// Following'"></h1>
-      <span class="readout"><b>{{ inbox.entries.value.length }}</b> followed<template v-if="inbox.total.value"> // <b>{{ inbox.total.value }}</b> new</template></span>
+      <h1 v-decode="'// ' + t('pages.following.title')"></h1>
+      <span class="readout"><T :m="tr('pages.following.followed')" :p="{ count: inbox.entries.value.length }"><template #n><b>{{ inbox.entries.value.length }}</b></template></T><template v-if="inbox.total.value"> // <T :m="tr('pages.count.new')" :p="{ count: inbox.total.value }"><template #n><b>{{ inbox.total.value }}</b></template></T></template></span>
       <span class="grow"></span>
-      <span v-if="follows.checking" class="readout">Checking {{ Math.round(follows.progress * 100) }}%</span>
-      <button class="rv-btn rv-btn--sm" type="button" :disabled="follows.checking || !inbox.entries.value.length" @click="follows.check(true)"><Icon name="retry" />Check now</button>
-      <button class="rv-btn rv-btn--sm" type="button" :disabled="!inbox.total.value" @click="markAll"><Icon name="check" />Mark all seen</button>
+      <span v-if="follows.checking" class="readout">{{ t('pages.following.checking', { percent: Math.round(follows.progress * 100) }) }}</span>
+      <button class="rv-btn rv-btn--sm" type="button" :disabled="follows.checking || !inbox.entries.value.length" @click="follows.check(true)"><Icon name="retry" />{{ t('pages.following.checkNow') }}</button>
+      <button class="rv-btn rv-btn--sm" type="button" :disabled="!inbox.total.value" @click="markAll"><Icon name="check" />{{ t('pages.following.markAll') }}</button>
       <GridTools />
       <PageMore />
     </div>
@@ -135,15 +136,15 @@ useRefresh(() => {
       <aside class="list">
         <FollowsDroppedNotice />
         <div class="rv-field">
-          <span class="rv-label">Follow a tag</span>
-          <TagChips v-model:tags="adding" placeholder="Type a tag, Enter" label="Follow a tag" :commit-on-blur="false" @update:tags="onAdd" />
+          <span class="rv-label">{{ t('pages.following.followTag') }}</span>
+          <TagChips v-model:tags="adding" :placeholder="t('pages.following.tagPlaceholder')" :label="t('pages.following.followTag')" :commit-on-blur="false" @update:tags="onAdd" />
         </div>
         <InboxRows v-if="inbox.entries.value.length" :entries="inbox.entries.value" tools slim />
-        <p class="rv-hint">Searches, artists and pools can be followed from their own pages (Follow, or a pool's bookmark). Checks run here, in this browser: when pawbs opens or comes back to the screen if the last is half an hour old, and with Check now. What a follow shows counts as seen once you leave its results.</p>
-        <p v-if="streamParts.left" class="rv-hint warn">{{ streamParts.left }} {{ streamParts.left === 1 ? 'follow is' : 'follows are' }} not in the stream: it merges at most {{ MAX_STREAM_SEARCHES }} searches of 40 terms.</p>
+        <p class="rv-hint">{{ t('pages.following.hint') }}</p>
+        <p v-if="streamParts.left" class="rv-hint warn">{{ t('pages.following.left', { count: streamParts.left, max: MAX_STREAM_SEARCHES }) }}</p>
         <div class="row wrap">
-          <button class="rv-btn rv-btn--sm" type="button" @click="listDialog = 'import'"><Icon name="plus" />Import…</button>
-          <button class="rv-btn rv-btn--sm" type="button" :disabled="!follows.list.length" @click="listDialog = 'export'"><Icon name="download" />Export…</button>
+          <button class="rv-btn rv-btn--sm" type="button" @click="listDialog = 'import'"><Icon name="plus" />{{ t('pages.following.import') }}</button>
+          <button class="rv-btn rv-btn--sm" type="button" :disabled="!follows.list.length" @click="listDialog = 'export'"><Icon name="download" />{{ t('pages.following.export') }}</button>
         </div>
         <FollowSyncPanel />
       </aside>
@@ -161,8 +162,8 @@ useRefresh(() => {
         />
         <div v-else class="state">
           <div class="rv-panel rv-brackets">
-            <div class="rv-label">Nothing followed yet</div>
-            <p class="msg">Follow tags, artists or searches to get one stream of their newest posts and a count of what is new since you last looked.</p>
+            <div class="rv-label">{{ t('pages.following.empty') }}</div>
+            <p class="msg">{{ t('pages.following.emptyMessage') }}</p>
           </div>
         </div>
       </section>

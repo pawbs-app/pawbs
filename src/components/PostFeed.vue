@@ -30,6 +30,7 @@ import { pickImageUrl, videoCandidates } from '@/services/media'
 import { buzz } from '@/services/haptics'
 import { clearMedia, showMedia } from '@/services/mediaSession'
 import { prettyTag } from '@/query/syntax'
+import { t } from '@/i18n'
 
 const props = defineProps<{
   posts: Post[]
@@ -137,7 +138,7 @@ function syncPlay() {
     const v = live
     ownsMedia = true
     showMedia(
-      { title: `#${p.id}`, artist: actions.artists(p).map(prettyTag).join(', ') || 'Unknown artist', album: sites.active?.name ?? 'pawbs', art: p.sampleUrl ?? p.previewUrl },
+      { title: `#${p.id}`, artist: actions.artists(p).map(prettyTag).join(', ') || t('grid.feed.unknownArtist'), album: sites.active?.name ?? 'pawbs', art: p.sampleUrl ?? p.previewUrl },
       { play: () => void v.play().catch(() => {}), pause: () => v.pause(), previous: () => step(-1), next: () => step(1) },
     )
   } else if (ownsMedia && !galleryOpen.value) {
@@ -182,7 +183,7 @@ function doubleTap(x: number, y: number, p: Post) {
     buzz()
     if (!favorites.isSaved(p)) favorites.toggle(p)
   } else if (doubleAct.value === 'vote') {
-    if (!sites.hasAccount) return ui.toast('Voting needs an account (Settings › Sites)')
+    if (!sites.hasAccount) return ui.toast(t('grid.feed.voteNeedsAccount'))
     burst('arrow-up', x, y)
     buzz()
     if (votes.of(p).vote <= 0) votes.upvote(p).catch((e: Error) => ui.toast(e.message, { tone: 'bad' }))
@@ -200,7 +201,7 @@ function burst(icon: string, x: number, y: number) {
 function save(p: Post) {
   buzz()
   const on = favorites.toggle(p)
-  ui.toast(on ? 'Saved to favourites' : 'Removed from favourites', on ? { tone: 'ok' } : {})
+  ui.toast(on ? t('grid.actions.saved') : t('grid.actions.removed'), on ? { tone: 'ok' } : {})
 }
 async function vote(p: Post) {
   buzz()
@@ -212,8 +213,8 @@ async function vote(p: Post) {
 }
 async function share(p: Post) {
   const r = await actions.share(p)
-  if (r === 'copied') ui.toast('Link copied', { tone: 'ok' })
-  else if (r === 'failed') ui.toast('Could not share the link', { tone: 'bad' })
+  if (r === 'copied') ui.toast(t('grid.actions.linkCopied'), { tone: 'ok' })
+  else if (r === 'failed') ui.toast(t('grid.actions.shareFailed'), { tone: 'bad' })
 }
 
 // ---------- the page around it ----------
@@ -301,13 +302,13 @@ watch(
       :style="i === 0 && firstH ? { height: firstH + 'px' } : undefined"
       :data-i="i"
       :data-id="p.id"
-      :aria-label="`Post ${p.id}`"
+      :aria-label="t('grid.post.label', { id: p.id })"
     >
-      <a class="media" :href="hrefFor(p)" draggable="false" :aria-label="`Post ${p.id}: open in the gallery`" @click.prevent="onTap($event, p)" @contextmenu="emit('menu', $event, p)">
+      <a class="media" :href="hrefFor(p)" draggable="false" :aria-label="t('grid.feed.open', { id: p.id })" @click.prevent="onTap($event, p)" @contextmenu="emit('menu', $event, p)">
         <div v-if="blacklistedFor(p)" class="masked rv-panel rv-brackets">
-          <div class="rv-label">Blacklisted</div>
+          <div class="rv-label">{{ t('grid.post.blacklisted') }}</div>
           <p class="msg">{{ blacklistedFor(p) }}</p>
-          <button class="rv-btn rv-btn--sm" type="button" @click.stop.prevent="blacklist.reveal(p.id)"><Icon name="eye" />Show it</button>
+          <button class="rv-btn rv-btn--sm" type="button" @click.stop.prevent="blacklist.reveal(p.id)"><Icon name="eye" />{{ t('grid.feed.show') }}</button>
         </div>
         <template v-else-if="near(i, 6)">
           <img v-if="p.previewUrl" class="ph" :src="p.previewUrl" alt="" aria-hidden="true" draggable="false" />
@@ -327,16 +328,16 @@ watch(
             v-else-if="p.kind !== 'video' && p.kind !== 'flash' && near(i, 2) && pictureUrl(p)"
             class="fill"
             :src="pictureUrl(p) ?? undefined"
-            :alt="`Post ${p.id}`"
+            :alt="t('grid.post.label', { id: p.id })"
             decoding="async"
             draggable="false"
           />
-          <span v-if="p.kind === 'flash'" class="kind rv-label">Flash: open it in the gallery</span>
+          <span v-if="p.kind === 'flash'" class="kind rv-label">{{ t('grid.feed.flash') }}</span>
         </template>
       </a>
 
       <div class="rail" @click.stop>
-        <button class="rv-icon-btn" :class="{ 'is-shaped': favorites.isSaved(p) }" type="button" :title="favorites.isSaved(p) ? 'Remove from favourites' : 'Save to favourites'" @click="save(p)">
+        <button class="rv-icon-btn" :class="{ 'is-shaped': favorites.isSaved(p) }" type="button" :title="favorites.isSaved(p) ? t('grid.actions.unsave') : t('grid.actions.save')" @click="save(p)">
           <Icon :name="favorites.isSaved(p) ? 'bookmark-on' : 'bookmark'" />
         </button>
         <button
@@ -346,24 +347,24 @@ watch(
           type="button"
           :disabled="votes.busy.has(p.id)"
           :aria-pressed="votes.of(p).vote > 0"
-          :title="votes.of(p).vote > 0 ? 'Take back the vote up' : 'Vote up'"
+          :title="votes.of(p).vote > 0 ? t('grid.feed.unvote') : t('grid.feed.vote')"
           @click="vote(p)"
         >
           <Icon name="arrow-up" />
         </button>
-        <button class="rv-icon-btn" type="button" :title="actions.canShare ? 'Share' : 'Copy link'" @click="share(p)"><Icon :name="actions.canShare ? 'share' : 'link'" /></button>
-        <button v-if="p.kind === 'video'" class="rv-icon-btn" :class="{ 'is-active': settings.s.feedSound }" type="button" :aria-pressed="settings.s.feedSound" :title="settings.s.feedSound ? 'Sound off (the feed’s videos)' : 'Sound on (the feed’s videos)'" @click="toggleSound">
+        <button class="rv-icon-btn" type="button" :title="actions.canShare ? t('grid.feed.share') : t('grid.feed.copyLink')" @click="share(p)"><Icon :name="actions.canShare ? 'share' : 'link'" /></button>
+        <button v-if="p.kind === 'video'" class="rv-icon-btn" :class="{ 'is-active': settings.s.feedSound }" type="button" :aria-pressed="settings.s.feedSound" :title="settings.s.feedSound ? t('grid.feed.soundOff') : t('grid.feed.soundOn')" @click="toggleSound">
           <Icon :name="settings.s.feedSound ? 'volume' : 'muted'" />
         </button>
-        <button class="rv-icon-btn" type="button" title="More…" @click="emit('menu', $event, p)"><Icon name="more" /></button>
+        <button class="rv-icon-btn" type="button" :title="t('grid.feed.more')" @click="emit('menu', $event, p)"><Icon name="more" /></button>
       </div>
 
       <div class="meta">
         <div class="names">
-          <span v-if="isNew(p)" class="new rv-label">New</span>
+          <span v-if="isNew(p)" class="new rv-label">{{ t('grid.post.new') }}</span>
           <RouterLink v-for="n in names(p)" :key="n.tag" class="name" :class="{ artist: n.artist }" :to="searchFor(n.tag)">{{ prettyTag(n.tag) }}</RouterLink>
         </div>
-        <div class="nums tabular">#{{ p.id }} // Score {{ votes.of(p).total }} // Fav {{ p.favCount }}</div>
+        <div class="nums tabular">#{{ p.id }} // {{ t('grid.feed.score', { score: votes.of(p).total }) }} // {{ t('grid.feed.favs', { count: p.favCount }) }}</div>
       </div>
     </article>
     <div v-for="b in bursts" :key="b.id" class="burst" :style="{ left: b.x + 'px', top: b.y + 'px' }" aria-hidden="true"><Icon :name="b.icon" :size="64" /></div>

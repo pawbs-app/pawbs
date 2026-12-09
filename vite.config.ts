@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import pkg from './package.json' with { type: 'json' }
 import siteSlugs from './site/slugs.json' with { type: 'json' }
 import { devSyncRelay } from './deploy/sync-dev'
@@ -69,6 +69,48 @@ function sitePagesPreview(): Plugin {
 }
 
 // Relative base so the build can be served from any folder of any static host.
+/* Message keys (src/i18n): readable names in the code ("pages.history.remove"), a short code each
+   in a production build, the same in every catalog and every use, so the names add no weight. A key
+   put together at run time cannot be seen here and stops the build; so does a whole key left over. */
+function shortMessageKeys(): Plugin {
+  const dir = fileURLToPath(new URL('./src/i18n/en/', import.meta.url))
+  const codes = new Map<string, string>()
+  let keyLiteral = /$^/g
+  let builtKey = /$^/
+  return {
+    name: 'short-message-keys',
+    apply: 'build',
+    enforce: 'post',
+    buildStart() {
+      codes.clear()
+      for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts')).sort())
+        for (const m of readFileSync(dir + file, 'utf8').matchAll(/^\s*'([a-z]\w*\.[\w.]+)'\s*:/gm)) if (!codes.has(m[1])) codes.set(m[1], codes.size.toString(36))
+      const prefixes = [...new Set([...codes.keys()].map((k) => k.split('.')[0]))].join('|')
+      keyLiteral = new RegExp(String.raw`(['"\`])((?:${prefixes})\.[\w.]+)\1`, 'g')
+      builtKey = new RegExp(String.raw`['"\`](?:${prefixes})\.[\w.]*\$\{`)
+    },
+    transform(code, id) {
+      if (!/[\\/]src[\\/]/.test(id) || id.includes('node_modules')) return null
+      if (builtKey.test(code)) this.error(`a message key put together at run time: ${id}`)
+      let changed = false
+      const out = code.replace(keyLiteral, (all, quote: string, key: string) => {
+        const code_ = codes.get(key)
+        if (!code_) return all
+        changed = true
+        return quote + code_ + quote
+      })
+      return changed ? { code: out, map: null } : null
+    },
+    generateBundle(_, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue
+        const left = [...chunk.code.matchAll(keyLiteral)].map((m) => m[2]).filter((k) => codes.has(k))
+        if (left.length) this.error(`message keys left whole in ${chunk.fileName}: ${left.slice(0, 5).join(', ')}`)
+      }
+    },
+  }
+}
+
 export default defineConfig({
   base: './',
   define: {
@@ -102,6 +144,7 @@ export default defineConfig({
   },
   plugins: [
     vue(),
+    shortMessageKeys(),
     // index.html's structured data: the version and the day of the build.
     {
       name: 'html-version',

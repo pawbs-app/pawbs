@@ -21,13 +21,14 @@
    counted per tag here from each post's tags. A follow whose last seen post lies below what the
    pages reached is left to the usual one-request check. */
 import { nextTick } from 'vue'
-import { aliasTarget, listSubscriptions, searchPosts, subscribeTags, unsubscribeTag, type Subscription } from '@/api/endpoints'
+import { aliasTarget, listSubscriptions, NoSubscriptionsError, searchPosts, subscribeTags, unsubscribeTag, type Subscription } from '@/api/endpoints'
 import { Priority } from '@/api/client'
 import type { Post } from '@/api/types'
 import { useFollows, type Follow } from '@/stores/follows'
 import { useSites } from '@/stores/sites'
 import { useSettings } from '@/stores/settings'
 import { useUi } from '@/stores/ui'
+import { t } from '@/i18n'
 
 /** A tag as the account can hold it (no spaces, metatags or wildcards). */
 export const isPlainTag = (tag: string) => !/[\s:*]/.test(tag)
@@ -99,7 +100,7 @@ async function pushFollows(fs: Follow[], remote: Map<string, number>, check = ()
 export async function syncFollows(opts: { retry?: boolean } = {}): Promise<SyncReport> {
   const follows = useFollows()
   const site = signedIn()
-  if (!site) throw new Error('Sign in to an account (Settings › Sites) to sync follows.')
+  if (!site) throw new Error(t('pages.followSync.signIn'))
   const st = follows.sync
   // Another account than the last sync's: its list starts from scratch (merged, nothing removed).
   if (st.user && st.user.toLowerCase() !== site.username.toLowerCase()) {
@@ -117,7 +118,7 @@ export async function syncFollows(opts: { retry?: boolean } = {}): Promise<SyncR
   const check = () => {
     const now = signedIn()
     if (!now || now.url !== at.url || now.username.toLowerCase() !== at.user) {
-      throw new Error('The site or account changed during the sync: stopped, nothing more was sent.')
+      throw new Error(t('pages.followSync.changed'))
     }
   }
   const list: Subscription[] = await listSubscriptions()
@@ -210,15 +211,16 @@ export async function syncOnSignIn(site?: string): Promise<void> {
   follows.sync.error = ''
   const r = await follows.syncNow()
   if (!r) {
-    const unsupported = /does not keep followed tags/.test(follows.sync.error)
+    // (The store keeps the error's message: compared with the one this error has in the language in use.)
+    const unsupported = follows.sync.error === new NoSubscriptionsError().message
     follows.stopSync()
     // Not now (offline, the site down): tried again at the next sign-in. A site without them: never.
     if (unsupported) follows.signedInBefore = [...follows.signedInBefore, key]
     return
   }
   follows.signedInBefore = [...follows.signedInBefore, key]
-  const moved = [r.pulled && `${r.pulled} followed from it`, r.pushed && `${r.pushed} added to it`].filter(Boolean).join(', ')
-  useUi().toast(`Followed tags now in sync with your ${s.name} account${moved ? ` (${moved})` : ''}. To stop: Following › Stop syncing`, { tone: 'ok', ms: 9000 })
+  const moved = [r.pulled && t('pages.followSync.pulled', { count: r.pulled }), r.pushed && t('pages.followSync.pushed', { count: r.pushed })].filter(Boolean).join(', ')
+  useUi().toast(moved ? t('pages.followSync.onMoved', { site: s.name, changes: moved }) : t('pages.followSync.on', { site: s.name }), { tone: 'ok', ms: 9000 })
 }
 
 /** Once, without syncing: the account's tags followed here (nothing removed). */

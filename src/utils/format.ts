@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+
 export { formatBytes } from '@/services/download'
 
 export function formatDuration(sec: number | null | undefined): string {
@@ -31,18 +33,29 @@ export function formatDate(iso: string): string {
 }
 
 export function relativeTime(iso: string | number): string {
-  const t = typeof iso === 'number' ? iso : new Date(iso).getTime()
-  if (!Number.isFinite(t)) return ''
-  const diff = (Date.now() - t) / 1000
-  if (diff < 60) return 'just now'
-  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`
-  if (diff < 86400) return `${Math.floor(diff / 3600)} h ago`
-  if (diff < 86400 * 30) return `${Math.floor(diff / 86400)} d ago`
-  if (diff < 86400 * 365) return `${Math.floor(diff / 86400 / 30)} mo ago`
-  return `${(diff / 86400 / 365).toFixed(1)} y ago`
+  const at = typeof iso === 'number' ? iso : new Date(iso).getTime()
+  if (!Number.isFinite(at)) return ''
+  const diff = (Date.now() - at) / 1000
+  if (diff < 60) return t('shell.time.justNow')
+  if (diff < 3600) return t('shell.time.minutesAgo', { n: Math.floor(diff / 60) })
+  if (diff < 86400) return t('shell.time.hoursAgo', { n: Math.floor(diff / 3600) })
+  if (diff < 86400 * 30) return t('shell.time.daysAgo', { n: Math.floor(diff / 86400) })
+  if (diff < 86400 * 365) return t('shell.time.monthsAgo', { n: Math.floor(diff / 86400 / 30) })
+  return t('shell.time.yearsAgo', { n: (diff / 86400 / 365).toFixed(1) })
 }
 
-export const RATING_LABEL: Record<string, string> = { s: 'Safe', q: 'Questionable', e: 'Explicit' }
+/** A rating's name (read when shown: the language may change). */
+export const RATING_LABEL: Record<string, string> = {
+  get s() {
+    return t('shell.rating.s')
+  },
+  get q() {
+    return t('shell.rating.q')
+  },
+  get e() {
+    return t('shell.rating.e')
+  },
+}
 
 export function isoDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

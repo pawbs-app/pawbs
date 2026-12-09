@@ -6,14 +6,32 @@
 
    The code is kept here as a salted SHA-256, in localStorage: the decoy reads it before anything of
    pawbs loads (pawbs's own storage may be locked). */
+import { dt } from '@/i18n/decoy'
 
 export const KINDS = ['calculator', 'notes', 'timer'] as const
 export type DisguiseKind = (typeof KINDS)[number]
 
-export const KIND_INFO: Record<DisguiseKind, { name: string; secret: 'digits' | 'word'; how: string }> = {
-  calculator: { name: 'Calculator', secret: 'digits', how: 'Type your code, then =' },
-  notes: { name: 'Notes', secret: 'word', how: 'Save a note whose first line is your word' },
-  timer: { name: 'Timer', secret: 'digits', how: 'Tap the time, type your code (1234 makes 12:34), then start it' },
+/** Each kind's name (read when shown: the language may change) and its code's form. How the code
+    opens pawbs is said in Settings (DisguiseSettings), not here: the decoy's page holds nothing of it. */
+export const KIND_INFO: Record<DisguiseKind, { name: string; secret: 'digits' | 'word' }> = {
+  calculator: {
+    get name() {
+      return dt('decoy.kind.calculator')
+    },
+    secret: 'digits',
+  },
+  notes: {
+    get name() {
+      return dt('decoy.kind.notes')
+    },
+    secret: 'word',
+  },
+  timer: {
+    get name() {
+      return dt('decoy.kind.timer')
+    },
+    secret: 'digits',
+  },
 }
 
 /** The icon colours (their PNGs are made by scripts/make-disguise-icons.mjs, deploy/disguise.js knows them). */
@@ -27,7 +45,13 @@ export const disguise: { kind: DisguiseKind; name: string } | null = (() => {
   const kind = m && (KINDS as readonly string[]).includes(m[1]) ? (m[1] as DisguiseKind) : null
   if (!kind) return null
   const name = new URLSearchParams(location.search).get('name')?.trim().slice(0, 30)
-  return { kind, name: name || KIND_INFO[kind].name }
+  // (Without a name of its own, the kind's, read when asked for.)
+  return {
+    kind,
+    get name() {
+      return name || KIND_INFO[kind].name
+    },
+  }
 })()
 
 /** The address of a disguise's page: what it is installed from, and opens at. */

@@ -4,6 +4,7 @@ import { useSelection } from '@/stores/selection'
 import { takeBack } from '@/services/backClose'
 import { pageTitle, startRoute, traceless } from '@/services/traceless'
 import { createTracelessHistory } from '@/services/tracelessHistory'
+import { t, type CoreKey } from '@/i18n'
 import HomeView from '@/views/HomeView.vue'
 import PostsView from '@/views/PostsView.vue'
 
@@ -57,23 +58,23 @@ window.addEventListener('popstate', () => {
 export const router = createRouter({
   history: traceless ? createTracelessHistory(startRoute()) : createWebHashHistory(),
   routes: [
-    { path: '/', name: 'home', component: HomeView, meta: { title: 'Home' } },
-    { path: '/posts', name: 'posts', component: PostsView, meta: { title: 'Search' } },
-    { path: '/post/:id(\\d+)', name: 'post', component: lazy.post, meta: { title: 'Post' } },
-    { path: '/favorites', name: 'favorites', component: lazy.favorites, meta: { title: 'Favourites' } },
-    { path: '/popular', name: 'popular', component: lazy.popular, meta: { title: 'Popular' } },
-    { path: '/pools', name: 'pools', component: lazy.pools, meta: { title: 'Pools' } },
-    { path: '/pools/:id(\\d+)', name: 'pool', component: lazy.pool, meta: { title: 'Pool' } },
-    { path: '/following', name: 'following', component: lazy.following, meta: { title: 'Following' } },
-    { path: '/sets', name: 'sets', component: lazy.sets, meta: { title: 'Sets' } },
-    { path: '/sets/:id(\\d+)', name: 'set', component: lazy.set, meta: { title: 'Set' } },
+    { path: '/', name: 'home', component: HomeView, meta: { title: 'shell.page.home' } },
+    { path: '/posts', name: 'posts', component: PostsView, meta: { title: 'shell.page.posts' } },
+    { path: '/post/:id(\\d+)', name: 'post', component: lazy.post, meta: { title: 'shell.page.post' } },
+    { path: '/favorites', name: 'favorites', component: lazy.favorites, meta: { title: 'shell.page.favorites' } },
+    { path: '/popular', name: 'popular', component: lazy.popular, meta: { title: 'shell.page.popular' } },
+    { path: '/pools', name: 'pools', component: lazy.pools, meta: { title: 'shell.page.pools' } },
+    { path: '/pools/:id(\\d+)', name: 'pool', component: lazy.pool, meta: { title: 'shell.page.pool' } },
+    { path: '/following', name: 'following', component: lazy.following, meta: { title: 'shell.page.following' } },
+    { path: '/sets', name: 'sets', component: lazy.sets, meta: { title: 'shell.page.sets' } },
+    { path: '/sets/:id(\\d+)', name: 'set', component: lazy.set, meta: { title: 'shell.page.set' } },
     { path: '/collections', redirect: { path: '/sets', query: { tab: 'collections' } } },
-    { path: '/collections/:id([a-z0-9]+)', name: 'collection', component: lazy.collection, meta: { title: 'Collection' } },
-    { path: '/similar/:id(\\d+)', name: 'similar', component: lazy.similar, meta: { title: 'Similar pictures' } },
-    { path: '/history', name: 'history', component: lazy.history, meta: { title: 'History' } },
-    { path: '/settings/:section?', name: 'settings', component: lazy.settings, meta: { title: 'Settings', noSite: true } },
-    { path: '/setup', name: 'setup', component: lazy.setup, meta: { title: 'Set up', noSite: true } },
-    { path: '/receive', name: 'receive', component: lazy.receive, meta: { title: 'Receive', noSite: true } },
+    { path: '/collections/:id([a-z0-9]+)', name: 'collection', component: lazy.collection, meta: { title: 'shell.page.collection' } },
+    { path: '/similar/:id(\\d+)', name: 'similar', component: lazy.similar, meta: { title: 'shell.page.similar' } },
+    { path: '/history', name: 'history', component: lazy.history, meta: { title: 'shell.page.history' } },
+    { path: '/settings/:section?', name: 'settings', component: lazy.settings, meta: { title: 'shell.page.settings', noSite: true } },
+    { path: '/setup', name: 'setup', component: lazy.setup, meta: { title: 'shell.page.setup', noSite: true } },
+    { path: '/receive', name: 'receive', component: lazy.receive, meta: { title: 'shell.page.receive', noSite: true } },
     { path: '/:rest(.*)*', redirect: '/' },
   ],
   scrollBehavior(to, from, routerSaved) {
@@ -152,16 +153,15 @@ router.beforeEach((to) => {
 /* The public name. Home and the first-visit page (set up, what search engines see) carry the full
    title of index.html; the rest put the page first. */
 const BRAND = 'pawbs'
-const FULL_TITLE = 'pawbs · fast, private e621 & e926 viewer and client'
 router.afterEach((to) => {
   // A first visit (set up, no site yet): what pawbs is stays on the page, under the first screen
   // (index.html, #landing), for the visitor and for the search engine that renders this page.
   document.documentElement.classList.toggle('first-visit', to.name === 'setup' && !useSites().sites.length)
-  const title = (to.meta.title as string) ?? ''
+  const title = to.meta.title ? t(to.meta.title as Extract<CoreKey, `shell.page.${string}`>) : ''
   const whole = typeof to.query.q === 'string' && to.query.q ? to.query.q : ''
   // (A tab's title, a history entry: a very long query is cut.)
   const q = whole.length > 80 ? whole.slice(0, 77) + '…' : whole
-  pageTitle(q ? `${q} · ${BRAND}` : to.name === 'home' || to.name === 'setup' ? FULL_TITLE : title ? `${title} · ${BRAND}` : BRAND)
+  pageTitle(q ? `${q} · ${BRAND}` : to.name === 'home' || to.name === 'setup' ? t('shell.page.full') : title ? `${title} · ${BRAND}` : BRAND)
 })
 
 /** Warm the lazily loaded views once the first screen is up. */

@@ -1,5 +1,6 @@
 /* Reading QR codes with the camera, inside the app: the browser's own BarcodeDetector where it has
    one (Chrome, Edge, Android), otherwise jsQR (loaded only then) on frames drawn to a small canvas. */
+import { t } from '@/i18n/setup'
 
 interface Detector {
   detect(source: CanvasImageSource): Promise<{ rawValue: string }[]>
@@ -14,7 +15,7 @@ export class CameraUnavailableError extends Error {}
 /** Start the camera into `video` and call `onText` with each code read; return true from it to stop.
     Resolves to a function that stops the camera. */
 export async function startQrScanner(video: HTMLVideoElement, onText: (text: string) => boolean | void): Promise<() => void> {
-  if (!navigator.mediaDevices?.getUserMedia) throw new CameraUnavailableError('This browser gives no access to a camera here.')
+  if (!navigator.mediaDevices?.getUserMedia) throw new CameraUnavailableError(t('setup.camera.noAccess'))
   let stream: MediaStream
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -24,7 +25,7 @@ export async function startQrScanner(video: HTMLVideoElement, onText: (text: str
   } catch (e) {
     const name = (e as DOMException).name
     throw new CameraUnavailableError(
-      name === 'NotAllowedError' ? 'Camera access was refused: allow it in the browser, or enter the code instead.' : 'No camera could be opened: enter the code instead.',
+      name === 'NotAllowedError' ? t('setup.camera.refused') : t('setup.camera.none'),
     )
   }
   video.muted = true
@@ -45,7 +46,7 @@ export async function startQrScanner(video: HTMLVideoElement, onText: (text: str
     // The reader could not be loaded (offline, say): the camera goes off again.
     stream.getTracks().forEach((t) => t.stop())
     video.srcObject = null
-    throw new CameraUnavailableError('The code reader could not be loaded: enter the code instead.')
+    throw new CameraUnavailableError(t('setup.camera.noReader'))
   }
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d', { willReadFrequently: true })

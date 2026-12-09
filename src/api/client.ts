@@ -4,6 +4,7 @@
 
 import { backgroundAllowed, noteFailure, noteKeyRefused, noteOk } from '@/services/siteHealth'
 import { vaultMeta } from '@/stores/persist'
+import { t } from '@/i18n'
 
 export const APP_VERSION: string = __APP_VERSION__
 /* Who is asking, on every request (`_client`: a browser cannot set its User-Agent), with a way to reach
@@ -337,42 +338,42 @@ function reasonOf(j: Record<string, unknown>): string | null {
 
 function messageFor(status: number, body: unknown): string {
   // A web page where an answer was due: the site's protection (its visitor check), not the API.
-  if (status === 403 && body === null) return 'The site’s protection turned this request away. Apps cannot pass its visitor check: wait a few minutes and retry'
+  if (status === 403 && body === null) return t('shell.api.blocked')
   const j = body as Record<string, unknown> | null
   const fromBody = j && typeof j === 'object' ? reasonOf(j) : null
   const detail = typeof fromBody === 'string' && fromBody && !fromBody.startsWith('SessionLoader') ? ` · ${fromBody}` : ''
   switch (status) {
     case 401:
-      return 'The site refused the account: check the user name and API key (a key can also have expired or been deleted on the site)' + detail
+      return t('shell.api.unauthorized') + detail
     case 403:
-      return 'The site refused this request' + detail
+      return t('shell.api.forbidden') + detail
     case 404:
       // The site's own wording ("not found") would only repeat it.
-      return 'Not found on the site' + (/not found/i.test(detail) ? '' : detail)
+      return t('shell.api.notFound') + (/not found/i.test(detail) ? '' : detail)
     case 410:
-      return 'Past the last page the site allows' + detail
+      return t('shell.api.gone') + detail
     case 421:
     case 429:
-      return 'The site is limiting requests: wait a few seconds and retry'
+      return t('shell.api.limited')
     case 422:
       // The site's own reason alone ("Name is too short", "You must be 3 days old to downvote posts"):
       // it is a rule of the site, not a request it could not read.
-      return detail ? detail.slice(3) : 'The site could not read the request'
+      return detail ? detail.slice(3) : t('shell.api.unreadable')
     case 500:
-      return 'The site failed to answer (error 500)' + detail
+      return t('shell.api.failed') + detail
     case 502:
     case 503:
     case 504:
-      return `The site is busy or down (error ${status})`
+      return t('shell.api.down', { status })
     default:
-      return `The site answered ${status}` + detail
+      return t('shell.api.answered', { status }) + detail
   }
 }
 
 export async function apiRequest<T = unknown>(site: SiteEndpoint, path: string, opts: RequestOptions = {}): Promise<T> {
   const method = opts.method ?? 'GET'
   // Only ever to a web address: with none, the request would go to this app's own server instead.
-  if (!/^https?:\/\//i.test(site.url)) throw new ApiError(0, 'This site has no address: edit it in Settings › Sites')
+  if (!/^https?:\/\//i.test(site.url)) throw new ApiError(0, t('shell.api.noAddress'))
   if (!currentSite) warmUp(site.url)
   const useAuth = !!(opts.auth && site.auth?.username && site.auth?.apiKey)
   const url = `${site.url}${path}?${encodeParams(opts.params)}`
@@ -396,7 +397,7 @@ export async function apiRequest<T = unknown>(site: SiteEndpoint, path: string, 
 
   // The site is not answering: what runs in the background waits (services/siteHealth).
   if (watched && (opts.priority ?? Priority.User) >= Priority.Background && !backgroundAllowed(site.url)) {
-    return Promise.reject(new ApiError(0, 'Not asked: the site is not answering for now'))
+    return Promise.reject(new ApiError(0, t('shell.api.notAsked')))
   }
 
   const promise = new Promise<T>((resolve, reject) => {
@@ -405,7 +406,7 @@ export async function apiRequest<T = unknown>(site: SiteEndpoint, path: string, 
         opts.priority ?? Priority.User,
         async () => {
           if (opts.signal?.aborted) {
-            reject(new DOMException('Aborted', 'AbortError'))
+            reject(new DOMException(t('shell.api.aborted'), 'AbortError'))
             return
           }
           const headers: Record<string, string> = { Accept: 'application/json' }
@@ -464,10 +465,10 @@ export async function apiRequest<T = unknown>(site: SiteEndpoint, path: string, 
               new ApiError(
                 0,
                 navigator.onLine === false
-                  ? 'Offline: this device has no connection. Retry once it is back.'
+                  ? t('shell.api.offline')
                   : timedOut
-                    ? 'The site took too long to answer: check your connection and retry'
-                    : 'No answer from the site: check the address and your connection',
+                    ? t('shell.api.timedOut')
+                    : t('shell.api.noAnswer'),
               ),
             )
           }
@@ -485,7 +486,7 @@ export async function apiRequest<T = unknown>(site: SiteEndpoint, path: string, 
               setTimeout(() => attempt(tries + 1), 800)
               return
             }
-            return reject(new ApiError(0, 'The answer from the site was cut off: check your connection'))
+            return reject(new ApiError(0, t('shell.api.cutOff')))
           }
           release()
           let data: unknown = null
@@ -511,14 +512,14 @@ export async function apiRequest<T = unknown>(site: SiteEndpoint, path: string, 
           }
           if (watched) noteOk(site.url, useAuth)
           if (data === null && method === 'GET') {
-            return reject(new ApiError(res.status, text ? 'No gallery answered at this address' : 'The site sent an empty answer'))
+            return reject(new ApiError(res.status, text ? t('shell.api.notGallery') : t('shell.api.empty')))
           }
           // (Not a very large answer: kept for a minute, it would weigh more than it saves.)
           if (method === 'GET' && ttl > 0 && text.length < 3_000_000) cacheSet(key, data, ttl)
           resolve(data as T)
         },
         opts.signal,
-        () => reject(new DOMException('Aborted', 'AbortError')),
+        () => reject(new DOMException(t('shell.api.aborted'), 'AbortError')),
       )
     }
     attempt(0)

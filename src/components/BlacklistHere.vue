@@ -7,6 +7,7 @@ import Dialog from './Dialog.vue'
 import Icon from './Icon.vue'
 import type { Post } from '@/api/types'
 import { useBlacklist } from '@/stores/blacklist'
+import { t } from '@/i18n'
 
 const props = defineProps<{ posts: Post[] }>()
 const emit = defineEmits<{ close: [] }>()
@@ -15,29 +16,29 @@ const caught = computed(() => blacklist.catches(props.posts))
 </script>
 
 <template>
-  <Dialog title="Blacklisted here" @close="emit('close')">
+  <Dialog :title="t('search.blacklistHere.title')" @close="emit('close')">
     <p class="rv-hint">
-      <template v-if="caught.total">{{ caught.total }} of the {{ posts.length }} posts loaded match a line.</template>
-      <template v-else>No post loaded here matches a line.</template>
-      A line switched off lets its posts show until pawbs is closed.
+      <template v-if="caught.total">{{ t('search.blacklistHere.caught', { count: caught.total, total: posts.length }) }}</template>
+      <template v-else>{{ t('search.blacklistHere.none') }}</template>
+      {{ t('search.blacklistHere.switchedOff') }}
     </p>
     <ul v-if="caught.lines.length" class="lines">
       <li v-for="l in caught.lines" :key="l.line">
         <label class="rv-setting">
           <span class="what">
             <code class="rv-selectable">{{ l.line }}</code>
-            <span class="faint tabular">{{ l.count }} {{ l.count === 1 ? 'post' : 'posts' }}</span>
-            <span v-if="l.searched" class="faint">· set aside: it is what you searched for</span>
+            <span class="faint tabular">{{ t('search.blacklistHere.posts', { count: l.count }) }}</span>
+            <span v-if="l.searched" class="faint">· {{ t('search.blacklistHere.searched') }}</span>
           </span>
-          <input class="rv-switch" type="checkbox" :checked="l.on && !l.searched" :disabled="l.searched" :aria-label="`Hide what ${l.line} matches`" @change="blacklist.setLine(l.line, ($event.target as HTMLInputElement).checked)" />
+          <input class="rv-switch" type="checkbox" :checked="l.on && !l.searched" :disabled="l.searched" :aria-label="t('search.blacklistHere.hide', { line: l.line })" @change="blacklist.setLine(l.line, ($event.target as HTMLInputElement).checked)" />
         </label>
       </li>
     </ul>
     <template #footer>
-      <RouterLink class="rv-btn" to="/settings/blacklist" @click="emit('close')"><Icon name="edit" />Edit the blacklist</RouterLink>
+      <RouterLink class="rv-btn" to="/settings/blacklist" @click="emit('close')"><Icon name="edit" />{{ t('search.blacklistHere.edit') }}</RouterLink>
       <span class="rv-spacer"></span>
-      <button v-if="blacklist.off.size" class="rv-btn" type="button" @click="blacklist.allOn()">All back on</button>
-      <button class="rv-btn rv-btn--primary" type="button" @click="emit('close')">Done</button>
+      <button v-if="blacklist.off.size" class="rv-btn" type="button" @click="blacklist.allOn()">{{ t('search.blacklistHere.allOn') }}</button>
+      <button class="rv-btn rv-btn--primary" type="button" @click="emit('close')">{{ t('common.done') }}</button>
     </template>
   </Dialog>
 </template>

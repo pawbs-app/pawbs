@@ -45,6 +45,7 @@ import { usePostActions } from '@/composables/postActions'
 import { DOWNLOADS } from '@/features'
 import { formatBytes, formatTime, RATING_LABEL } from '@/utils/format'
 import { renderDText } from '@/utils/dtext'
+import { t } from '@/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -166,10 +167,10 @@ watch(
         const p = await getPost(id, { priority: Priority.User })
         if (postId.value !== id) return // stepped or closed meanwhile
         if (p) standalone.value = p
-        else loadError.value = 'This post does not exist or is hidden from this account.'
+        else loadError.value = t('viewer.frame.missing')
       } catch (e) {
         if (postId.value !== id) return
-        loadError.value = e instanceof ApiError && e.status === 404 ? 'This post does not exist or is hidden from this account.' : (e as Error).message
+        loadError.value = e instanceof ApiError && e.status === 404 ? t('viewer.frame.missing') : (e as Error).message
       }
     } else if (known.partial && !full.value.has(id)) {
       // Stored copies (favourites, history) lack descriptions and sources: fetch the rest quietly. An
@@ -496,7 +497,7 @@ function autoplay(v: HTMLVideoElement) {
     if (err.name === 'NotAllowedError') {
       v.muted = true
       v.play().then(
-        () => !S.value.muted && flash('Playing without sound // M turns it on'),
+        () => !S.value.muted && flash(t('viewer.video.mutedStart')),
         () => {},
       )
     }
@@ -627,7 +628,9 @@ function seek(delta: number) {
   if (!v || !Number.isFinite(v.duration)) return
   v.currentTime = Math.min(Math.max(0, v.currentTime + delta), Math.max(0, v.duration - 0.05))
   vTime.value = v.currentTime
-  flash(`${delta > 0 ? '+' : '−'}${Math.abs(delta) >= 1 ? Math.abs(delta) + ' s' : 'frame'} // ${formatTime(v.currentTime)} / ${formatTime(v.duration)}`)
+  const sign = delta > 0 ? '+' : '−'
+  const by = Math.abs(delta) >= 1 ? t('viewer.video.seekSeconds', { sign, n: Math.abs(delta) }) : t('viewer.video.seekFrame', { sign })
+  flash(`${by} // ${formatTime(v.currentTime)} / ${formatTime(v.duration)}`)
 }
 function seekTo(t: number) {
   const v = video.value
@@ -640,7 +643,7 @@ function toggleMute() {
   // yet) gets its sound on the first press.
   settings.s.muted = !(video.value ? video.value.muted : S.value.muted)
   if (video.value) video.value.muted = settings.s.muted
-  flash(settings.s.muted ? 'Muted' : `Sound ${Math.round(S.value.volume * 100)}%`)
+  flash(settings.s.muted ? t('viewer.video.muted') : t('viewer.video.sound', { percent: Math.round(S.value.volume * 100) }))
 }
 function setVolume(v: number) {
   settings.s.volume = v
@@ -662,7 +665,7 @@ async function togglePip() {
     if (document.pictureInPictureElement) await document.exitPictureInPicture()
     else await v.requestPictureInPicture()
   } catch {
-    flash('Picture in picture is not available for this video')
+    flash(t('viewer.pip.failed'))
   }
 }
 function endPip() {
@@ -676,7 +679,7 @@ watch([() => post.value, playing, rate], ([p, on]) => {
   const v = video.value
   if (on) {
     showMedia(
-      { title: `#${p.id}`, artist: actions.artists(p).map(prettyTag).join(', ') || 'Unknown artist', album: sites.active?.name ?? 'pawbs', art: p.sampleUrl ?? p.previewUrl },
+      { title: `#${p.id}`, artist: actions.artists(p).map(prettyTag).join(', ') || t('viewer.media.unknownArtist'), album: sites.active?.name ?? 'pawbs', art: p.sampleUrl ?? p.previewUrl },
       {
         play: () => void video.value?.play().catch(() => {}),
         pause: () => video.value?.pause(),
@@ -694,11 +697,11 @@ function cycleRate() {
   const rates = [1, 1.5, 2, 0.5, 0.75]
   rate.value = rates[(rates.indexOf(rate.value) + 1) % rates.length]
   if (video.value) video.value.playbackRate = rate.value
-  flash(`Speed ×${rate.value}`)
+  flash(t('viewer.video.speed', { rate: rate.value }))
 }
 function toggleLoop() {
   settings.s.loopVideos = !S.value.loopVideos
-  flash(settings.s.loopVideos ? 'Loop on' : 'Loop off')
+  flash(settings.s.loopVideos ? t('viewer.video.loopOn') : t('viewer.video.loopOff'))
 }
 
 /* A-B loop (Settings › Gallery): A, or its button, marks a start; the part then grows on the seek bar
@@ -728,22 +731,22 @@ watch(
 function cycleAB() {
   const v = video.value
   if (!S.value.abLoop || !v || !Number.isFinite(v.duration)) return
-  const t = v.currentTime
+  const at = v.currentTime
   if (abA.value == null) {
-    abA.value = t
-    flash(`A ${formatTime(t)} // A again where it should end`)
+    abA.value = at
+    flash(t('viewer.ab.started', { time: formatTime(at) }))
   } else if (abB.value == null) {
-    const a = Math.min(abA.value, t)
-    const b = Math.max(abA.value, t)
-    if (b - a < AB_MIN) return flash('Too short: let it play on, then A')
+    const a = Math.min(abA.value, at)
+    const b = Math.max(abA.value, at)
+    if (b - a < AB_MIN) return flash(t('viewer.ab.tooShort'))
     abA.value = a
     abB.value = b
     v.currentTime = a
     vTime.value = a
-    flash(`Loop ${formatTime(a)} – ${formatTime(b)} // drag A and B to adjust`)
+    flash(t('viewer.ab.looping', { from: formatTime(a), to: formatTime(b) }))
   } else {
     abA.value = abB.value = null
-    flash('A-B loop off')
+    flash(t('viewer.ab.off'))
   }
 }
 function abCheck(v: HTMLVideoElement) {
@@ -775,10 +778,10 @@ const abPct = (t: number | null) => (t == null || !vDur.value ? '0%' : `${(Math.
 const abEnd = computed(() => abB.value ?? (abA.value != null ? Math.max(abA.value, vTime.value) : null))
 const abTitle = computed(() =>
   abA.value == null
-    ? 'A-B loop: mark the start here (A)'
+    ? t('viewer.ab.markStart')
     : abB.value == null
-      ? 'A-B loop: mark the end here (A)'
-      : 'Clear the A-B loop (A) · drag A and B on the bar to adjust',
+      ? t('viewer.ab.markEnd')
+      : t('viewer.ab.clear'),
 )
 /** m:ss.t, for markers set to a tenth of a second. */
 const fmtTenths = (t: number) => `${formatTime(t)}.${Math.floor((t % 1) * 10)}`
@@ -834,7 +837,7 @@ function abDragStart(which: 'a' | 'b', e: PointerEvent) {
     abResume(which)
     if (moved) {
       if (wasPlaying) v.play().catch(() => {})
-      flash(abB.value != null ? `Loop ${fmtTenths(abA.value!)} – ${fmtTenths(abB.value)}` : `A ${fmtTenths(abA.value!)}`)
+      flash(abB.value != null ? t('viewer.ab.loop', { from: fmtTenths(abA.value!), to: fmtTenths(abB.value) }) : t('viewer.ab.atA', { time: fmtTenths(abA.value!) }))
     }
   }
   handle.addEventListener('pointermove', move)
@@ -850,8 +853,8 @@ function abNudge(which: 'a' | 'b', e: KeyboardEvent) {
   if (cur == null) return
   abSet(which, cur + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 1 : 0.1))
   abResume(which)
-  const t = which === 'a' ? abA.value! : abB.value!
-  flash(`${which.toUpperCase()} ${fmtTenths(t)}`)
+  const at = which === 'a' ? abA.value! : abB.value!
+  flash(which === 'a' ? t('viewer.ab.atA', { time: fmtTenths(at) }) : t('viewer.ab.atB', { time: fmtTenths(at) }))
 }
 
 function onEnded() {
@@ -861,7 +864,7 @@ function onEnded() {
   const v = video.value
   if (abOpen.value && v && Number.isFinite(v.duration)) {
     abB.value = v.duration
-    flash(`Loop ${formatTime(abA.value!)} – end // drag A and B to adjust`)
+    flash(t('viewer.ab.loopToEnd', { from: formatTime(abA.value!) }))
   }
   if (abOn.value && v) {
     v.currentTime = abA.value!
@@ -899,7 +902,7 @@ function watchSlide() {
     const v = video.value
     if (v && !v.paused && !v.ended) return void (slideWatch = window.setTimeout(check, 30_000))
     stopSlideshow()
-    flash('Slideshow stopped // nothing moved on')
+    flash(t('viewer.slideshow.stuck'))
   }
   slideWatch = window.setTimeout(check, S.value.slideshowSeconds * 1000 + 60_000)
 }
@@ -918,7 +921,7 @@ async function nextSlide() {
   if (!slideshow.value || !alive) return
   if (index.value >= list.value.length - 1 && !moreToLoad.value) {
     stopSlideshow()
-    flash('End of the slideshow')
+    flash(t('viewer.slideshow.end'))
     return
   }
   lastDir = 1
@@ -927,7 +930,7 @@ async function nextSlide() {
   // No step (the next page brought nothing to show, or did not come): the end, not a wait for good.
   if (slideshow.value && alive && post.value?.id === from) {
     stopSlideshow()
-    flash('End of the slideshow')
+    flash(t('viewer.slideshow.end'))
   }
 }
 // (A video that fails once playing moves it on too: its end would never come.)
@@ -936,7 +939,7 @@ function startSlideshow() {
   slideshow.value = true
   slidePaused.value = false
   chromeHidden.value = true
-  flash(`Slideshow // ${S.value.slideshowSeconds} s · Space pauses, P stops`)
+  flash(t('viewer.slideshow.started', { seconds: S.value.slideshowSeconds }))
   // A video already over (or paused at its end) moves on now.
   const v = video.value
   if (post.value?.kind === 'video' && v) {
@@ -966,7 +969,7 @@ function stopSlideshow() {
 function toggleSlideshow() {
   if (slideshow.value) {
     stopSlideshow()
-    flash('Slideshow stopped')
+    flash(t('viewer.slideshow.stopped'))
   } else startSlideshow()
 }
 function toggleSlidePause() {
@@ -977,7 +980,7 @@ function toggleSlidePause() {
     else if (v.ended) void nextSlide()
     else void v.play().catch(() => {})
   }
-  flash(slidePaused.value ? 'Slideshow paused' : 'Slideshow')
+  flash(slidePaused.value ? t('viewer.slideshow.paused') : t('viewer.slideshow.resumed'))
 }
 // The screen stays on while it runs (where the browser can keep it on).
 let wake: WakeLockSentinel | null = null
@@ -1033,7 +1036,7 @@ async function go(delta: number) {
   let target = i + delta
   if (target >= list.value.length) {
     if (moreToLoad.value && feed.value) {
-      endNote.value = 'Loading more…'
+      endNote.value = t('viewer.nav.loadingMore')
       // A page can bring nothing to step to (all of it blacklisted or skipped): a few more are asked for.
       for (let n = 0; n < 4; n++) {
         const f = feed.value
@@ -1048,7 +1051,7 @@ async function go(delta: number) {
       else if (feed.value?.error.value) {
         // Not the end: the next page did not come. A slideshow stops rather than wait for good.
         if (slideshow.value) stopSlideshow()
-        return flashEnd(false, 'Could not load more // try again')
+        return flashEnd(false, t('viewer.nav.moreFailed'))
       } else return flashEnd()
     } else return flashEnd()
   }
@@ -1057,7 +1060,7 @@ async function go(delta: number) {
   nav.stepTo(list.value[target].id)
 }
 function flashEnd(start = false, text = '') {
-  endNote.value = text || (start ? 'First post' : 'End of results')
+  endNote.value = text || (start ? t('viewer.nav.first') : t('viewer.nav.end'))
   window.setTimeout(() => (endNote.value = ''), text ? 2200 : 1100)
 }
 function goTo(i: number) {
@@ -1196,7 +1199,7 @@ function toggleSave() {
   if (!post.value) return
   const on = favorites.toggle(post.value)
   buzz()
-  flash(on ? 'Saved to favourites' : 'Removed from favourites')
+  flash(on ? t('viewer.action.saved') : t('viewer.action.unsaved'))
 }
 const actions = usePostActions()
 function download() {
@@ -1206,13 +1209,13 @@ function openOriginal() {
   if (post.value) actions.openOriginal(post.value)
 }
 async function copyLink() {
-  if (post.value && (await actions.copyLink(post.value))) flash('Link copied')
+  if (post.value && (await actions.copyLink(post.value))) flash(t('viewer.action.linkCopied'))
 }
 async function sharePost() {
   if (!post.value) return
   const r = await actions.share(post.value)
-  if (r === 'copied') flash('Link copied')
-  else if (r === 'failed') flash('Could not share the link')
+  if (r === 'copied') flash(t('viewer.action.linkCopied'))
+  else if (r === 'failed') flash(t('viewer.action.shareFailed'))
 }
 
 /* Votes, with the account: up and down in the bar (V, Shift + V), shared with the details panel
@@ -1226,7 +1229,7 @@ async function castVote(v: 1 | -1) {
   buzz()
   try {
     const now = await votes.vote(p, v)
-    if (post.value?.id === p.id) flash(now > 0 ? 'Voted up' : now < 0 ? 'Voted down' : 'Vote taken back')
+    if (post.value?.id === p.id) flash(now > 0 ? t('viewer.vote.votedUp') : now < 0 ? t('viewer.vote.votedDown') : t('viewer.vote.takenBack'))
   } catch (e) {
     ui.toast((e as Error).message, { tone: 'bad' })
   }
@@ -1253,11 +1256,11 @@ function collect(pick: boolean) {
     return
   }
   if (collections.collectionsOf(p.id).some((c) => c.id === last.id)) {
-    ui.toast(`Already in ${last.name}`, { action: { label: 'Another…', run: () => void (ui.addToSet = { posts: [p] }) } })
+    ui.toast(t('viewer.action.alreadyIn', { name: last.name }), { action: { label: t('viewer.action.another'), run: () => void (ui.addToSet = { posts: [p] }) } })
     return
   }
   collections.add(last.id, [p])
-  ui.toast(`Added to ${last.name}`, { tone: 'ok', action: { label: 'Undo', run: () => void collections.take(last.id, [p.id]) } })
+  ui.toast(t('viewer.action.addedTo', { name: last.name }), { tone: 'ok', action: { label: t('common.undo'), run: () => void collections.take(last.id, [p.id]) } })
 }
 function skipPost() {
   if (post.value) actions.notInterested([post.value])
@@ -1279,41 +1282,41 @@ function onStageMenu(e: MouseEvent) {
   openMenu(
     e,
     [
-      isVideo && { label: playing.value ? 'Pause' : 'Play', icon: playing.value ? 'pause' : 'play', hint: 'Space', run: togglePlay },
-      isVideo && { label: S.value.muted ? 'Unmute' : 'Mute', icon: S.value.muted ? 'volume' : 'muted', hint: 'M', run: toggleMute },
-      isVideo && { label: 'Loop', checked: S.value.loopVideos, hint: 'L', run: toggleLoop },
+      isVideo && { label: playing.value ? t('viewer.menu.pause') : t('viewer.menu.play'), icon: playing.value ? 'pause' : 'play', hint: t('viewer.menu.space'), run: togglePlay },
+      isVideo && { label: S.value.muted ? t('viewer.menu.unmute') : t('viewer.menu.mute'), icon: S.value.muted ? 'volume' : 'muted', hint: 'M', run: toggleMute },
+      isVideo && { label: t('viewer.menu.loop'), checked: S.value.loopVideos, hint: 'L', run: toggleLoop },
       isVideo &&
         S.value.abLoop && {
-          label: abA.value == null ? 'A-B loop: start here' : abB.value == null ? 'A-B loop: end here' : 'Clear the A-B loop',
+          label: abA.value == null ? t('viewer.menu.abStart') : abB.value == null ? t('viewer.menu.abEnd') : t('viewer.menu.abClear'),
           icon: 'loop',
           hint: 'A',
           run: cycleAB,
         },
-      isVideo && { label: `Speed ×${rate.value}`, icon: 'speed', run: cycleRate },
-      isVideo && canPip && { label: inPip.value ? 'Back from picture in picture' : 'Picture in picture', icon: 'pip', checked: inPip.value, run: togglePip },
+      isVideo && { label: t('viewer.video.speed', { rate: rate.value }), icon: 'speed', run: cycleRate },
+      isVideo && canPip && { label: inPip.value ? t('viewer.pip.back') : t('viewer.pip.on'), icon: 'pip', checked: inPip.value, run: togglePip },
       'sep',
       ...actions.postEntries(p, flash),
       'sep',
-      image && { label: 'Fit', checked: zoom.value === 'fit' && zoomFactor.value === null, hint: 'Z', run: () => setZoom('fit') },
-      image && { label: 'Fit width', checked: zoom.value === 'width' && zoomFactor.value === null, run: () => setZoom('width') },
-      image && { label: 'Actual size', checked: zoom.value === 'actual' && zoomFactor.value === null, run: () => setZoom('actual') },
-      zoomFactor.value !== null && { label: `Back from zoom ×${zoomFactor.value.toFixed(1)}`, icon: 'fit', run: resetZoom },
+      image && { label: t('viewer.zoom.fit'), checked: zoom.value === 'fit' && zoomFactor.value === null, hint: 'Z', run: () => setZoom('fit') },
+      image && { label: t('viewer.zoom.fitWidth'), checked: zoom.value === 'width' && zoomFactor.value === null, run: () => setZoom('width') },
+      image && { label: t('viewer.zoom.actual'), checked: zoom.value === 'actual' && zoomFactor.value === null, run: () => setZoom('actual') },
+      zoomFactor.value !== null && { label: t('viewer.zoom.back', { factor: zoomFactor.value.toFixed(1) }), icon: 'fit', run: resetZoom },
       'sep',
-      { label: 'Details', checked: panel.value, hint: 'I', run: () => (panel.value = !panel.value) },
-      { label: slideshow.value ? 'Stop the slideshow' : 'Slideshow', icon: 'slideshow', checked: slideshow.value, hint: 'P', run: toggleSlideshow },
-      p.hasNotes && { label: 'Notes', checked: S.value.showNotes, hint: 'N', run: () => (settings.s.showNotes = !S.value.showNotes) },
-      canFullscreen.value && { label: isFullscreen.value ? 'Exit full screen' : 'Full screen', icon: isFullscreen.value ? 'exit-fullscreen' : 'fullscreen', hint: 'F', run: toggleFullscreen },
+      { label: t('viewer.menu.details'), checked: panel.value, hint: 'I', run: () => (panel.value = !panel.value) },
+      { label: slideshow.value ? t('viewer.menu.stopSlideshow') : t('viewer.menu.slideshow'), icon: 'slideshow', checked: slideshow.value, hint: 'P', run: toggleSlideshow },
+      p.hasNotes && { label: t('viewer.menu.notes'), checked: S.value.showNotes, hint: 'N', run: () => (settings.s.showNotes = !S.value.showNotes) },
+      canFullscreen.value && { label: isFullscreen.value ? t('viewer.menu.exitFullscreen') : t('viewer.menu.fullscreen'), icon: isFullscreen.value ? 'exit-fullscreen' : 'fullscreen', hint: 'F', run: toggleFullscreen },
       'sep',
-      { label: 'Close', icon: 'close', run: close },
+      { label: t('common.close'), icon: 'close', run: close },
     ],
-    `Post #${p.id}`,
+    t('viewer.menu.title', { id: p.id }),
   )
   if (byTouch && e.defaultPrevented) buzz()
 }
 function cycleZoom() {
   const order: ('fit' | 'width' | 'actual')[] = ['fit', 'width', 'actual']
   setZoom(order[(order.indexOf(zoom.value) + 1) % order.length])
-  flash(zoom.value === 'fit' ? 'Fit' : zoom.value === 'width' ? 'Fit width' : 'Actual size')
+  flash(zoom.value === 'fit' ? t('viewer.zoom.fit') : zoom.value === 'width' ? t('viewer.zoom.fitWidth') : t('viewer.zoom.actual'))
 }
 /** Closes; the picture shrinks back into its thumbnail (services/zoomFx) unless `zoom` is false
     (a swipe down has already taken it away). */
@@ -1768,18 +1771,18 @@ function doubleTap(x: number, y: number) {
     buzz()
     if (!favorites.isSaved(p)) {
       favorites.toggle(p)
-      flash('Saved to favourites')
+      flash(t('viewer.action.saved'))
     }
     return
   }
   if (act === 'vote') {
-    if (!sites.hasAccount) return flash('Voting needs an account (Settings › Sites)')
+    if (!sites.hasAccount) return flash(t('viewer.vote.needsAccount'))
     burst('arrow-up', x, y)
     buzz()
     // Up, never taken back (stores/votes: upvote keeps a vote already there).
     if (votes.of(p).vote > 0) return
     votes.upvote(p).then(
-      () => post.value?.id === p.id && flash('Voted up'),
+      () => post.value?.id === p.id && flash(t('viewer.vote.votedUp')),
       (e: Error) => ui.toast(e.message, { tone: 'bad' }),
     )
   }
@@ -2132,7 +2135,7 @@ useKeyLayer((e) => {
     case 'n':
     case 'N':
       settings.s.showNotes = !S.value.showNotes
-      flash(settings.s.showNotes ? 'Notes shown' : 'Notes hidden')
+      flash(settings.s.showNotes ? t('viewer.action.notesShown') : t('viewer.action.notesHidden'))
       return true
   }
   return false
@@ -2189,7 +2192,7 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
     tabindex="-1"
     role="dialog"
     aria-modal="true"
-    :aria-label="post ? `Post ${post.id}` : 'Viewer'"
+    :aria-label="post ? t('viewer.frame.post', { id: post.id }) : t('viewer.frame.viewer')"
     :data-slideshow="slideshow && !slidePaused ? 'on' : undefined"
     @pointerdown.capture="noteInput"
     @pointermove.capture="noteInput"
@@ -2212,10 +2215,10 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
           <div v-if="post" :key="post.id" class="media cur" :class="['k-' + post.kind, { 'is-unblurred': unblurred === post.id, 'is-shown': mainReady && !mainFailed }]" :style="{ width: disp.w + 'px', height: disp.h + 'px' }">
             <div v-if="blacklisted" class="nofile">
               <div class="rv-panel rv-brackets">
-                <div class="rv-label">Blacklisted</div>
+                <div class="rv-label">{{ t('viewer.frame.blacklisted') }}</div>
                 <p class="msg rv-selectable">{{ blacklisted }}</p>
                 <div class="row">
-                  <button class="rv-btn" type="button" @click="blacklist.reveal(post.id)"><Icon name="eye" />Show it</button>
+                  <button class="rv-btn" type="button" @click="blacklist.reveal(post.id)"><Icon name="eye" />{{ t('viewer.frame.showIt') }}</button>
                 </div>
               </div>
             </div>
@@ -2227,11 +2230,11 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
               <div v-if="videoSrc && !videoError" ref="videoHost" class="vid-host"></div>
               <div v-else class="nofile">
                 <div class="rv-panel rv-panel--alert rv-brackets">
-                  <div class="rv-label rv-label--bad">Video // cannot play</div>
-                  <p class="msg">None of the video’s files could be played: the connection dropped, the file host did not deliver them, or this browser cannot read them.</p>
+                  <div class="rv-label rv-label--bad">{{ t('viewer.file.videoFailed') }}</div>
+                  <p class="msg">{{ t('viewer.file.videoFailedText') }}</p>
                   <div class="row">
-                    <button class="rv-btn" type="button" @click="openOriginal">Open the file</button>
-                    <button v-if="candidates.length" class="rv-btn" type="button" @click="retryVideo">Retry</button>
+                    <button class="rv-btn" type="button" @click="openOriginal">{{ t('viewer.file.open') }}</button>
+                    <button v-if="candidates.length" class="rv-btn" type="button" @click="retryVideo">{{ t('common.retry') }}</button>
                   </div>
                 </div>
               </div>
@@ -2242,7 +2245,7 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
               class="main"
               :class="{ ready: mainReady }"
               :src="mainSrc"
-              :alt="`Post ${post.id}`"
+              :alt="t('viewer.frame.post', { id: post.id })"
               decoding="async"
               fetchpriority="high"
               draggable="false"
@@ -2253,24 +2256,24 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
             <div v-if="post.kind === 'flash' || !post.fileUrl || mainFailed" class="nofile">
               <div class="rv-panel rv-brackets" :class="{ 'rv-panel--alert': mainFailed }">
                 <div class="rv-label" :class="{ 'rv-label--bad': mainFailed }">
-                  {{ post.kind === 'flash' ? 'Flash // not playable' : mainFailed ? 'Image // failed to load' : 'File // unavailable' }}
+                  {{ post.kind === 'flash' ? t('viewer.file.flash') : mainFailed ? t('viewer.file.imageFailed') : t('viewer.file.unavailable') }}
                 </div>
                 <p class="msg">
                   {{
                     post.kind === 'flash'
-                      ? 'Browsers no longer run Flash. Open the file to keep it or play it elsewhere.'
+                      ? t('viewer.file.flashText')
                       : mainFailed
-                        ? 'The file host did not deliver the image.'
+                        ? t('viewer.file.imageFailedText')
                         : post.deleted
-                          ? 'This post was deleted on the site.'
+                          ? t('viewer.file.deletedText')
                           : sites.hasAccount
-                            ? 'The site does not give this file to this account, or it was deleted.'
-                            : 'The site gives this file to signed-in accounts only, or it was deleted.'
+                            ? t('viewer.file.withheldText')
+                            : t('viewer.file.guestsText')
                   }}
                 </p>
                 <div class="row">
-                  <button v-if="post.fileUrl" class="rv-btn" type="button" @click="openOriginal">Open the file</button>
-                  <button v-if="mainFailed" class="rv-btn" type="button" @click="retryMain">Retry</button>
+                  <button v-if="post.fileUrl" class="rv-btn" type="button" @click="openOriginal">{{ t('viewer.file.open') }}</button>
+                  <button v-if="mainFailed" class="rv-btn" type="button" @click="retryMain">{{ t('common.retry') }}</button>
                 </div>
               </div>
             </div>
@@ -2280,13 +2283,13 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
               class="unblur rv-brackets"
               type="button"
               data-press="off"
-              title="Show this picture (development build)"
+              :title="t('viewer.file.unblurTitle')"
               @pointerdown.stop
               @pointerup.stop
               @dblclick.stop
               @click.stop="unblurred = post.id"
             >
-              <Icon name="eye" />Unblur
+              <Icon name="eye" />{{ t('viewer.file.unblur') }}
             </button>
 
             <div v-if="notes.length && S.showNotes" class="notes">
@@ -2304,14 +2307,14 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
 
           <div v-else-if="loadError" class="nofile">
             <div class="rv-panel rv-panel--alert rv-brackets">
-              <div class="rv-label rv-label--bad">Post #{{ postId }} // not available</div>
+              <div class="rv-label rv-label--bad">{{ t('viewer.frame.notAvailable', { id: postId }) }}</div>
               <p class="msg rv-selectable">{{ loadError }}</p>
-              <div class="row"><button class="rv-btn" type="button" @click="close">Close</button></div>
+              <div class="row"><button class="rv-btn" type="button" @click="close">{{ t('common.close') }}</button></div>
             </div>
           </div>
           <div v-else class="nofile">
             <div class="rv-panel rv-brackets">
-              <div class="rv-label">Post #{{ postId }} // loading</div>
+              <div class="rv-label">{{ t('viewer.frame.loading', { id: postId }) }}</div>
               <LoadingPole />
             </div>
           </div>
@@ -2319,7 +2322,7 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
           <div v-for="g in ghosts" :key="g.id" class="ghost" :class="g.side" :style="{ top: ghostTop + 'px', height: stageH + 'px' }" aria-hidden="true">
             <div class="media" :style="{ width: g.w + 'px', height: g.h + 'px' }">
               <img v-if="g.src" :src="g.src" alt="" draggable="false" />
-              <div v-else class="nofile"><div class="rv-panel rv-brackets"><div class="rv-label">Blacklisted</div></div></div>
+              <div v-else class="nofile"><div class="rv-panel rv-brackets"><div class="rv-label">{{ t('viewer.frame.blacklisted') }}</div></div></div>
             </div>
           </div>
         </div>
@@ -2341,10 +2344,10 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
 
       <template v-if="!scrollable && list.length > 1 && !touchInput">
         <!-- No title: a tooltip came up whenever the pointer rested on a side of the picture. -->
-        <button class="zone prev" type="button" data-press="off" aria-label="Previous (←)" :disabled="index <= 0" @pointerdown="onZoneDown" @click="!touchInput && go(-1)">
+        <button class="zone prev" type="button" data-press="off" :aria-label="t('viewer.frame.prev')" :disabled="index <= 0" @pointerdown="onZoneDown" @click="!touchInput && go(-1)">
           <Icon name="chevron-left" :size="28" />
         </button>
-        <button class="zone next" type="button" data-press="off" aria-label="Next (→)" @pointerdown="onZoneDown" @click="!touchInput && go(1)"><Icon name="chevron-right" :size="28" /></button>
+        <button class="zone next" type="button" data-press="off" :aria-label="t('viewer.frame.next')" @pointerdown="onZoneDown" @click="!touchInput && go(1)"><Icon name="chevron-right" :size="28" /></button>
       </template>
 
       <div class="rv-hud" :class="{ 'is-idle': chromeAway }">
@@ -2352,53 +2355,53 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
           <template v-if="SHOW_READOUTS">
             <span class="tabular">#{{ post.id }} // {{ post.width }}×{{ post.height }}<span class="hide-s"> // {{ kindWord }} // {{ formatBytes(post.size) }}</span></span>
             <span v-if="post.rating !== 's'">{{ RATING_LABEL[post.rating] }}</span>
-            <span v-if="saved" class="savedmark"><Icon name="bookmark-on" :size="10" />Saved</span>
+            <span v-if="saved" class="savedmark"><Icon name="bookmark-on" :size="10" />{{ t('viewer.readout.saved') }}</span>
           </template>
           <!-- Zoomed: this picture (free zoom), or every picture (Width or 1:1 chosen; said here because
                a phone shows no zoom switch). Either chip goes back to the whole picture. -->
-          <button v-if="zoomFactor !== null" class="zoom-chip tabular" type="button" title="Back to the whole picture (double-click)" @click="resetZoom">
-            Zoom ×{{ zoomFactor.toFixed(1) }}<Icon name="close" :size="10" />
+          <button v-if="zoomFactor !== null" class="zoom-chip tabular" type="button" :title="t('viewer.zoom.chipTitle')" @click="resetZoom">
+            {{ t('viewer.zoom.chip', { factor: zoomFactor.toFixed(1) }) }}<Icon name="close" :size="10" />
           </button>
           <button
             v-else-if="zoom !== 'fit' && scrollable && post.kind !== 'video'"
             class="zoom-chip tabular"
             type="button"
-            :title="`Every picture opens ${zoom === 'width' ? 'at the screen’s width' : 'at actual size'}: back to the whole picture (Z)`"
+            :title="zoom === 'width' ? t('viewer.zoom.allWidthTitle') : t('viewer.zoom.allActualTitle')"
             @click="setZoom('fit')"
           >
-            {{ zoom === 'width' ? 'Width' : '1:1' }}<Icon name="close" :size="10" />
+            {{ zoom === 'width' ? t('viewer.zoom.width') : '1:1' }}<Icon name="close" :size="10" />
           </button>
           <!-- A page of a pool, opened from another list: its pool's previous and next pages (PoolNav). -->
           <PoolNav v-if="post.pools.length" :post="post" :in-pool="route.name === 'pool' ? Number(route.params.id) : null" @navigate="navigateTo" @pages="poolPages = $event" />
         </div>
         <div v-if="SHOW_READOUTS" class="tr">
-          <span v-if="post" class="tabular">Score {{ post.score.total }} // Fav {{ post.favCount }}</span>
+          <span v-if="post" class="tabular">{{ t('viewer.readout.score', { score: post.score.total, favs: post.favCount }) }}</span>
           <span v-if="counter" class="tabular">{{ counter }}</span>
         </div>
       </div>
-      <button class="rv-icon-btn x-close" type="button" title="Close (Esc)" @click="close"><Icon name="close" /></button>
+      <button class="rv-icon-btn x-close" type="button" :title="t('viewer.frame.close')" @click="close"><Icon name="close" /></button>
 
       <div v-if="seekNote || endNote" class="flash readout" :class="{ 'over-video': post?.kind === 'video' }" aria-hidden="true">{{ endNote || seekNote }}</div>
       <!-- The same messages for screen readers: a region that is always there, so changes are announced. -->
       <div v-for="b in bursts" :key="b.id" class="burst" :style="{ left: b.x + 'px', top: b.y + 'px' }" aria-hidden="true"><Icon :name="b.icon" :size="64" /></div>
       <div v-if="fastHeld" class="fast readout" aria-hidden="true">2×</div>
-      <div class="sr-only" role="status">{{ endNote || seekNote || (slideshow && slidePaused ? 'Slideshow paused' : '') }}</div>
+      <div class="sr-only" role="status">{{ endNote || seekNote || (slideshow && slidePaused ? t('viewer.slideshow.paused') : '') }}</div>
       <div v-if="slideshow" class="slide-line" :class="{ paused: slidePaused }" aria-hidden="true">
         <span v-if="slideCount !== null" :key="slideCount" class="slide-fill" :style="{ animationDuration: S.slideshowSeconds + 's' }"></span>
       </div>
-      <div v-if="slideshow && slidePaused" class="slide-paused readout"><Icon name="pause" :size="10" /> Slideshow paused</div>
-      <div v-if="vStalled && playing" class="buffering"><span class="rv-dot rv-dot--warn rv-dot--pulse"></span>Buffering</div>
+      <div v-if="slideshow && slidePaused" class="slide-paused readout"><Icon name="pause" :size="10" /> {{ t('viewer.slideshow.paused') }}</div>
+      <div v-if="vStalled && playing" class="buffering"><span class="rv-dot rv-dot--warn rv-dot--pulse"></span>{{ t('viewer.video.buffering') }}</div>
 
       <div ref="barEl" class="rv-controls bar" :class="{ 'is-video': post?.kind === 'video', 'left-hand': S.hand === 'left', 'with-steps': !S.swipeStep }">
-        <button class="rv-icon-btn step" type="button" title="Previous (←)" :disabled="index <= 0" @click="go(-1)"><Icon name="chevron-left" /></button>
+        <button class="rv-icon-btn step" type="button" :title="t('viewer.frame.prev')" :disabled="index <= 0" @click="go(-1)"><Icon name="chevron-left" /></button>
         <span class="count tabular">{{ counter }}</span>
-        <button class="rv-icon-btn step" type="button" title="Next (→)" @click="go(1)"><Icon name="chevron-right" /></button>
+        <button class="rv-icon-btn step" type="button" :title="t('viewer.frame.next')" @click="go(1)"><Icon name="chevron-right" /></button>
 
         <template v-if="post?.kind === 'video'">
           <span class="sep"></span>
-          <button class="rv-icon-btn" type="button" :title="playing ? 'Pause (Space)' : 'Play (Space)'" @click="togglePlay"><Icon :name="playing ? 'pause' : 'play'" /></button>
-          <button class="rv-icon-btn hide-s" type="button" :title="`Back ${S.seekStep} s (Numpad 0)`" @click="seek(-S.seekStep)"><Icon name="back10" /></button>
-          <button class="rv-icon-btn hide-s" type="button" :title="`Forward ${S.seekStep} s (Numpad .)`" @click="seek(S.seekStep)"><Icon name="fwd10" /></button>
+          <button class="rv-icon-btn" type="button" :title="playing ? t('viewer.video.pause') : t('viewer.video.play')" @click="togglePlay"><Icon :name="playing ? 'pause' : 'play'" /></button>
+          <button class="rv-icon-btn hide-s" type="button" :title="t('viewer.video.back', { n: S.seekStep })" @click="seek(-S.seekStep)"><Icon name="back10" /></button>
+          <button class="rv-icon-btn hide-s" type="button" :title="t('viewer.video.forward', { n: S.seekStep })" @click="seek(S.seekStep)"><Icon name="fwd10" /></button>
           <span class="time tabular">{{ formatTime(vTime) }} / {{ formatTime(vDur) }}</span>
           <span class="brk" aria-hidden="true"></span>
           <div class="seekbar" :style="{ '--p': progress + '%', '--b': (vDur ? (vBuffered / vDur) * 100 : 0) + '%', '--a': abPct(abA), '--z': abPct(abEnd) }">
@@ -2410,8 +2413,8 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
                 :class="{ 'is-drag': abDrag === 'a' }"
                 :style="{ left: abPct(abA) }"
                 type="button"
-                :aria-label="`Loop start ${fmtTenths(abA)}`"
-                :title="`Loop start ${fmtTenths(abA)}: drag to move, ← → to nudge`"
+                :aria-label="t('viewer.ab.startLabel', { time: fmtTenths(abA) })"
+                :title="t('viewer.ab.startTitle', { time: fmtTenths(abA) })"
                 @pointerdown="abDragStart('a', $event)"
                 @keydown="abNudge('a', $event)"
               >
@@ -2424,18 +2427,18 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
                 :class="{ 'is-drag': abDrag === 'b' }"
                 :style="{ left: abPct(abB) }"
                 type="button"
-                :aria-label="`Loop end ${fmtTenths(abB)}`"
-                :title="`Loop end ${fmtTenths(abB)}: drag to move, ← → to nudge`"
+                :aria-label="t('viewer.ab.endLabel', { time: fmtTenths(abB) })"
+                :title="t('viewer.ab.endTitle', { time: fmtTenths(abB) })"
                 @pointerdown="abDragStart('b', $event)"
                 @keydown="abNudge('b', $event)"
               >
                 <span class="flag">B</span><span v-if="abDrag === 'b'" class="ab-time tabular">{{ fmtTenths(abB) }}</span>
               </button>
             </template>
-            <input class="rv-slider" type="range" min="0" :max="vDur || 1" step="0.01" :value="vTime" aria-label="Position" @input="seekTo(+($event.target as HTMLInputElement).value)" />
+            <input class="rv-slider" type="range" min="0" :max="vDur || 1" step="0.01" :value="vTime" :aria-label="t('viewer.video.position')" @input="seekTo(+($event.target as HTMLInputElement).value)" />
           </div>
-          <button class="rv-icon-btn" type="button" :title="S.muted ? 'Unmute (M)' : 'Mute (M)'" @click="toggleMute"><Icon :name="S.muted ? 'muted' : 'volume'" /></button>
-          <button v-if="canPip" class="rv-icon-btn" :class="{ 'is-active': inPip }" type="button" :aria-pressed="inPip" :title="inPip ? 'Back from picture in picture' : 'Picture in picture: a small window over other apps'" @click="togglePip"><Icon name="pip" /></button>
+          <button class="rv-icon-btn" type="button" :title="S.muted ? t('viewer.video.unmute') : t('viewer.video.mute')" @click="toggleMute"><Icon :name="S.muted ? 'muted' : 'volume'" /></button>
+          <button v-if="canPip" class="rv-icon-btn" :class="{ 'is-active': inPip }" type="button" :aria-pressed="inPip" :title="inPip ? t('viewer.pip.back') : t('viewer.pip.title')" @click="togglePip"><Icon name="pip" /></button>
           <input
             class="rv-slider vol hide-s"
             :class="{ 'is-muted': S.muted }"
@@ -2444,10 +2447,10 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
             max="1"
             step="0.01"
             :value="S.muted ? 0 : S.volume"
-            aria-label="Volume"
+            :aria-label="t('viewer.video.volume')"
             @input="setVolume(+($event.target as HTMLInputElement).value)"
           />
-          <button class="rv-icon-btn hide-s" :class="{ 'is-active': S.loopVideos }" type="button" title="Loop (L)" @click="toggleLoop"><Icon name="loop" /></button>
+          <button class="rv-icon-btn hide-s" :class="{ 'is-active': S.loopVideos }" type="button" :title="t('viewer.video.loop')" @click="toggleLoop"><Icon name="loop" /></button>
           <button
             v-if="S.abLoop"
             class="rv-small-btn ab-btn hide-s"
@@ -2459,57 +2462,57 @@ const progress = computed(() => (vDur.value ? (vTime.value / vDur.value) * 100 :
           >
             {{ abOpen ? 'A–…' : 'A–B' }}
           </button>
-          <button class="rv-small-btn rate hide-s tabular" type="button" title="Playback speed" @click="cycleRate">×{{ rate }}</button>
+          <button class="rv-small-btn rate hide-s tabular" type="button" :title="t('viewer.video.rate')" @click="cycleRate">×{{ rate }}</button>
         </template>
         <span v-else class="rv-spacer"></span>
 
-        <div v-if="post?.kind !== 'video'" class="rv-seg zoomseg hide-s" role="radiogroup" aria-label="Zoom">
-          <button type="button" :class="{ 'is-on': zoom === 'fit' && zoomFactor === null }" title="Fit (Z)" @click="setZoom('fit')">Fit</button>
-          <button type="button" :class="{ 'is-on': zoom === 'width' && zoomFactor === null }" title="Fit width (Z)" @click="setZoom('width')">Width</button>
-          <button type="button" :class="{ 'is-on': zoom === 'actual' && zoomFactor === null }" title="Actual size (Z)" @click="setZoom('actual')">1:1</button>
+        <div v-if="post?.kind !== 'video'" class="rv-seg zoomseg hide-s" role="radiogroup" :aria-label="t('viewer.zoom.label')">
+          <button type="button" :class="{ 'is-on': zoom === 'fit' && zoomFactor === null }" :title="t('viewer.zoom.fitTitle')" @click="setZoom('fit')">{{ t('viewer.zoom.fit') }}</button>
+          <button type="button" :class="{ 'is-on': zoom === 'width' && zoomFactor === null }" :title="t('viewer.zoom.fitWidthTitle')" @click="setZoom('width')">{{ t('viewer.zoom.width') }}</button>
+          <button type="button" :class="{ 'is-on': zoom === 'actual' && zoomFactor === null }" :title="t('viewer.zoom.actualTitle')" @click="setZoom('actual')">1:1</button>
         </div>
-        <button v-if="post?.hasNotes" class="rv-icon-btn hide-s" :class="{ 'is-active': S.showNotes }" type="button" title="Notes (N)" @click="settings.s.showNotes = !S.showNotes"><Icon name="note" /></button>
+        <button v-if="post?.hasNotes" class="rv-icon-btn hide-s" :class="{ 'is-active': S.showNotes }" type="button" :title="t('viewer.bar.notes')" @click="settings.s.showNotes = !S.showNotes"><Icon name="note" /></button>
         <span class="sep act"></span>
-        <button class="rv-icon-btn act" :class="{ 'is-shaped': saved }" type="button" :title="saved ? 'Remove from favourites (S)' : 'Save to favourites (S)'" @click="toggleSave">
+        <button class="rv-icon-btn act" :class="{ 'is-shaped': saved }" type="button" :title="saved ? t('viewer.bar.unsave') : t('viewer.bar.save')" @click="toggleSave">
           <Icon :name="saved ? 'bookmark-on' : 'bookmark'" />
         </button>
         <template v-if="sites.hasAccount && voteState">
-          <button class="rv-icon-btn act" :class="{ 'is-active': voteState.vote > 0 }" type="button" :disabled="voting" :aria-pressed="voteState.vote > 0" :title="voteState.vote > 0 ? 'Take back the vote up (V)' : 'Vote up (V)'" @click="castVote(1)">
+          <button class="rv-icon-btn act" :class="{ 'is-active': voteState.vote > 0 }" type="button" :disabled="voting" :aria-pressed="voteState.vote > 0" :title="voteState.vote > 0 ? t('viewer.vote.upUndo') : t('viewer.vote.up')" @click="castVote(1)">
             <Icon name="arrow-up" />
           </button>
-          <span class="vote-score act tabular hide-s" :title="`Score ${voteState.total}: ${voteState.up} up, ${Math.abs(voteState.down)} down`">{{ voteState.total }}</span>
-          <button class="rv-icon-btn act hide-s" :class="{ 'is-active': voteState.vote < 0 }" type="button" :disabled="voting" :aria-pressed="voteState.vote < 0" :title="voteState.vote < 0 ? 'Take back the vote down (Shift + V)' : 'Vote down (Shift + V)'" @click="castVote(-1)">
+          <span class="vote-score act tabular hide-s" :title="t('viewer.vote.score', { total: voteState.total, up: voteState.up, down: Math.abs(voteState.down) })">{{ voteState.total }}</span>
+          <button class="rv-icon-btn act hide-s" :class="{ 'is-active': voteState.vote < 0 }" type="button" :disabled="voting" :aria-pressed="voteState.vote < 0" :title="voteState.vote < 0 ? t('viewer.vote.downUndo') : t('viewer.vote.down')" @click="castVote(-1)">
             <Icon name="arrow-down" />
           </button>
         </template>
-        <button v-if="DOWNLOADS" class="rv-icon-btn act" type="button" title="Download (D)" @click="download"><Icon name="download" /></button>
-        <button class="rv-icon-btn act hide-s" type="button" title="Open original (O)" @click="openOriginal"><Icon name="external" /></button>
-        <button class="rv-icon-btn act hide-s" type="button" title="Copy link (C)" @click="copyLink"><Icon name="link" /></button>
+        <button v-if="DOWNLOADS" class="rv-icon-btn act" type="button" :title="t('viewer.bar.download')" @click="download"><Icon name="download" /></button>
+        <button class="rv-icon-btn act hide-s" type="button" :title="t('viewer.bar.openOriginal')" @click="openOriginal"><Icon name="external" /></button>
+        <button class="rv-icon-btn act hide-s" type="button" :title="t('viewer.bar.copyLinkKey')" @click="copyLink"><Icon name="link" /></button>
         <!-- A phone has no Copy link in this row: its share sheet instead (the link copied where there is none). -->
-        <button v-if="S.galleryShare" class="rv-icon-btn act show-s" type="button" :title="actions.canShare ? 'Share' : 'Copy link'" @click="sharePost"><Icon :name="actions.canShare ? 'share' : 'link'" /></button>
+        <button v-if="S.galleryShare" class="rv-icon-btn act show-s" type="button" :title="actions.canShare ? t('viewer.bar.share') : t('viewer.bar.copyLink')" @click="sharePost"><Icon :name="actions.canShare ? 'share' : 'link'" /></button>
         <button
           class="rv-icon-btn act slide-btn"
           :class="{ 'is-active': slideshow }"
           type="button"
-          :title="slideshow ? 'Stop the slideshow (P)' : `Slideshow: ${S.slideshowSeconds} s a picture (P)`"
+          :title="slideshow ? t('viewer.slideshow.stopTitle') : t('viewer.slideshow.startTitle', { seconds: S.slideshowSeconds })"
           :aria-pressed="slideshow"
           @click="toggleSlideshow"
         >
           <Icon name="slideshow" />
         </button>
-        <button class="rv-icon-btn act" :class="{ 'is-active': panel }" type="button" title="Details (I)" @click="panel = !panel"><Icon name="info" /></button>
-        <button v-if="canFullscreen" class="rv-icon-btn act" type="button" :title="isFullscreen ? 'Exit full screen (F)' : 'Full screen (F)'" @click="toggleFullscreen">
+        <button class="rv-icon-btn act" :class="{ 'is-active': panel }" type="button" :title="t('viewer.bar.details')" @click="panel = !panel"><Icon name="info" /></button>
+        <button v-if="canFullscreen" class="rv-icon-btn act" type="button" :title="isFullscreen ? t('viewer.bar.exitFullscreen') : t('viewer.bar.fullscreen')" @click="toggleFullscreen">
           <Icon :name="isFullscreen ? 'exit-fullscreen' : 'fullscreen'" />
         </button>
       </div>
     </div>
 
     <Transition name="sheet">
-      <aside v-if="panel && post" ref="sheet" class="side" aria-label="Details">
+      <aside v-if="panel && post" ref="sheet" class="side" :aria-label="t('viewer.menu.details')">
         <header class="side-head" @pointerdown="sheetDown" @pointermove="sheetMove" @pointerup="sheetUp" @pointercancel="sheetUp">
           <span class="grabber" aria-hidden="true"></span>
-          <span class="rv-label">Details // #{{ post.id }}</span>
-          <button class="rv-icon-btn" type="button" title="Close details (I)" @click="panel = false"><Icon name="close" /></button>
+          <span class="rv-label">{{ t('viewer.bar.detailsHeading', { id: post.id }) }}</span>
+          <button class="rv-icon-btn" type="button" :title="t('viewer.bar.closeDetails')" @click="panel = false"><Icon name="close" /></button>
         </header>
         <InfoPanel :post="post" :query="query" @search="searchFor" @navigate="navigateTo" />
       </aside>

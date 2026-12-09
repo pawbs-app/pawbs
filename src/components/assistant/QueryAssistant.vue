@@ -22,15 +22,16 @@ import {
   type Range,
   type Token,
 } from '@/query/syntax'
-import { DATE_PRESETS, MAX_TAGS, MEDIA_GROUPS, METATAGS, ORDER_VALUES, STATUS_VALUES } from '@/query/metatags'
+import { DATE_PRESETS, MAX_TAGS, MEDIA_GROUPS, META_GROUP_LABEL, METATAGS, ORDER_VALUES, STATUS_VALUES, type MetaTag } from '@/query/metatags'
 import { searchPools } from '@/api/endpoints'
-import type { Pool } from '@/api/types'
+import { poolCategoryLabel, type Pool } from '@/api/types'
 import { useSites } from '@/stores/sites'
 import { useFollows } from '@/stores/follows'
 import { useUi } from '@/stores/ui'
 import { copyText } from '@/composables/dom'
 import { isoDate } from '@/utils/format'
 import { prettyTag } from '@/query/syntax'
+import { t, tr, T } from '@/i18n'
 
 const props = defineProps<{ modelValue: string }>()
 const emit = defineEmits<{ 'update:modelValue': [string]; submit: [string]; close: [] }>()
@@ -143,11 +144,11 @@ const addingEither = ref(false)
 const addingNot = ref(false)
 
 // ---------- rating ----------
-const RATINGS = [
-  { v: 's', label: 'Safe' },
-  { v: 'q', label: 'Questionable' },
-  { v: 'e', label: 'Explicit' },
-]
+const RATINGS = computed(() => [
+  { v: 's', label: t('shell.rating.s') },
+  { v: 'q', label: t('shell.rating.q') },
+  { v: 'e', label: t('shell.rating.e') },
+])
 const ratings = computed(() => {
   let allowed = new Set(['s', 'q', 'e'])
   const ors: string[] = []
@@ -248,11 +249,11 @@ const inPool = tri('inpool')
 const isChild = tri('ischild')
 const isParent = tri('isparent')
 const hasDescription = tri('hasdescription')
-const TRI = [
-  { value: '', label: 'Any' },
-  { value: 'true', label: 'Yes' },
-  { value: 'false', label: 'No' },
-]
+const TRI = computed(() => [
+  { value: '', label: t('search.assistant.triAny') },
+  { value: 'true', label: t('search.assistant.triYes') },
+  { value: 'false', label: t('search.assistant.triNo') },
+])
 
 // ---------- ranges ----------
 function range(key: string, integer = true) {
@@ -316,16 +317,16 @@ const daysAgo = computed<string>({
 })
 
 // ---------- ratio ----------
-const RATIOS = [
-  { v: '', label: 'Any shape' },
-  { v: '>1', label: 'Landscape' },
-  { v: '<1', label: 'Portrait' },
-  { v: '1', label: 'Square' },
+const RATIOS = computed(() => [
+  { v: '', label: t('search.assistant.anyShape') },
+  { v: '>1', label: t('search.assistant.landscape') },
+  { v: '<1', label: t('search.assistant.portrait') },
+  { v: '1', label: t('search.assistant.square') },
   { v: '16:9', label: '16:9' },
   { v: '21:9', label: '21:9' },
   { v: '4:3', label: '4:3' },
-  { v: '9:16', label: '9:16 (phone)' },
-]
+  { v: '9:16', label: t('search.assistant.phone') },
+])
 const ratio = computed<string>({
   get: () => top.value.find(isMeta('ratio', ''))?.value ?? '',
   set: (v) => rewrite(isMeta('ratio', ''), v ? [metaToken('ratio', v)] : []),
@@ -411,10 +412,10 @@ const saveName = ref('')
 function clearAll() {
   const was = props.modelValue
   emit('update:modelValue', '')
-  ui.toast('Query cleared', { action: { label: 'Undo', run: () => emit('update:modelValue', was) } })
+  ui.toast(t('search.assistant.cleared'), { action: { label: t('common.undo'), run: () => emit('update:modelValue', was) } })
 }
 async function copy() {
-  if (await copyText(props.modelValue)) ui.toast('Query copied')
+  if (await copyText(props.modelValue)) ui.toast(t('search.assistant.copied'))
 }
 /** Follow the search (a name for it, when typed): its new posts are counted on Following. */
 function save() {
@@ -425,10 +426,10 @@ function save() {
   } else follows.follow(q, saveName.value)
   saving.value = false
   saveName.value = ''
-  ui.toast('Following this search → new posts show on Following', { tone: 'ok' })
+  ui.toast(t('search.assistant.followed'), { tone: 'ok' })
 }
 const metaGroups = computed(() => {
-  const m = new Map<string, typeof METATAGS>()
+  const m = new Map<MetaTag['group'], typeof METATAGS>()
   for (const t of METATAGS) {
     if (!m.has(t.group)) m.set(t.group, [])
     m.get(t.group)!.push(t)
@@ -442,53 +443,53 @@ const metaGroups = computed(() => {
     <div class="qa-grid">
       <!-- Tags -->
       <section class="col">
-        <h3 class="rv-heading rv-label">Tags</h3>
+        <h3 class="rv-heading rv-label">{{ t('search.assistant.tags') }}</h3>
         <div class="rv-field">
-          <span class="rv-label">All of these</span>
-          <TagChips v-model:tags="andTags" tone="and" placeholder="fox, solo…" label="All of these tags" />
+          <span class="rv-label">{{ t('search.assistant.allOf') }}</span>
+          <TagChips v-model:tags="andTags" tone="and" placeholder="fox, solo…" :label="t('search.assistant.allOfLabel')" />
         </div>
         <div class="rv-field">
-          <span class="rv-label">Any of these <span class="faint">· at least one</span></span>
-          <TagChips v-model:tags="orTags" tone="or" placeholder="cat, dog…" label="Any of these tags" />
+          <span class="rv-label">{{ t('search.assistant.anyOf') }} <span class="faint">· {{ t('search.assistant.atLeastOne') }}</span></span>
+          <TagChips v-model:tags="orTags" tone="or" placeholder="cat, dog…" :label="t('search.assistant.anyOfLabel')" />
         </div>
         <div class="rv-field">
-          <span class="rv-label">None of these</span>
-          <TagChips v-model:tags="notTags" tone="not" placeholder="comic, text…" label="None of these tags" />
+          <span class="rv-label">{{ t('search.assistant.noneOf') }}</span>
+          <TagChips v-model:tags="notTags" tone="not" placeholder="comic, text…" :label="t('search.assistant.noneOfLabel')" />
         </div>
 
-        <h3 class="rv-heading rv-label sp">Combinations</h3>
-        <p class="rv-hint">Match any one of several tag sets, or keep a set of tags from appearing together.</p>
+        <h3 class="rv-heading rv-label sp">{{ t('search.assistant.combinations') }}</h3>
+        <p class="rv-hint">{{ t('search.assistant.combinationsHint') }}</p>
         <div class="rv-field">
-          <span class="rv-label">Either set <span class="faint">· ~( … )</span></span>
+          <span class="rv-label">{{ t('search.assistant.eitherSet') }} <span class="faint">· ~( … )</span></span>
           <div v-for="(set, i) in eitherSets" :key="'e' + i" class="setrow" :data-set="'~' + i">
             <span class="setn tabular">{{ i + 1 }}</span>
-            <TagChips :tags="set" tone="and" :label="`Either set ${i + 1}`" @update:tags="(v) => updateSet('~', i, v)" />
+            <TagChips :tags="set" tone="and" :label="t('search.assistant.eitherSetN', { n: i + 1 })" @update:tags="(v) => updateSet('~', i, v)" />
           </div>
           <div v-if="addingEither || eitherSets.length === 0" class="setrow">
             <span class="setn tabular">{{ eitherSets.length + 1 }}</span>
-            <TagChips :tags="[]" tone="and" placeholder="Tags of one alternative" @update:tags="(v) => addSet('~', v)" />
+            <TagChips :tags="[]" tone="and" :placeholder="t('search.assistant.eitherPlaceholder')" @update:tags="(v) => addSet('~', v)" />
           </div>
-          <button v-else class="rv-small-btn addset" type="button" @click="addingEither = true"><Icon name="plus" :size="10" /> Add a set</button>
-          <p v-if="eitherSets.length === 1" class="rv-hint warn">Add a second set: one alternative alone is the same as “All of these”.</p>
+          <button v-else class="rv-small-btn addset" type="button" @click="addingEither = true"><Icon name="plus" :size="10" /> {{ t('search.assistant.addSet') }}</button>
+          <p v-if="eitherSets.length === 1" class="rv-hint warn">{{ t('search.assistant.secondSet') }}</p>
         </div>
         <div class="rv-field">
-          <span class="rv-label">Never together <span class="faint">· -( … )</span></span>
+          <span class="rv-label">{{ t('search.assistant.neverTogether') }} <span class="faint">· -( … )</span></span>
           <div v-for="(set, i) in notTogether" :key="'n' + i" class="setrow" :data-set="'-' + i">
             <span class="setn tabular">{{ i + 1 }}</span>
-            <TagChips :tags="set" tone="not" :label="`Never together, set ${i + 1}`" @update:tags="(v) => updateSet('-', i, v)" />
+            <TagChips :tags="set" tone="not" :label="t('search.assistant.neverTogetherN', { n: i + 1 })" @update:tags="(v) => updateSet('-', i, v)" />
           </div>
           <div v-if="addingNot || notTogether.length === 0" class="setrow">
             <span class="setn tabular">{{ notTogether.length + 1 }}</span>
-            <TagChips :tags="[]" tone="not" placeholder="Tags that must not all appear" @update:tags="(v) => addSet('-', v)" />
+            <TagChips :tags="[]" tone="not" :placeholder="t('search.assistant.neverPlaceholder')" @update:tags="(v) => addSet('-', v)" />
           </div>
-          <button v-else class="rv-small-btn addset" type="button" @click="addingNot = true"><Icon name="plus" :size="10" /> Add a set</button>
+          <button v-else class="rv-small-btn addset" type="button" @click="addingNot = true"><Icon name="plus" :size="10" /> {{ t('search.assistant.addSet') }}</button>
         </div>
         <div v-if="plainGroups.length" class="rv-field">
-          <span class="rv-label">Groups kept as typed</span>
+          <span class="rv-label">{{ t('search.assistant.plainGroups') }}</span>
           <div class="row wrap">
             <span v-for="g in plainGroups" :key="g.start" class="chip is-meta">
-              <span class="t">( {{ g.inner.map((t) => t.raw).join(' ') }} )</span>
-              <button class="x" type="button" title="Remove" @click="removeGroup(g.start, g.end)"><Icon name="close" /></button>
+              <span class="t">( {{ g.inner.map((tok) => tok.raw).join(' ') }} )</span>
+              <button class="x" type="button" :title="t('common.remove')" @click="removeGroup(g.start, g.end)"><Icon name="close" /></button>
             </span>
           </div>
         </div>
@@ -496,20 +497,20 @@ const metaGroups = computed(() => {
 
       <!-- Filters -->
       <section class="col">
-        <h3 class="rv-heading rv-label">Filters</h3>
+        <h3 class="rv-heading rv-label">{{ t('search.assistant.filters') }}</h3>
         <div class="two">
           <!-- (Not on the safe board: every post there is rated safe, the others find nothing.) -->
           <div v-if="!sites.sfw" class="rv-field">
-            <span class="rv-label">Rating</span>
-            <div class="rv-seg multi" role="group" aria-label="Rating">
+            <span class="rv-label">{{ t('search.assistant.rating') }}</span>
+            <div class="rv-seg multi" role="group" :aria-label="t('search.assistant.rating')">
               <button v-for="r in RATINGS" :key="r.v" type="button" :class="{ 'is-on': ratings.has(r.v) }" :aria-pressed="ratings.has(r.v)" :title="r.label" @click="toggleRating(r.v)">
                 {{ r.label }}
               </button>
             </div>
           </div>
           <div class="rv-field">
-            <span class="rv-label">Media</span>
-            <div class="rv-seg multi" role="group" aria-label="Media">
+            <span class="rv-label">{{ t('search.assistant.media') }}</span>
+            <div class="rv-seg multi" role="group" :aria-label="t('search.assistant.media')">
               <button
                 v-for="g in MEDIA_GROUPS"
                 :key="g.key"
@@ -527,112 +528,112 @@ const metaGroups = computed(() => {
 
         <div class="two">
           <label class="rv-field">
-            <span class="rv-label">Sort</span>
+            <span class="rv-label">{{ t('common.sort') }}</span>
             <select v-model="order" class="rv-select">
-              <option value="">Newest (default)</option>
+              <option value="">{{ t('search.assistant.newestDefault') }}</option>
               <option v-for="o in ORDER_VALUES.filter((x) => x.value !== 'id_desc')" :key="o.value" :value="o.value">{{ o.label }}</option>
               <option v-if="!orderKnown" :value="order">{{ order }}</option>
             </select>
           </label>
           <label class="rv-field">
-            <span class="rv-label">Uploaded</span>
+            <span class="rv-label">{{ t('search.assistant.uploaded') }}</span>
             <select class="rv-select" :value="dateMode" @change="setDateMode(($event.target as HTMLSelectElement).value)">
-              <option value="">Any time</option>
+              <option value="">{{ t('search.assistant.anyTime') }}</option>
               <option v-for="p in DATE_PRESETS" :key="p.value" :value="p.value">{{ p.label }}</option>
-              <option value="range">Between dates…</option>
+              <option value="range">{{ t('search.assistant.betweenDates') }}</option>
               <option v-if="dateMode === 'raw'" value="raw">{{ dateValue }}</option>
             </select>
           </label>
         </div>
-        <RangeField v-if="dateMode === 'range'" v-model="dateRange" label="Between" type="date" />
+        <RangeField v-if="dateMode === 'range'" v-model="dateRange" :label="t('search.assistant.between')" type="date" />
         <label v-if="dateMode === 'raw' || daysAgo" class="rv-field">
-          <span class="rv-label">Within the last · days</span>
+          <span class="rv-label">{{ t('search.assistant.withinDays') }}</span>
           <input v-model.lazy="daysAgo" class="rv-input" type="number" min="1" placeholder="7" />
         </label>
 
         <div class="two">
-          <RangeField v-model="score" label="Score" placeholder-min="e.g. 50" />
-          <RangeField v-model="favcount" label="Favourites" placeholder-min="e.g. 100" />
+          <RangeField v-model="score" :label="t('search.assistant.score')" :placeholder-min="t('search.assistant.example', { value: 50 })" />
+          <RangeField v-model="favcount" :label="t('search.assistant.favourites')" :placeholder-min="t('search.assistant.example', { value: 100 })" />
         </div>
         <div class="two">
-          <RangeField v-model="width" label="Width" unit="px" placeholder-min="1920" />
-          <RangeField v-model="height" label="Height" unit="px" placeholder-min="1080" />
+          <RangeField v-model="width" :label="t('search.assistant.width')" :unit="t('search.assistant.pixels')" placeholder-min="1920" />
+          <RangeField v-model="height" :label="t('search.assistant.height')" :unit="t('search.assistant.pixels')" placeholder-min="1080" />
         </div>
         <div class="two">
           <label class="rv-field">
-            <span class="rv-label">Shape</span>
+            <span class="rv-label">{{ t('search.assistant.shape') }}</span>
             <select v-model="ratio" class="rv-select">
               <option v-for="r in RATIOS" :key="r.v" :value="r.v">{{ r.label }}</option>
               <option v-if="ratio && !RATIOS.some((r) => r.v === ratio)" :value="ratio">ratio:{{ ratio }}</option>
             </select>
           </label>
-          <RangeField v-model="duration" label="Video length" unit="s" placeholder-min="10" />
+          <RangeField v-model="duration" :label="t('search.assistant.videoLength')" :unit="t('search.assistant.seconds')" placeholder-min="10" />
         </div>
         <div class="two">
-          <RangeField v-model="filesize" label="File size" placeholder-min="500KB" placeholder-max="20MB" />
-          <RangeField v-model="comments" label="Comments" placeholder-min="1" />
+          <RangeField v-model="filesize" :label="t('search.assistant.fileSize')" placeholder-min="500KB" placeholder-max="20MB" />
+          <RangeField v-model="comments" :label="t('search.assistant.comments')" placeholder-min="1" />
         </div>
 
         <details class="more">
-          <summary class="rv-label">People, pools &amp; more</summary>
+          <summary class="rv-label">{{ t('search.assistant.more') }}</summary>
           <div class="two">
             <label class="rv-field">
-              <span class="rv-label">Uploaded by</span>
-              <input v-model.lazy="user" class="rv-input" type="text" placeholder="User name" autocomplete="off" />
+              <span class="rv-label">{{ t('search.assistant.uploadedBy') }}</span>
+              <input v-model.lazy="user" class="rv-input" type="text" :placeholder="t('search.assistant.userName')" autocomplete="off" />
             </label>
             <label class="rv-field">
-              <span class="rv-label">In favourites of</span>
+              <span class="rv-label">{{ t('search.assistant.favouritesOf') }}</span>
               <div class="row">
-                <input v-model.lazy="fav" class="rv-input" type="text" placeholder="User name" autocomplete="off" />
-                <button v-if="sites.active?.username" class="rv-small-btn" type="button" title="Your account" @click="fav = sites.active!.username">Me</button>
+                <input v-model.lazy="fav" class="rv-input" type="text" :placeholder="t('search.assistant.userName')" autocomplete="off" />
+                <button v-if="sites.active?.username" class="rv-small-btn" type="button" :title="t('search.assistant.yourAccount')" @click="fav = sites.active!.username">{{ t('search.assistant.me') }}</button>
               </div>
             </label>
           </div>
           <div class="two">
             <label class="rv-field poolf">
-              <span class="rv-label">Pool</span>
+              <span class="rv-label">{{ t('search.assistant.pool') }}</span>
               <input v-if="pool" v-model.lazy="pool" class="rv-input" type="text" />
-              <input v-else v-model="poolQuery" class="rv-input" type="text" placeholder="Find a pool by name" autocomplete="off" @input="findPools" />
+              <input v-else v-model="poolQuery" class="rv-input" type="text" :placeholder="t('search.assistant.findPool')" autocomplete="off" @input="findPools" />
               <div v-if="poolHits.length" class="suggest">
                 <button v-for="p in poolHits" :key="p.id" type="button" class="opt" @mousedown.prevent @click="pickPool(p)">
-                  <span class="cat">{{ p.category }}</span><span class="n">{{ prettyTag(p.name) }}</span><span class="count">{{ p.postCount }}</span>
+                  <span class="cat">{{ poolCategoryLabel(p.category) }}</span><span class="n">{{ prettyTag(p.name) }}</span><span class="count">{{ p.postCount }}</span>
                 </button>
               </div>
             </label>
             <label class="rv-field">
-              <span class="rv-label">Status</span>
+              <span class="rv-label">{{ t('search.assistant.status') }}</span>
               <select v-model="status" class="rv-select">
-                <option value="">Default (hides deleted)</option>
+                <option value="">{{ t('search.assistant.statusDefault') }}</option>
                 <option v-for="s in STATUS_VALUES" :key="s.value" :value="s.value">{{ s.label }}</option>
               </select>
             </label>
           </div>
           <div class="two">
             <label class="rv-field">
-              <span class="rv-label">Source starts with</span>
-              <input v-model.lazy="source" class="rv-input" type="text" placeholder="*site.example* or none" autocomplete="off" />
+              <span class="rv-label">{{ t('search.assistant.sourceStarts') }}</span>
+              <input v-model.lazy="source" class="rv-input" type="text" :placeholder="t('search.assistant.sourcePlaceholder')" autocomplete="off" />
             </label>
             <label class="rv-field">
-              <span class="rv-label">Description contains</span>
-              <input v-model.lazy="description" class="rv-input" type="text" placeholder="A word" autocomplete="off" />
+              <span class="rv-label">{{ t('search.assistant.descriptionContains') }}</span>
+              <input v-model.lazy="description" class="rv-input" type="text" :placeholder="t('search.assistant.aWord')" autocomplete="off" />
             </label>
           </div>
-          <RangeField v-model="tagcount" label="Number of tags" placeholder-min="10" />
+          <RangeField v-model="tagcount" :label="t('search.assistant.tagCount')" placeholder-min="10" />
           <div class="tris">
-            <div class="tri"><span class="rv-label">Has a source</span><Segmented v-model="hasSource" :options="TRI" label="Has a source" /></div>
-            <div class="tri"><span class="rv-label">Has a description</span><Segmented v-model="hasDescription" :options="TRI" label="Has a description" /></div>
-            <div class="tri"><span class="rv-label">In a pool</span><Segmented v-model="inPool" :options="TRI" label="In a pool" /></div>
-            <div class="tri"><span class="rv-label">Has a parent</span><Segmented v-model="isChild" :options="TRI" label="Has a parent" /></div>
-            <div class="tri"><span class="rv-label">Has children</span><Segmented v-model="isParent" :options="TRI" label="Has children" /></div>
+            <div class="tri"><span class="rv-label">{{ t('search.assistant.hasSource') }}</span><Segmented v-model="hasSource" :options="TRI" :label="t('search.assistant.hasSource')" /></div>
+            <div class="tri"><span class="rv-label">{{ t('search.assistant.hasDescription') }}</span><Segmented v-model="hasDescription" :options="TRI" :label="t('search.assistant.hasDescription')" /></div>
+            <div class="tri"><span class="rv-label">{{ t('search.assistant.inPool') }}</span><Segmented v-model="inPool" :options="TRI" :label="t('search.assistant.inPool')" /></div>
+            <div class="tri"><span class="rv-label">{{ t('search.assistant.hasParent') }}</span><Segmented v-model="isChild" :options="TRI" :label="t('search.assistant.hasParent')" /></div>
+            <div class="tri"><span class="rv-label">{{ t('search.assistant.hasChildren') }}</span><Segmented v-model="isParent" :options="TRI" :label="t('search.assistant.hasChildren')" /></div>
           </div>
         </details>
 
         <div v-if="others.length" class="rv-field">
-          <span class="rv-label">Other terms</span>
+          <span class="rv-label">{{ t('search.assistant.otherTerms') }}</span>
           <div class="row wrap">
-            <span v-for="(t, i) in others" :key="t.raw + i" class="chip is-meta">
-              <span class="t">{{ t.raw }}</span>
-              <button class="x" type="button" title="Remove" @click="removeToken(t)"><Icon name="close" /></button>
+            <span v-for="(tok, i) in others" :key="tok.raw + i" class="chip is-meta">
+              <span class="t">{{ tok.raw }}</span>
+              <button class="x" type="button" :title="t('common.remove')" @click="removeToken(tok)"><Icon name="close" /></button>
             </span>
           </div>
         </div>
@@ -642,13 +643,13 @@ const metaGroups = computed(() => {
     <!-- The query -->
     <section class="out">
       <div class="out-head">
-        <h3 class="rv-heading rv-label">Query</h3>
-        <span class="readout" :class="{ bad: termCount > MAX_TAGS }"><b>{{ termCount }}</b> / {{ MAX_TAGS }} terms</span>
+        <h3 class="rv-heading rv-label">{{ t('search.assistant.query') }}</h3>
+        <span class="readout" :class="{ bad: termCount > MAX_TAGS }"><T :m="tr('search.assistant.terms')" :p="{ count: MAX_TAGS }"><template #used><b>{{ termCount }}</b></template></T></span>
         <span class="rv-spacer"></span>
-        <button class="rv-small-btn" type="button" :disabled="!modelValue" @click="copy"><Icon name="copy" :size="10" /> Copy</button>
-        <button class="rv-small-btn" type="button" @click="showHelp = !showHelp">{{ showHelp ? 'Hide syntax' : 'Syntax' }}</button>
+        <button class="rv-small-btn" type="button" :disabled="!modelValue" @click="copy"><Icon name="copy" :size="10" /> {{ t('search.assistant.copy') }}</button>
+        <button class="rv-small-btn" type="button" @click="showHelp = !showHelp">{{ showHelp ? t('search.assistant.hideSyntax') : t('search.assistant.syntax') }}</button>
       </div>
-      <code class="q">{{ modelValue || 'Every post, newest first' }}</code>
+      <code class="q">{{ modelValue || t('search.assistant.everyPost') }}</code>
       <ul v-if="issues.length" class="issues">
         <li v-for="(it, i) in issues" :key="i" :class="'lvl-' + it.level">
           <span class="mark"></span><span>{{ it.message }}</span>
@@ -656,17 +657,17 @@ const metaGroups = computed(() => {
       </ul>
       <div v-if="showHelp" class="help">
         <dl class="rv-dl">
-          <dt>tag</dt><dd>must have it</dd>
-          <dt>-tag</dt><dd>must not have it</dd>
-          <dt>~a ~b</dt><dd>at least one of them (all ~ terms form one set)</dd>
-          <dt>tag*</dt><dd>wildcard: any tag starting so</dd>
-          <dt>( a b )</dt><dd>a group, combined like a single term</dd>
-          <dt>~( a b ) ~( c d )</dt><dd>either a and b, or c and d</dd>
-          <dt>-( a b )</dt><dd>not a and b together</dd>
-          <dt>key:5..10</dt><dd>a range; also &gt;5, &gt;=5, &lt;10, &lt;=10</dd>
+          <dt>tag</dt><dd>{{ t('search.assistant.helpTag') }}</dd>
+          <dt>-tag</dt><dd>{{ t('search.assistant.helpNot') }}</dd>
+          <dt>~a ~b</dt><dd>{{ t('search.assistant.helpOr') }}</dd>
+          <dt>tag*</dt><dd>{{ t('search.assistant.helpWildcard') }}</dd>
+          <dt>( a b )</dt><dd>{{ t('search.assistant.helpGroup') }}</dd>
+          <dt>~( a b ) ~( c d )</dt><dd>{{ t('search.assistant.helpEither') }}</dd>
+          <dt>-( a b )</dt><dd>{{ t('search.assistant.helpNotTogether') }}</dd>
+          <dt>key:5..10</dt><dd>{{ t('search.assistant.helpRange') }}</dd>
         </dl>
         <div v-for="[group, list] in metaGroups" :key="group" class="hgroup">
-          <div class="rv-label">{{ group }}</div>
+          <div class="rv-label">{{ META_GROUP_LABEL[group] }}</div>
           <div class="hlist">
             <span v-for="m in list" :key="m.key" class="hitem" :title="m.hint"><code>{{ m.example }}</code> <span class="muted">{{ m.label }}</span></span>
           </div>
@@ -675,17 +676,17 @@ const metaGroups = computed(() => {
     </section>
 
     <footer class="qa-foot">
-      <button class="rv-btn rv-btn--sm" type="button" :disabled="!modelValue" @click="clearAll"><Icon name="trash" />Clear</button>
+      <button class="rv-btn rv-btn--sm" type="button" :disabled="!modelValue" @click="clearAll"><Icon name="trash" />{{ t('common.clear') }}</button>
       <template v-if="saving">
-        <input v-model="saveName" class="rv-input savename" type="text" placeholder="Name this search (optional)" aria-label="Name this search" autofocus @keydown.enter.prevent="save" @keydown.esc.stop.prevent="saving = false" />
-        <button class="rv-btn rv-btn--sm" type="button" :disabled="!modelValue.trim()" @click="save">Follow</button>
-        <button class="rv-icon-btn" type="button" title="Do not follow" @click="saving = false"><Icon name="close" /></button>
+        <input v-model="saveName" class="rv-input savename" type="text" :placeholder="t('search.assistant.nameSearch')" :aria-label="t('search.assistant.nameSearchLabel')" autofocus @keydown.enter.prevent="save" @keydown.esc.stop.prevent="saving = false" />
+        <button class="rv-btn rv-btn--sm" type="button" :disabled="!modelValue.trim()" @click="save">{{ t('search.assistant.followConfirm') }}</button>
+        <button class="rv-icon-btn" type="button" :title="t('search.assistant.dontFollow')" @click="saving = false"><Icon name="close" /></button>
       </template>
-      <button v-else class="rv-btn rv-btn--sm" type="button" :disabled="!modelValue.trim()" :title="follows.isFollowed(modelValue) ? 'Followed: rename it' : 'Follow this search: count its new posts'" @click="saving = true"><Icon name="eye" />{{ follows.isFollowed(modelValue) ? 'Following' : 'Follow' }}<span class="wide-only"> search</span>…</button>
+      <button v-else class="rv-btn rv-btn--sm" type="button" :disabled="!modelValue.trim()" :title="follows.isFollowed(modelValue) ? t('search.assistant.renameTitle') : t('search.assistant.followTitle')" @click="saving = true"><Icon name="eye" /><T :m="tr(follows.isFollowed(modelValue) ? 'search.assistant.following' : 'search.assistant.follow')"><template #wide><span class="wide-only">{{ t('search.assistant.followWide') }}</span></template></T></button>
       <span class="rv-spacer"></span>
-      <button class="rv-btn close" type="button" @click="emit('close')">Close</button>
+      <button class="rv-btn close" type="button" @click="emit('close')">{{ t('common.close') }}</button>
       <button class="rv-btn rv-btn--primary" type="button" :disabled="issues.some((i) => i.level === 'error' && termCount > MAX_TAGS)" @click="emit('submit', modelValue)">
-        <Icon name="search" />Search
+        <Icon name="search" />{{ t('search.assistant.search') }}
       </button>
     </footer>
   </div>

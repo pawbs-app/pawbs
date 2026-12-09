@@ -5,6 +5,7 @@
      and any change to the file, so a backup is either restored intact or not at all;
    - the content is gzip-compressed before encryption when the browser can (CompressionStream).
    Every parameter travels in the file: later versions can raise them and still open older backups. */
+import { t } from '@/i18n/setup'
 
 export const ENCRYPTED_FORMAT = 'nggallery-encrypted-backup'
 const ITERATIONS = 600_000
@@ -16,7 +17,7 @@ const MAX_PLAIN = 64 * 1024 * 1024
 /** What `transform` throws when its result would pass the size it was given. */
 export class TooLargeError extends Error {
   constructor() {
-    super('This data is too large.')
+    super(t('setup.backup.tooLarge'))
     this.name = 'TooLargeError'
   }
 }
@@ -35,7 +36,7 @@ export interface EncryptedBackup {
 
 export class WrongPasswordError extends Error {
   constructor() {
-    super('Wrong password, or the file was changed after it was saved.')
+    super(t('setup.backup.wrongPassword'))
     this.name = 'WrongPasswordError'
   }
 }
@@ -112,17 +113,17 @@ export async function encryptBackup(value: unknown, password: string): Promise<E
 export async function decryptBackup(file: EncryptedBackup, password: string): Promise<unknown> {
   const { kdf, cipher } = file
   if (file.v !== 1 || kdf?.name !== 'PBKDF2' || kdf.hash !== 'SHA-256' || cipher?.name !== 'AES-GCM' || cipher.length !== 256) {
-    throw new Error('This encrypted backup comes from a newer version of pawbs: update it first.')
+    throw new Error(t('setup.backup.newer'))
   }
-  if (!Number.isInteger(kdf.iterations) || kdf.iterations < 1 || kdf.iterations > MAX_ITERATIONS) throw new Error('This backup is damaged.')
-  if (file.compression === 'gzip' && typeof DecompressionStream === 'undefined') throw new Error('This browser cannot open compressed backups: try another one.')
+  if (!Number.isInteger(kdf.iterations) || kdf.iterations < 1 || kdf.iterations > MAX_ITERATIONS) throw new Error(t('setup.backup.damaged'))
+  if (file.compression === 'gzip' && typeof DecompressionStream === 'undefined') throw new Error(t('setup.backup.noGzip'))
   let salt: Uint8Array<ArrayBuffer>, iv: Uint8Array<ArrayBuffer>, data: Uint8Array<ArrayBuffer>
   try {
     salt = fromBase64(kdf.salt)
     iv = fromBase64(cipher.iv)
     data = fromBase64(file.data)
   } catch {
-    throw new Error('This backup is damaged.')
+    throw new Error(t('setup.backup.damaged'))
   }
   const key = await deriveKey(password, salt, kdf.iterations)
   let body: Uint8Array<ArrayBuffer>
@@ -136,7 +137,7 @@ export async function decryptBackup(file: EncryptedBackup, password: string): Pr
     try {
       plain = await transform(body, new DecompressionStream('gzip'), MAX_PLAIN)
     } catch (e) {
-      throw new Error(e instanceof TooLargeError ? 'This backup is too large to open in a browser.' : 'This backup is damaged.')
+      throw new Error(e instanceof TooLargeError ? t('setup.backup.tooLargeToOpen') : t('setup.backup.damaged'))
     }
   }
   return JSON.parse(new TextDecoder().decode(plain))

@@ -9,6 +9,7 @@ import { fromSnapshot, mergeSnapshot, postHasFiles, sameSnapshot, snapshotHasFil
 import type { Post } from '@/api/types'
 import { addRemoteFavorite, removeRemoteFavorite } from '@/api/endpoints'
 import { ApiError, Priority } from '@/api/client'
+import { t } from '@/i18n'
 
 export const useFavorites = defineStore('favorites', () => {
   const sites = useSites()
@@ -145,10 +146,9 @@ export const useFavorites = defineStore('favorites', () => {
     }
     unsent.value = { user: me(), list: [...keep] }
     const n = list.length
-    const what = n === 1 ? 'The account’s favourites were not updated' : `${n} changes did not reach the account’s favourites`
-    useUi().toast(`${what} (${list[0].reason}): sent again at the next start`, {
+    useUi().toast(t('shell.favorites.unsent', { count: n, reason: list[0].reason }), {
       tone: 'warn',
-      action: { label: 'Retry', run: sendUnsent },
+      action: { label: t('common.retry'), run: sendUnsent },
     })
   }
 
@@ -222,7 +222,7 @@ export const useFavorites = defineStore('favorites', () => {
     if (sites.hasAccount && useSettings().s.upvoteOnFavorite) {
       useVotes()
         .upvote(post)
-        .catch((e: Error) => useUi().toast(`Saved, but the vote up did not go through: ${e.message}`, { tone: 'warn' }))
+        .catch((e: Error) => useUi().toast(t('shell.favorites.voteFailed', { reason: e.message }), { tone: 'warn' }))
     }
     return true
   }

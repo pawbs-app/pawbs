@@ -6,6 +6,7 @@ import { formatCount, formatDuration } from '@/utils/format'
 import { hint, isReady, unhint } from '@/services/preloader'
 import { previewVideo } from '@/services/media'
 import { useSettings } from '@/stores/settings'
+import { t } from '@/i18n'
 
 const props = defineProps<{
   post: Post
@@ -50,9 +51,9 @@ function onError() {
 const kindLabel = computed(() => {
   const p = props.post
   if (p.kind === 'video' && scrub.value && p.duration) return `${formatDuration(scrub.value.at * p.duration)} / ${formatDuration(p.duration)}`
-  if (p.kind === 'video') return `Video ${formatDuration(p.duration)}`.trim()
-  if (p.kind === 'animated') return 'GIF'
-  if (p.kind === 'flash') return 'Flash'
+  if (p.kind === 'video') return t('grid.thumb.video', { duration: formatDuration(p.duration) }).trim()
+  if (p.kind === 'animated') return t('grid.post.gif')
+  if (p.kind === 'flash') return t('grid.post.flash')
   return ''
 })
 
@@ -172,13 +173,13 @@ onBeforeUnmount(stopScrub)
         :loading="eager ? 'eager' : 'lazy'"
         :fetchpriority="eager ? 'high' : 'auto'"
         decoding="async"
-        :alt="`Post ${post.id}${fresh ? ', new' : ''}`"
+        :alt="fresh ? t('grid.post.labelNew', { id: post.id }) : t('grid.post.label', { id: post.id })"
         :style="{ objectFit: fit ?? 'cover' }"
         draggable="false"
         @load="onLoad"
         @error="onError"
       />
-      <span v-else class="missing">{{ post.deleted ? 'Deleted' : post.kind === 'flash' ? 'Flash' : post.fileUrl || post.sampleUrl ? 'No preview' : 'Unavailable' }} // #{{ post.id }}</span>
+      <span v-else class="missing">{{ post.deleted ? t('grid.thumb.deleted') : post.kind === 'flash' ? t('grid.post.flash') : post.fileUrl || post.sampleUrl ? t('grid.thumb.noPreview') : t('grid.thumb.unavailable') }} // #{{ post.id }}</span>
       <video
         v-if="scrub"
         ref="scrubEl"
@@ -202,19 +203,19 @@ onBeforeUnmount(stopScrub)
       </span>
       <!-- Top left: NEW (a follow's post not seen yet), then the rating when it is not safe. -->
       <span v-if="fresh || post.rating !== 's'" class="tl">
-        <span v-if="fresh" class="plate new"><span class="rv-dot rv-dot--ok"></span>New</span>
+        <span v-if="fresh" class="plate new"><span class="rv-dot rv-dot--ok"></span>{{ t('grid.post.new') }}</span>
         <span v-if="post.rating !== 's'" class="plate rating"><span class="rv-dot" :class="post.rating === 'e' ? 'rv-dot--bad' : 'rv-dot--warn'"></span>{{ post.rating.toUpperCase() }}</span>
       </span>
-      <span v-if="saved" class="plate fav" title="In your favourites"><Icon name="bookmark-on" :size="10" /></span>
+      <span v-if="saved" class="plate fav" :title="t('grid.thumb.saved')"><Icon name="bookmark-on" :size="10" /></span>
       <span v-if="stats" class="plate stats tabular">
         <span :class="{ neg: post.score.total < 0 }"><Icon name="arrow-up" :size="10" />{{ formatCount(post.score.total) }}</span>
         <span><Icon name="bookmark" :size="10" />{{ formatCount(post.favCount) }}</span>
       </span>
     </template>
     <span v-else class="mask">
-      <span class="rv-label">Blacklisted</span>
+      <span class="rv-label">{{ t('grid.post.blacklisted') }}</span>
       <span class="why">{{ blacklisted }}</span>
-      <span class="rv-label reveal">Click to show</span>
+      <span class="rv-label reveal">{{ t('grid.thumb.reveal') }}</span>
     </span>
     <span v-if="selecting" class="pick" aria-hidden="true"><Icon v-if="selected" name="check" :size="12" /></span>
   </a>

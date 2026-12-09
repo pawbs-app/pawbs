@@ -5,6 +5,7 @@
    or added later. */
 import { onMounted, ref } from 'vue'
 import Icon from './Icon.vue'
+import { t, tr, T } from '@/i18n'
 
 const props = defineProps<{
   /** The site's name as the person knows it ("e621", an address for another board). */
@@ -28,15 +29,19 @@ void props
 
 <template>
   <section class="age" aria-labelledby="age-head" aria-describedby="age-text">
-    <h2 id="age-head" class="head"><span class="flag">18+</span><span class="rv-label">Adult content</span></h2>
+    <h2 id="age-head" class="head"><span class="flag">18+</span><span class="rv-label">{{ t('shell.age.title') }}</span></h2>
     <p id="age-text" class="text">
-      {{ site }} {{ other ? 'may show' : 'shows' }} explicit adult art. Continue only if you are 18 or older and allowed to view it where you live.
+      {{ other ? t('shell.age.mayShow', { site }) : t('shell.age.shows', { site }) }}
     </p>
-    <p class="rv-hint note">Asked once on this device. For safe posts only, <button class="link-btn" type="button" :disabled="!!busy" @click="emit('sfw')">{{ busy === 'sfw' ? 'opening e926…' : 'use e926' }}</button>.</p>
+    <p class="rv-hint note">
+      <T :m="tr('shell.age.note')">
+        <template #sfw><button class="link-btn" type="button" :disabled="!!busy" @click="emit('sfw')">{{ busy === 'sfw' ? t('shell.age.openingSfw') : t('shell.age.useSfw') }}</button></template>
+      </T>
+    </p>
     <div class="actions">
-      <button v-if="back" class="rv-btn" type="button" :disabled="!!busy" @click="emit('back')"><Icon name="arrow-left" />Back</button>
+      <button v-if="back" class="rv-btn" type="button" :disabled="!!busy" @click="emit('back')"><Icon name="arrow-left" />{{ t('common.back') }}</button>
       <span class="rv-spacer"></span>
-      <button ref="ok" class="rv-btn rv-btn--primary" type="button" :disabled="!!busy" @click="emit('confirm')"><Icon name="check" />{{ busy === 'confirm' ? 'Opening…' : 'I’m 18 or older' }}</button>
+      <button ref="ok" class="rv-btn rv-btn--primary" type="button" :disabled="!!busy" @click="emit('confirm')"><Icon name="check" />{{ busy === 'confirm' ? t('shell.age.opening') : t('shell.age.confirm') }}</button>
     </div>
   </section>
 </template>

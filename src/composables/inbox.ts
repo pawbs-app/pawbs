@@ -9,6 +9,7 @@ import { useSites } from '@/stores/sites'
 import { useUi } from '@/stores/ui'
 import { looksExplicit } from '@/utils/sfwWords'
 import { prettyTag } from '@/query/syntax'
+import { t } from '@/i18n'
 
 export type InboxKind = 'tag' | 'artist' | 'search' | 'pool'
 export interface InboxEntry {
@@ -30,7 +31,21 @@ export interface InboxEntry {
   pool?: SavedPool
 }
 
-export const KIND_LABEL: Record<InboxKind, string> = { tag: 'Tag', artist: 'Artist', search: 'Search', pool: 'Pool' }
+/** A kind's name (read when shown: the language may change). */
+export const KIND_LABEL: Record<InboxKind, string> = {
+  get tag() {
+    return t('pages.inbox.kindTag')
+  },
+  get artist() {
+    return t('pages.inbox.kindArtist')
+  },
+  get search() {
+    return t('pages.inbox.kindSearch')
+  },
+  get pool() {
+    return t('pages.inbox.kindPool')
+  },
+}
 
 export function useInbox() {
   const follows = useFollows()
@@ -71,11 +86,11 @@ export function useInbox() {
     const ui = useUi()
     if (e.follow) {
       const gone = follows.unfollow(e.follow.tag)
-      if (gone) ui.toast(`Unfollowed ${e.label}`, { action: { label: 'Undo', run: () => follows.restore(gone) } })
+      if (gone) ui.toast(t('pages.follow.unfollowed', { name: e.label }), { action: { label: t('common.undo'), run: () => follows.restore(gone) } })
     } else if (e.pool) {
       const saved = { ...e.pool }
       pools.remove(e.pool.id)
-      ui.toast(`${e.label} removed from the library`, { action: { label: 'Undo', run: () => pools.putBack(saved) } })
+      ui.toast(t('pages.inbox.poolRemoved', { name: e.label }), { action: { label: t('common.undo'), run: () => pools.putBack(saved) } })
     }
   }
   function markAllSeen(newestId?: number) {
@@ -88,5 +103,6 @@ export function useInbox() {
 
 /** "20 new", "100+ new", "3 new pages". */
 export function freshLabel(e: InboxEntry): string {
-  return `${e.fresh}${e.capped ? '+' : ''} new${e.kind === 'pool' ? (e.fresh === 1 ? ' page' : ' pages') : ''}`
+  const n = `${e.fresh}${e.capped ? '+' : ''}`
+  return e.kind === 'pool' ? t('pages.inbox.newPages', { n, count: e.fresh }) : t('pages.count.new', { n, count: e.fresh })
 }

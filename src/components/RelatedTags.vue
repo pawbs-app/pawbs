@@ -9,6 +9,7 @@ import { useTagCache } from '@/stores/tagcache'
 import { prettyTag, tokenize, withTag } from '@/query/syntax'
 import { openMenu } from '@/services/contextMenu'
 import { useQueryMenus } from '@/composables/queryMenus'
+import { t } from '@/i18n'
 
 const props = defineProps<{ posts: Post[]; query: string }>()
 const emit = defineEmits<{ add: [string, boolean] }>()
@@ -36,20 +37,20 @@ const tags = computed(() => {
 </script>
 
 <template>
-  <div v-if="tags.length" class="related" aria-label="Related tags">
-    <span class="rv-label">Refine</span>
+  <div v-if="tags.length" class="related" :aria-label="t('search.related.label')">
+    <span class="rv-label">{{ t('search.related.refine') }}</span>
     <button
-      v-for="t in tags"
-      :key="t.name"
-      v-new-tab="{ path: '/posts', query: { q: withTag(query, t.name) } }"
+      v-for="tag in tags"
+      :key="tag.name"
+      v-new-tab="{ path: '/posts', query: { q: withTag(query, tag.name) } }"
       class="chip"
       type="button"
-      :title="`${t.share}% of the posts shown · click to require, Shift+click to exclude`"
-      @click="emit('add', t.name, $event.shiftKey)"
-      @contextmenu="onMenu($event, t.name)"
+      :title="t('search.related.title', { share: tag.share })"
+      @click="emit('add', tag.name, $event.shiftKey)"
+      @contextmenu="onMenu($event, tag.name)"
     >
-      <span class="t" :class="'cat-' + (tagcache.category(t.name) ?? 0)">{{ prettyTag(t.name) }}</span>
-      <span class="share tabular">{{ t.share }}%</span>
+      <span class="t" :class="'cat-' + (tagcache.category(tag.name) ?? 0)">{{ prettyTag(tag.name) }}</span>
+      <span class="share tabular">{{ tag.share }}%</span>
     </button>
   </div>
 </template>

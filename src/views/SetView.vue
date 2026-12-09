@@ -30,6 +30,7 @@ import { forgetSet, knownSet, rememberSets } from '@/services/setCache'
 import { useViewerNav } from '@/composables/viewerNav'
 import { renderDText } from '@/utils/dtext'
 import { relativeTime } from '@/utils/format'
+import { t, tr, T } from '@/i18n/lists'
 
 const route = useRoute()
 const router = useRouter()
@@ -81,7 +82,7 @@ watch(
     try {
       const s = await getSet(sid)
       if (route.path !== at) return
-      if (!s) throw new Error('This set does not exist, or it is private.')
+      if (!s) throw new Error(t('lists.set.notFound'))
       rememberSets([s])
       library.refresh([s])
       const changed = !quick || quick.shortname !== s.shortname || quick.updatedAt !== s.updatedAt
@@ -111,7 +112,7 @@ function read() {
 function toggleSave() {
   if (!set.value) return
   const on = library.toggle(set.value)
-  ui.toast(on ? 'Saved to the set library' : 'Removed from the set library', { tone: on ? 'ok' : undefined })
+  ui.toast(on ? t('lists.toast.setSaved') : t('lists.toast.setRemoved'), { tone: on ? 'ok' : undefined })
 }
 function addLoaded() {
   if (feed.value && set.value) ui.addToSet = { posts: feed.value.posts.value, title: set.value.name }
@@ -123,7 +124,7 @@ function onSaved(s: PostSet) {
   rememberSets([set.value])
   library.refresh([set.value])
   if (before?.shortname !== s.shortname) openFeed(set.value, route.path)
-  ui.toast('Set saved', { tone: 'ok' })
+  ui.toast(t('lists.set.saved'), { tone: 'ok' })
 }
 async function removeSet() {
   const s = set.value
@@ -134,7 +135,7 @@ async function removeSet() {
     forgetSet(s.id)
     library.remove(s.id)
     confirmDelete.value = false
-    ui.toast(`Set ${s.name} deleted`)
+    ui.toast(t('lists.toast.setDeleted', { name: s.name }))
     void router.replace({ path: '/sets', query: { tab: 'mine' } })
   } catch (e) {
     ui.toast((e as Error).message, { tone: 'bad' })
@@ -151,17 +152,17 @@ async function takeOut(p: Post) {
     await mine.take(s.id, [p.id])
     if (feed.value) feed.value.posts.value = feed.value.posts.value.filter((x) => x.id !== p.id)
     set.value = { ...s, postCount: Math.max(0, s.postCount - 1) }
-    ui.toast(`Removed from ${s.name}`, { action: { label: 'Undo', run: () => void mine.add(s.id, [p.id]).then(() => feed.value?.reload()) } })
+    ui.toast(t('lists.toast.removed', { name: s.name }), { action: { label: t('common.undo'), run: () => void mine.add(s.id, [p.id]).then(() => feed.value?.reload()) } })
   } catch (e) {
     ui.toast((e as Error).message, { tone: 'bad' })
   }
 }
-const menuExtra = (p: Post): MenuEntry[] => (isMine.value ? [{ label: 'Remove from this set', icon: 'minus', danger: true, run: () => takeOut(p) }] : [])
+const menuExtra = (p: Post): MenuEntry[] => (isMine.value ? [{ label: t('lists.set.removeOne'), icon: 'minus', danger: true, run: () => takeOut(p) }] : [])
 const selectActions = computed<SelectAction[]>(() =>
   isMine.value
     ? [
         {
-          label: 'Remove the selected posts from this set',
+          label: t('lists.set.removeSelected'),
           icon: 'minus',
           danger: true,
           run: async (posts) => {
@@ -173,7 +174,7 @@ const selectActions = computed<SelectAction[]>(() =>
               const gone = new Set(ids)
               if (feed.value) feed.value.posts.value = feed.value.posts.value.filter((x) => !gone.has(x.id))
               set.value = { ...s, postCount: Math.max(0, s.postCount - n) }
-              ui.toast(`${n} post${n === 1 ? '' : 's'} removed from ${s.name}`)
+              ui.toast(t('lists.toast.removedMany', { count: n, name: s.name }))
             } catch (e) {
               ui.toast((e as Error).message, { tone: 'bad' })
             }
@@ -188,38 +189,38 @@ useRefresh(() => feed.value?.reload())
 
 <template>
   <div class="page">
-    <div v-if="error" class="state"><StatePanel label="Set // not available" :message="error" alert><template #actions><button class="rv-btn" type="button" @click="again++">Retry</button></template></StatePanel></div>
+    <div v-if="error" class="state"><StatePanel :label="t('lists.set.unavailable')" :message="error" alert><template #actions><button class="rv-btn" type="button" @click="again++">{{ t('common.retry') }}</button></template></StatePanel></div>
     <template v-else-if="set">
       <div class="page-head">
-        <RouterLink to="/sets" class="rv-icon-btn" title="All sets"><Icon name="chevron-left" /></RouterLink>
+        <RouterLink to="/sets" class="rv-icon-btn" :title="t('lists.set.all')"><Icon name="chevron-left" /></RouterLink>
         <h1 v-decode="'// ' + set.name" class="ellipsis grow" :class="{ 'wide-title': set.name.length > 12 }" :title="set.name"></h1>
-        <span class="readout hide-s"><b>{{ set.postCount }}</b> posts // {{ set.isPublic ? 'public' : 'private' }}<template v-if="set.updatedAt"> // updated {{ relativeTime(set.updatedAt) }}</template></span>
-        <button class="rv-btn rv-btn--sm rv-btn--primary" type="button" :disabled="!feed?.posts.value.length" @click="read"><Icon name="play" />Read</button>
+        <span class="readout hide-s"><T :m="tr('lists.readout.posts')" :p="{ count: set.postCount }"><template #n><b>{{ set.postCount }}</b></template></T> // {{ set.isPublic ? t('lists.visibility.public') : t('lists.visibility.private') }}<template v-if="set.updatedAt"> // {{ t('lists.readout.updated', { time: relativeTime(set.updatedAt) }) }}</template></span>
+        <button class="rv-btn rv-btn--sm rv-btn--primary" type="button" :disabled="!feed?.posts.value.length" @click="read"><Icon name="play" />{{ t('lists.head.read') }}</button>
         <button data-keep
           class="rv-icon-btn"
           :class="{ 'is-active': library.isSaved(set.id) }"
           type="button"
           :aria-pressed="library.isSaved(set.id)"
-          :title="library.isSaved(set.id) ? 'Remove from the set library' : 'Save to the set library'"
+          :title="library.isSaved(set.id) ? t('lists.set.unsave') : t('lists.set.save')"
           @click="toggleSave"
         >
           <Icon :name="library.isSaved(set.id) ? 'bookmark-on' : 'bookmark'" />
         </button>
         <template v-if="isMine">
-          <button class="rv-icon-btn" type="button" title="Edit the set…" @click="editing = true"><Icon name="edit" /></button>
-          <button class="rv-icon-btn" type="button" title="Delete the set…" @click="confirmDelete = true"><Icon name="trash" /></button>
+          <button class="rv-icon-btn" type="button" :title="t('lists.set.edit')" @click="editing = true"><Icon name="edit" /></button>
+          <button class="rv-icon-btn" type="button" :title="t('lists.set.delete')" @click="confirmDelete = true"><Icon name="trash" /></button>
         </template>
-        <button class="rv-icon-btn" type="button" title="Add the loaded posts to a collection…" :disabled="!feed?.posts.value.length" @click="addLoaded">
+        <button class="rv-icon-btn" type="button" :title="t('lists.set.addLoaded')" :disabled="!feed?.posts.value.length" @click="addLoaded">
           <Icon name="collection" />
         </button>
-        <button v-if="DOWNLOADS" class="rv-icon-btn" type="button" title="Save the loaded posts…" :disabled="!feed?.posts.value.length" @click="bulk = true"><Icon name="download" /></button>
-        <a v-if="sites.active" class="rv-icon-btn" :href="`${sites.active.url}/post_sets/${set.id}`" target="_blank" rel="noopener noreferrer" :title="`Open on ${sites.active.name}`"><Icon name="external" /></a>
+        <button v-if="DOWNLOADS" class="rv-icon-btn" type="button" :title="t('lists.head.saveLoaded')" :disabled="!feed?.posts.value.length" @click="bulk = true"><Icon name="download" /></button>
+        <a v-if="sites.active" class="rv-icon-btn" :href="`${sites.active.url}/post_sets/${set.id}`" target="_blank" rel="noopener noreferrer" :title="t('lists.open.onSite', { site: sites.active.name })"><Icon name="external" /></a>
         <GridTools />
         <PageMore />
       </div>
       <div v-if="description" class="dtext sdesc" @click="onDescClick" v-html="description"></div>
       <p v-if="feed && feed.done.value && feed.posts.value.length < set.postCount" class="rv-hint note">
-        {{ set.postCount - feed.posts.value.length }} of its posts are not shown: hidden from guests or by this site, or filtered out (default filter, Flash).
+        {{ t('lists.set.hidden', { count: set.postCount - feed.posts.value.length }) }}
       </p>
       <PostGrid
         v-if="feed"
@@ -230,23 +231,23 @@ useRefresh(() => feed.value?.reload())
         :href-for="nav.hrefFor"
         :menu-extra="menuExtra"
         :select-actions="selectActions"
-        empty-label="Empty set"
+        :empty-label="t('lists.set.empty')"
         @open="nav.openPost"
         @more="feed.loadMore($event)"
         @retry="feed.loadMore()"
       />
       <BulkSaveDialog v-if="bulk && feed" :posts="feed.posts.value" :title="set.name" @close="bulk = false" />
       <SetEditDialog v-if="editing" :set="set" @close="editing = false" @saved="onSaved" />
-      <Dialog v-if="confirmDelete" title="Delete set" @close="!deleting && (confirmDelete = false)">
-        <p>Delete {{ set.name }} ({{ set.postCount }} posts) from your account? The posts stay on the site; only the set goes. This cannot be undone.</p>
+      <Dialog v-if="confirmDelete" :title="t('lists.set.deleteTitle')" @close="!deleting && (confirmDelete = false)">
+        <p>{{ t('lists.set.deleteConfirm', { name: set.name, count: set.postCount }) }}</p>
         <template #footer>
           <span class="rv-spacer"></span>
-          <button class="rv-btn" type="button" :disabled="deleting" @click="confirmDelete = false">Cancel</button>
-          <button class="rv-btn rv-btn--danger-primary" type="button" :disabled="deleting" @click="removeSet"><Icon name="trash" />{{ deleting ? 'Deleting…' : 'Delete' }}</button>
+          <button class="rv-btn" type="button" :disabled="deleting" @click="confirmDelete = false">{{ t('common.cancel') }}</button>
+          <button class="rv-btn rv-btn--danger-primary" type="button" :disabled="deleting" @click="removeSet"><Icon name="trash" />{{ deleting ? t('lists.set.deleting') : t('common.delete') }}</button>
         </template>
       </Dialog>
     </template>
-    <div v-else class="state"><StatePanel label="Loading set" loading /></div>
+    <div v-else class="state"><StatePanel :label="t('lists.set.loading')" loading /></div>
   </div>
 </template>
 

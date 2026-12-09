@@ -12,6 +12,7 @@ import { useSites } from '@/stores/sites'
 import { useInbox } from '@/composables/inbox'
 import { listKey, useSelection } from '@/stores/selection'
 import { currentRefresh } from '@/services/refresh'
+import { t } from '@/i18n'
 
 const route = useRoute()
 const sites = useSites()
@@ -25,10 +26,10 @@ const favTo = computed(() =>
   sites.hasAccount && sites.active ? { path: '/posts', query: { q: `fav:${sites.active.username}` } } : { path: '/favorites' },
 )
 const tabs = computed(() => [
-  { key: 'home', label: 'Home', icon: 'home', to: { path: '/' } },
-  { key: 'popular', label: 'Popular', icon: 'trend', to: { path: '/popular' } },
-  { key: 'following', label: 'Following', icon: 'eye', to: { path: '/following' }, badge: inbox.total.value },
-  { key: 'favorites', label: 'Favourites', icon: 'bookmark', to: favTo.value },
+  { key: 'home', label: t('shell.nav.home'), icon: 'home', to: { path: '/' } },
+  { key: 'popular', label: t('shell.nav.popular'), icon: 'trend', to: { path: '/popular' } },
+  { key: 'following', label: t('shell.nav.following'), icon: 'eye', to: { path: '/following' }, badge: inbox.total.value },
+  { key: 'favorites', label: t('shell.nav.favorites'), icon: 'bookmark', to: favTo.value },
 ])
 /* The tab in use, tapped again: back to the top of its page; at the top already, its page reloads (as
    pulling down does: Following checks again, a search asks again). */
@@ -58,20 +59,20 @@ const moreOn = computed(() => moreOpen.value || ['pools', 'pool', 'sets', 'set',
 </script>
 
 <template>
-  <nav class="tabbar" :class="{ typing, picking }" aria-label="Sections">
-    <RouterLink v-for="t in tabs" :key="t.key" :to="t.to" class="tab" :class="{ on: isOn(t.key) }" :aria-current="isOn(t.key) ? 'page' : undefined" data-press="off" @click.capture="retap($event, t.key)">
+  <nav class="tabbar" :class="{ typing, picking }" :aria-label="t('common.sections')">
+    <RouterLink v-for="tab in tabs" :key="tab.key" :to="tab.to" class="tab" :class="{ on: isOn(tab.key) }" :aria-current="isOn(tab.key) ? 'page' : undefined" data-press="off" @click.capture="retap($event, tab.key)">
       <span class="frame">
         <span class="ico">
-          <Icon :name="t.icon" :size="18" />
-          <span v-if="t.badge" class="badge tabular">{{ t.badge > 99 ? '99+' : t.badge }}</span>
+          <Icon :name="tab.icon" :size="18" />
+          <span v-if="tab.badge" class="badge tabular">{{ tab.badge > 99 ? '99+' : tab.badge }}</span>
         </span>
-        <span class="lbl">{{ t.label }}</span>
+        <span class="lbl">{{ tab.label }}</span>
       </span>
     </RouterLink>
     <button class="tab" :class="{ on: moreOn }" type="button" aria-haspopup="dialog" :aria-expanded="moreOpen" data-press="off" @click="moreOpen = true">
       <span class="frame">
         <span class="ico"><Icon name="more" :size="18" /></span>
-        <span class="lbl">More</span>
+        <span class="lbl">{{ t('shell.nav.more') }}</span>
       </span>
     </button>
   </nav>

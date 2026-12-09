@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Range } from '@/query/syntax'
+import { t } from '@/i18n'
 
 const props = defineProps<{ label: string; modelValue: Range; unit?: string; placeholderMin?: string; placeholderMax?: string; step?: string; type?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [Range] }>()
@@ -19,8 +20,8 @@ function set(which: 'min' | 'max', v: string) {
         :inputmode="type === 'date' ? undefined : 'decimal'"
         :step="step"
         :value="modelValue.min"
-        :placeholder="placeholderMin ?? 'Min'"
-        :aria-label="`${label} minimum`"
+        :placeholder="placeholderMin ?? t('search.range.min')"
+        :aria-label="t('search.range.minLabel', { label })"
         @change="set('min', ($event.target as HTMLInputElement).value)"
       />
       <span class="to">..</span>
@@ -30,8 +31,8 @@ function set(which: 'min' | 'max', v: string) {
         :inputmode="type === 'date' ? undefined : 'decimal'"
         :step="step"
         :value="modelValue.max"
-        :placeholder="placeholderMax ?? 'Max'"
-        :aria-label="`${label} maximum`"
+        :placeholder="placeholderMax ?? t('search.range.max')"
+        :aria-label="t('search.range.maxLabel', { label })"
         @change="set('max', ($event.target as HTMLInputElement).value)"
       />
     </div>

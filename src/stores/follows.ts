@@ -13,6 +13,7 @@ import { countGrouped, type Count } from '@/services/followGroups'
 import { useBlacklist } from './blacklist'
 import { useUi } from './ui'
 import type { Post } from '@/api/types'
+import { t } from '@/i18n'
 
 export interface Follow {
   /** What is followed: a tag, or a whole search (any query, since 1.15.0). */
@@ -303,7 +304,7 @@ export const useFollows = defineStore('follows', () => {
     // Offline: every request would fail (and each follow be asked for in turn); the next check after
     // the connection comes back does it.
     if (!useUi().online) {
-      if (force) useUi().toast('Offline: follows are checked once the connection is back')
+      if (force) useUi().toast(t('shell.follows.offline'))
       return
     }
     checking.value = true

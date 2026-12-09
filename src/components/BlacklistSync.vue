@@ -9,6 +9,7 @@ import { useBlacklist } from '@/stores/blacklist'
 import { useSites } from '@/stores/sites'
 import { useUi } from '@/stores/ui'
 import { diffBlacklists, linesOf, mergeBlacklists, readAccountBlacklist, rememberSynced, sameBlacklist, writeAccountBlacklist, type BlacklistDiff } from '@/services/blacklistSync'
+import { t } from '@/i18n/settings'
 
 const blacklist = useBlacklist()
 const sites = useSites()
@@ -20,10 +21,9 @@ const busy = ref<Action | 'read' | ''>('')
 const error = ref('')
 const diff = computed<BlacklistDiff | null>(() => (account.value ? diffBlacklists(blacklist.text, account.value.text) : null))
 const confirm = ref<{ action: Action; lines: string[] } | null>(null)
-const n = (k: number) => `${k} rule${k === 1 ? '' : 's'}`
 /** "2 rules only on the account, 1 only in pawbs", leaving out a side with none. */
 const apart = (d: BlacklistDiff) =>
-  [d.onlyThere.length && `${n(d.onlyThere.length)} only on the account`, d.onlyHere.length && `${n(d.onlyHere.length)} only in pawbs`].filter(Boolean).join(', ')
+  [d.onlyThere.length && t('settings.blacklistDiff.onlyAccount', { count: d.onlyThere.length }), d.onlyHere.length && t('settings.blacklistDiff.onlyPawbs', { count: d.onlyHere.length })].filter(Boolean).join(', ')
 
 async function read(): Promise<{ userId: number; text: string; key: string } | null> {
   error.value = ''
@@ -63,12 +63,12 @@ async function apply(action: Action) {
     blacklist.text = linesOf(acc.text).join('\n')
     blacklist.conflict = null
     rememberSynced(acc.text)
-    ui.toast('Blacklist pulled from the account', { tone: 'ok', action: { label: 'Undo', run: () => (blacklist.text = before) } })
+    ui.toast(t('settings.blacklistSync.pulled'), { tone: 'ok', action: { label: t('common.undo'), run: () => (blacklist.text = before) } })
   } else if (action === 'merge') {
     blacklist.text = mergeBlacklists(blacklist.text, acc.text)
     blacklist.conflict = null
     rememberSynced(acc.text)
-    ui.toast('The account’s rules merged into pawbs’s', { tone: 'ok', action: { label: 'Undo', run: () => (blacklist.text = before) } })
+    ui.toast(t('settings.blacklistSync.merged'), { tone: 'ok', action: { label: t('common.undo'), run: () => (blacklist.text = before) } })
   } else {
     busy.value = 'push'
     try {
@@ -76,7 +76,7 @@ async function apply(action: Action) {
       await writeAccountBlacklist(acc.userId, text, acc.key)
       account.value = { ...acc, text }
       rememberSynced(text)
-      ui.toast(`Blacklist saved to your ${sites.active?.name ?? ''} account`, { tone: 'ok' })
+      ui.toast(t('settings.blacklistSync.pushed', { site: sites.active?.name ?? '' }), { tone: 'ok' })
     } catch (e) {
       error.value = (e as Error).message
     } finally {
@@ -84,45 +84,45 @@ async function apply(action: Action) {
     }
   }
 }
-const labels: Record<Action, string> = { pull: 'Pull from the account', push: 'Push to the account', merge: 'Merge into pawbs' }
+const labels = computed<Record<Action, string>>(() => ({ pull: t('settings.blacklistSync.pull'), push: t('settings.blacklistSync.push'), merge: t('settings.blacklistSync.merge') }))
 </script>
 
 <template>
   <div class="bl-sync">
     <div class="head">
-      <span class="rv-label">Your {{ sites.active?.name }} account</span>
+      <span class="rv-label">{{ t('settings.blacklistSync.account', { site: sites.active?.name ?? '' }) }}</span>
       <span class="bl-state">
-        <template v-if="busy === 'read' && !account">Reading…</template>
+        <template v-if="busy === 'read' && !account">{{ t('settings.blacklistSync.reading') }}</template>
         <template v-else-if="error"><span class="bad">{{ error }}</span></template>
-        <template v-else-if="diff && sameBlacklist(diff)"><span class="rv-dot rv-dot--ok"></span>Same blacklist as pawbs</template>
+        <template v-else-if="diff && sameBlacklist(diff)"><span class="rv-dot rv-dot--ok"></span>{{ t('settings.blacklistSync.same') }}</template>
         <template v-else-if="diff">
-          <span class="rv-dot rv-dot--warn"></span>Different: {{ apart(diff) }}
+          <span class="rv-dot rv-dot--warn"></span>{{ t('settings.blacklistSync.different', { differences: apart(diff) }) }}
         </template>
       </span>
-      <button class="link-btn" type="button" :disabled="!!busy" @click="refresh">Check again</button>
+      <button class="link-btn" type="button" :disabled="!!busy" @click="refresh">{{ t('settings.blacklistSync.check') }}</button>
     </div>
     <label class="rv-setting">
-      <span>Keep in step by itself <span class="faint">(once a day: rules added on either side are added to the other; a rule removed on one side is pointed out, never removed from the other)</span></span>
+      <span>{{ t('settings.blacklistSync.auto') }} <span class="faint">{{ t('settings.blacklistSync.autoHint') }}</span></span>
       <input v-model="blacklist.auto" class="rv-switch" type="checkbox" />
     </label>
     <div class="row wrap">
-      <button class="rv-btn rv-btn--sm" type="button" :disabled="!!busy" title="The account’s blacklist replaces pawbs’s" @click="start('pull')"><Icon name="download" />{{ busy === 'pull' ? 'Reading…' : labels.pull }}</button>
-      <button class="rv-btn rv-btn--sm" type="button" :disabled="!!busy" title="pawbs’s blacklist replaces the account’s" @click="start('push')"><Icon name="arrow-up" />{{ busy === 'push' ? 'Saving…' : labels.push }}</button>
-      <button class="rv-btn rv-btn--sm" type="button" :disabled="!!busy" title="The account’s rules that pawbs lacks are added to pawbs’s" @click="start('merge')"><Icon name="plus" />{{ busy === 'merge' ? 'Reading…' : labels.merge }}</button>
+      <button class="rv-btn rv-btn--sm" type="button" :disabled="!!busy" :title="t('settings.blacklistSync.pullTitle')" @click="start('pull')"><Icon name="download" />{{ busy === 'pull' ? t('settings.blacklistSync.reading') : labels.pull }}</button>
+      <button class="rv-btn rv-btn--sm" type="button" :disabled="!!busy" :title="t('settings.blacklistSync.pushTitle')" @click="start('push')"><Icon name="arrow-up" />{{ busy === 'push' ? t('settings.blacklistSync.saving') : labels.push }}</button>
+      <button class="rv-btn rv-btn--sm" type="button" :disabled="!!busy" :title="t('settings.blacklistSync.mergeTitle')" @click="start('merge')"><Icon name="plus" />{{ busy === 'merge' ? t('settings.blacklistSync.reading') : labels.merge }}</button>
     </div>
   </div>
 
   <Dialog v-if="confirm" :title="labels[confirm.action]" @close="confirm = null">
-    <p v-if="confirm.action === 'pull'">The account’s blacklist replaces pawbs’s. These {{ n(confirm.lines.length) }}, only in pawbs, will be removed from it:</p>
-    <p v-else>pawbs’s blacklist replaces your account’s on the site. These {{ n(confirm.lines.length) }}, only on the account, will be removed from it:</p>
+    <p v-if="confirm.action === 'pull'">{{ t('settings.blacklistSync.pullConfirm', { count: confirm.lines.length }) }}</p>
+    <p v-else>{{ t('settings.blacklistSync.pushConfirm', { count: confirm.lines.length }) }}</p>
     <div class="lost rv-selectable">
       <code v-for="l in confirm.lines" :key="l">{{ l }}</code>
     </div>
-    <p class="rv-hint">{{ confirm.action === 'pull' ? 'Merge into pawbs keeps them.' : 'Pull or merge first to keep them.' }}</p>
+    <p class="rv-hint">{{ confirm.action === 'pull' ? t('settings.blacklistSync.pullKeep') : t('settings.blacklistSync.pushKeep') }}</p>
     <template #footer>
       <span class="rv-spacer"></span>
-      <button class="rv-btn" type="button" @click="confirm = null">Cancel</button>
-      <button class="rv-btn rv-btn--danger-primary" type="button" @click="apply(confirm.action)">{{ confirm.action === 'pull' ? 'Replace pawbs’s' : 'Replace the account’s' }}</button>
+      <button class="rv-btn" type="button" @click="confirm = null">{{ t('common.cancel') }}</button>
+      <button class="rv-btn rv-btn--danger-primary" type="button" @click="apply(confirm.action)">{{ confirm.action === 'pull' ? t('settings.blacklistSync.replacePawbs') : t('settings.blacklistSync.replaceAccount') }}</button>
     </template>
   </Dialog>
 </template>

@@ -6,6 +6,7 @@ import { ref } from 'vue'
 import Icon from './Icon.vue'
 import { useUi } from '@/stores/ui'
 import { checkOwnServer, openCheck } from '@/services/held'
+import { t } from '@/i18n/settings'
 
 const ui = useUi()
 const asking = ref(false)
@@ -23,14 +24,13 @@ async function retry() {
   <div v-if="ui.held" class="rv-notice rv-brackets" role="status">
     <Icon name="warning" />
     <div class="rv-notice-body">
-      <div class="rv-label">Held for a check</div>
+      <div class="rv-label">{{ t('settings.held.title') }}</div>
       <p class="rv-selectable">
-        The site’s protection is holding this browser’s requests to the pawbs server back until it passes a check. Meanwhile the app may not be up to date, and transfers to
-        another device fail. Pass the check in the tab that opens: it closes itself once passed, and this clears on its own.
+        {{ t('settings.held.text') }}
       </p>
       <div class="row">
-        <button class="rv-btn rv-btn--sm" type="button" title="Opens a tab that closes itself once passed" @click="openCheck"><Icon name="external" />Pass the check</button>
-        <button class="rv-btn rv-btn--sm" type="button" :disabled="asking" @click="retry"><Icon name="retry" />{{ asking ? 'Asking…' : 'Try again' }}</button>
+        <button class="rv-btn rv-btn--sm" type="button" :title="t('settings.held.passTitle')" @click="openCheck"><Icon name="external" />{{ t('settings.held.pass') }}</button>
+        <button class="rv-btn rv-btn--sm" type="button" :disabled="asking" @click="retry"><Icon name="retry" />{{ asking ? t('settings.held.asking') : t('settings.held.retry') }}</button>
       </div>
     </div>
   </div>

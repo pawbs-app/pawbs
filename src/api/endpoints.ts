@@ -18,12 +18,13 @@ import type { ArtistInfo, Comment, Note, Pool, Post, PostSet, SearchTrend, Simil
 import { useSites } from '@/stores/sites'
 import { useSettings } from '@/stores/settings'
 import { siteHealth } from '@/services/siteHealth'
+import { t } from '@/i18n'
 
 export const MAX_LIMIT = 320
 
 function site() {
   const ep = useSites().endpoint
-  if (!ep) throw new ApiError(0, 'No site is set up yet')
+  if (!ep) throw new ApiError(0, t('shell.api.noSite'))
   return ep
 }
 
@@ -480,7 +481,7 @@ function setBody(f: SetFields) {
 
 export async function createSet(f: SetFields): Promise<PostSet> {
   const body = await req<Record<string, unknown>>('/post_sets.json', { method: 'POST', body: setBody(f), auth: true, ttl: 0 })
-  if (!body || typeof body.id !== 'number') throw new ApiError(0, 'The site did not create the set')
+  if (!body || typeof body.id !== 'number') throw new ApiError(0, t('shell.api.setNotCreated'))
   return normalizeSet(body)
 }
 
@@ -542,7 +543,7 @@ export async function probeSite(url: string): Promise<{ ms: number; format: 'cur
   const list = normalizePostList(body, url)
   const first = Array.isArray(body) ? body[0] : (body as { posts?: unknown[] })?.posts?.[0]
   if (!Array.isArray(body) && !Array.isArray((body as { posts?: unknown[] })?.posts)) {
-    throw new ApiError(200, 'No gallery answered at this address')
+    throw new ApiError(200, t('shell.api.notGallery'))
   }
   const format = first && typeof first === 'object' && 'files' in (first as object) ? 'current' : 'legacy'
   return { ms, format, sample: list[0] ?? null }

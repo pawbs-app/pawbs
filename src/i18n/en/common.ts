@@ -1,0 +1,21 @@
+/* Words used in many places with the same meaning: buttons and short labels. */
+export default {
+  'common.cancel': 'Cancel',
+  'common.close': 'Close',
+  'common.retry': 'Retry',
+  'common.remove': 'Remove',
+  'common.delete': 'Delete',
+  'common.edit': 'Edit',
+  'common.save': 'Save',
+  'common.done': 'Done',
+  'common.back': 'Back',
+  'common.clear': 'Clear',
+  'common.reload': 'Reload',
+  'common.notNow': 'Not now',
+  'common.undo': 'Undo',
+  'common.sort': 'Sort',
+  'common.name': 'Name',
+  'common.password': 'Password',
+  'common.settings': 'Settings',
+  'common.sections': 'Sections',
+} as const

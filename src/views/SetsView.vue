@@ -26,6 +26,7 @@ import { openInNewTab, openMenu } from '@/services/contextMenu'
 import { relativeTime } from '@/utils/format'
 import { dtextExcerpt } from '@/utils/dtext'
 import { looksExplicit } from '@/utils/sfwWords'
+import { t } from '@/i18n/lists'
 
 type Tab = 'collections' | 'browse' | 'library' | 'mine'
 interface Row {
@@ -49,12 +50,12 @@ const ui = useUi()
 const settings = useSettings()
 const collections = useCollections()
 
-const tabs = [
-  { value: 'collections', label: 'Collections', title: 'Lists kept in this browser, no account needed' },
-  { value: 'browse', label: 'Browse', title: 'Public sets on the site' },
-  { value: 'library', label: 'Library', title: 'Sets kept in this browser' },
-  { value: 'mine', label: 'Yours', title: 'The account’s own sets' },
-]
+const tabs = computed(() => [
+  { value: 'collections', label: t('lists.sets.tab.collections'), title: t('lists.sets.tab.collectionsTitle') },
+  { value: 'browse', label: t('lists.sets.tab.browse'), title: t('lists.sets.tab.browseTitle') },
+  { value: 'library', label: t('lists.sets.tab.library'), title: t('lists.sets.tab.libraryTitle') },
+  { value: 'mine', label: t('lists.sets.tab.mine'), title: t('lists.sets.tab.mineTitle') },
+])
 // Opened without a tab: one's own lists, the tab of them used last (collections to begin with).
 // Public sets are a tab away, never where the page opens.
 const ownTab = (): Tab => (settings.s.setsTab && settings.s.setsTab !== 'browse' ? settings.s.setsTab : 'collections')
@@ -166,18 +167,18 @@ function collCovers(c: Collection): string[] {
 const editingColl = ref<Collection | null>(null)
 function deleteColl(c: Collection) {
   const gone = collections.remove(c.id)
-  if (gone) ui.toast(`Collection ${c.name} deleted`, { action: { label: 'Undo', run: () => collections.restore(gone.c, gone.at) } })
+  if (gone) ui.toast(t('lists.toast.collectionDeleted', { name: c.name }), { action: { label: t('common.undo'), run: () => collections.restore(gone.c, gone.at) } })
 }
 function onCollMenu(e: MouseEvent, c: Collection) {
   const href = router.resolve(`/collections/${c.id}`).href
   openMenu(
     e,
     [
-      { label: 'Open', icon: 'chevron-right', href, run: () => void router.push(`/collections/${c.id}`) },
-      { label: 'Open in a new tab', icon: 'external', run: () => openInNewTab(href) },
+      { label: t('lists.open.open'), icon: 'chevron-right', href, run: () => void router.push(`/collections/${c.id}`) },
+      { label: t('lists.open.newTab'), icon: 'external', run: () => openInNewTab(href) },
       'sep',
-      { label: 'Edit…', icon: 'edit', run: () => void (editingColl.value = c) },
-      { label: 'Delete', icon: 'trash', danger: true, run: () => deleteColl(c) },
+      { label: t('lists.sets.edit'), icon: 'edit', run: () => void (editingColl.value = c) },
+      { label: t('common.delete'), icon: 'trash', danger: true, run: () => deleteColl(c) },
     ],
     c.name,
   )
@@ -252,10 +253,10 @@ function toggleSave(r: Row) {
   const set = found.value.find((s) => s.id === r.id) ?? mine.byId(r.id)
   if (set) {
     const on = library.toggle(set)
-    ui.toast(on ? 'Saved to the set library' : 'Removed from the set library', { tone: on ? 'ok' : undefined })
+    ui.toast(on ? t('lists.toast.setSaved') : t('lists.toast.setRemoved'), { tone: on ? 'ok' : undefined })
   } else if (library.isSaved(r.id)) {
     library.remove(r.id)
-    ui.toast('Removed from the set library')
+    ui.toast(t('lists.toast.setRemoved'))
   }
 }
 function onRowMenu(e: MouseEvent, r: Row) {
@@ -263,16 +264,16 @@ function onRowMenu(e: MouseEvent, r: Row) {
   openMenu(
     e,
     [
-      { label: 'Open', icon: 'chevron-right', href, run: () => void router.push(`/sets/${r.id}`) },
-      { label: 'Open in a new tab', icon: 'external', run: () => openInNewTab(href) },
+      { label: t('lists.open.open'), icon: 'chevron-right', href, run: () => void router.push(`/sets/${r.id}`) },
+      { label: t('lists.open.newTab'), icon: 'external', run: () => openInNewTab(href) },
       {
-        label: `Search set:${r.shortname}`,
+        label: t('lists.sets.search', { query: `set:${r.shortname}` }),
         icon: 'search',
         href: router.resolve({ path: '/posts', query: { q: `set:${r.shortname}` } }).href,
         run: () => void router.push({ path: '/posts', query: { q: `set:${r.shortname}` } }),
       },
       'sep',
-      { label: library.isSaved(r.id) ? 'Remove from the library' : 'Save to the library', icon: library.isSaved(r.id) ? 'bookmark-on' : 'bookmark', run: () => toggleSave(r) },
+      { label: library.isSaved(r.id) ? t('lists.library.remove') : t('lists.library.save'), icon: library.isSaved(r.id) ? 'bookmark-on' : 'bookmark', run: () => toggleSave(r) },
     ],
     r.name,
   )
@@ -287,28 +288,28 @@ useRefresh(
 <template>
   <div class="page-narrow">
     <div class="page-head flat">
-      <h1 v-decode="'// Sets'"></h1>
-      <Segmented v-model="tab" :options="tabs" label="Sets" />
+      <h1 v-decode="'// ' + t('lists.sets.title')"></h1>
+      <Segmented v-model="tab" :options="tabs" :label="t('lists.sets.title')" />
       <template v-if="tab === 'collections'">
-        <input v-if="collections.count > 4" v-model="collFilter" class="rv-input q" type="search" placeholder="Filter collections" aria-label="Filter collections by name" />
-        <select v-if="collections.count > 1" v-model="collSort" class="rv-select ord" aria-label="Sort collections">
-          <option value="updated">Recently changed</option>
-          <option value="name">Name</option>
-          <option value="size">Most posts</option>
+        <input v-if="collections.count > 4" v-model="collFilter" class="rv-input q" type="search" :placeholder="t('lists.sets.filterColls')" :aria-label="t('lists.sets.filterCollsLabel')" />
+        <select v-if="collections.count > 1" v-model="collSort" class="rv-select ord" :aria-label="t('lists.sets.sortColls')">
+          <option value="updated">{{ t('lists.sort.changed') }}</option>
+          <option value="name">{{ t('lists.sort.name') }}</option>
+          <option value="size">{{ t('lists.sort.mostPosts') }}</option>
         </select>
       </template>
       <template v-else-if="tab === 'browse'">
-        <input v-model="name" class="rv-input q" type="search" placeholder="Find a set by name" aria-label="Set name" />
-        <select v-model="order" class="rv-select ord" aria-label="Sort">
-          <option value="updated_at">Recently updated</option>
-          <option value="created_at">Newest</option>
-          <option value="name">Name</option>
+        <input v-model="name" class="rv-input q" type="search" :placeholder="t('lists.sets.find')" :aria-label="t('lists.sets.findLabel')" />
+        <select v-model="order" class="rv-select ord" :aria-label="t('common.sort')">
+          <option value="updated_at">{{ t('lists.sort.updated') }}</option>
+          <option value="created_at">{{ t('lists.sort.newest') }}</option>
+          <option value="name">{{ t('lists.sort.name') }}</option>
         </select>
       </template>
-      <input v-else-if="tab === 'library'" v-model="libFilter" class="rv-input q" type="search" placeholder="Filter the library" aria-label="Filter the library by name" />
+      <input v-else-if="tab === 'library'" v-model="libFilter" class="rv-input q" type="search" :placeholder="t('lists.library.filter')" :aria-label="t('lists.library.filterLabel')" />
       <span class="grow"></span>
-      <button v-if="tab === 'mine' && mine.available" class="rv-btn rv-btn--sm rv-btn--primary" type="button" @click="editing = true"><Icon name="plus" />New set…</button>
-      <button v-if="tab === 'collections'" class="rv-btn rv-btn--sm rv-btn--primary" type="button" @click="makingColl = true"><Icon name="plus" />New collection…</button>
+      <button v-if="tab === 'mine' && mine.available" class="rv-btn rv-btn--sm rv-btn--primary" type="button" @click="editing = true"><Icon name="plus" />{{ t('lists.new.set') }}</button>
+      <button v-if="tab === 'collections'" class="rv-btn rv-btn--sm rv-btn--primary" type="button" @click="makingColl = true"><Icon name="plus" />{{ t('lists.new.collection') }}</button>
     </div>
 
     <template v-if="tab === 'collections'">
@@ -321,30 +322,30 @@ useRefresh(
             </span>
             <span class="meta">
               <span class="sname">{{ c.name }}</span>
-              <span class="readout">{{ c.items.length }} post{{ c.items.length === 1 ? '' : 's' }} // updated {{ relativeTime(new Date(c.updatedAt).toISOString()) }} // this browser</span>
+              <span class="readout">{{ t('lists.sets.collPosts', { count: c.items.length }) }} // {{ t('lists.readout.updated', { time: relativeTime(new Date(c.updatedAt).toISOString()) }) }} // {{ t('lists.readout.thisBrowser') }}</span>
               <span v-if="c.description" class="desc">{{ c.description }}</span>
             </span>
             <Icon name="chevron-right" class="go" />
           </RouterLink>
         </div>
       </div>
-      <div v-else-if="collections.count" class="state"><StatePanel label="No collection" :message="`No collection name contains « ${collFilter} ».`" /></div>
+      <div v-else-if="collections.count" class="state"><StatePanel :label="t('lists.sets.noColl')" :message="t('lists.sets.noCollNamed', { name: collFilter })" /></div>
       <div v-else class="state">
         <StatePanel
-          label="Collections // none yet"
-          message="Collections are lists of posts kept in this browser, without an account: make one here, or from any post (right-click or long press › Add to collection…), or put all the posts of a page in one with its collection button."
+          :label="t('lists.sets.noColls')"
+          :message="t('lists.sets.noCollsMessage')"
         >
-          <template #actions><button class="rv-btn rv-btn--primary" type="button" @click="makingColl = true"><Icon name="plus" />New collection…</button></template>
+          <template #actions><button class="rv-btn rv-btn--primary" type="button" @click="makingColl = true"><Icon name="plus" />{{ t('lists.new.collection') }}</button></template>
         </StatePanel>
       </div>
     </template>
 
     <div v-else-if="tab === 'mine' && !mine.available" class="state">
       <StatePanel
-        label="Your sets // account needed"
-        message="Sets are made and filled with an account on the site. Add your user name and API key to this site in Settings › Sites; sets of others can still be browsed and kept in the library."
+        :label="t('lists.sets.accountNeeded')"
+        :message="t('lists.sets.accountNeededMessage')"
       >
-        <template #actions><RouterLink class="rv-btn rv-btn--primary" to="/settings/sites">Settings › Sites</RouterLink></template>
+        <template #actions><RouterLink class="rv-btn rv-btn--primary" to="/settings/sites">{{ t('lists.sets.toSites') }}</RouterLink></template>
       </StatePanel>
     </div>
 
@@ -358,7 +359,7 @@ useRefresh(
           <span class="meta">
             <span class="sname">{{ r.name }}</span>
             <span class="readout">
-              {{ r.postCount }} posts<template v-if="r.updatedAt"> // updated {{ relativeTime(r.updatedAt) }}</template><template v-if="!r.isPublic"> // private</template> // set:{{ r.shortname }}
+              {{ t('lists.readout.posts', { n: r.postCount, count: r.postCount }) }}<template v-if="r.updatedAt"> // {{ t('lists.readout.updated', { time: relativeTime(r.updatedAt) }) }}</template><template v-if="!r.isPublic"> // {{ t('lists.visibility.private') }}</template> // set:{{ r.shortname }}
             </span>
             <span v-if="r.description" class="desc">{{ dtextExcerpt(r.description, 160) }}</span>
           </span>
@@ -369,7 +370,7 @@ useRefresh(
           :class="{ 'is-on': library.isSaved(r.id) }"
           type="button"
           :aria-pressed="library.isSaved(r.id)"
-          :title="library.isSaved(r.id) ? 'Remove from the library' : 'Save to the library'"
+          :title="library.isSaved(r.id) ? t('lists.library.remove') : t('lists.library.save')"
           @click="toggleSave(r)"
         >
           <Icon :name="library.isSaved(r.id) ? 'bookmark-on' : 'bookmark'" />
@@ -379,32 +380,32 @@ useRefresh(
 
     <template v-if="tab === 'browse'">
       <div v-if="error" class="state">
-        <StatePanel label="Sets failed" :message="error" alert>
-          <template #actions><button class="rv-btn rv-btn--primary" type="button" @click="browse(!found.length)">Retry</button></template>
+        <StatePanel :label="t('lists.sets.failed')" :message="error" alert>
+          <template #actions><button class="rv-btn rv-btn--primary" type="button" @click="browse(!found.length)">{{ t('common.retry') }}</button></template>
         </StatePanel>
       </div>
-      <div v-else-if="loading && !found.length" class="state"><StatePanel label="Loading" loading /></div>
-      <div v-else-if="!found.length" class="state"><StatePanel label="No sets" :message="name ? `No set name contains « ${name} ».` : 'No sets.'" /></div>
+      <div v-else-if="loading && !found.length" class="state"><StatePanel :label="t('lists.state.loading')" loading /></div>
+      <div v-else-if="!found.length" class="state"><StatePanel :label="t('lists.sets.none')" :message="name ? t('lists.sets.noneNamed', { name }) : t('lists.sets.noneAtAll')" /></div>
       <div v-else-if="!done" class="more">
-        <button class="rv-btn" type="button" :disabled="loading" @click="browse(false)">{{ loading ? 'Loading…' : 'More sets' }}</button>
+        <button class="rv-btn" type="button" :disabled="loading" @click="browse(false)">{{ loading ? t('lists.state.loadingMore') : t('lists.sets.more') }}</button>
       </div>
     </template>
     <template v-else-if="tab === 'library'">
       <div v-if="!library.count" class="state">
-        <StatePanel label="Library // empty" message="Keep a set with its bookmark, here or on the set's page: it stays in this browser, with or without an account." />
+        <StatePanel :label="t('lists.library.empty')" :message="t('lists.sets.emptyLibrary')" />
       </div>
-      <div v-else-if="!rows.length" class="state"><StatePanel label="No saved set" :message="`No saved set name contains « ${libFilter} ».`" /></div>
+      <div v-else-if="!rows.length" class="state"><StatePanel :label="t('lists.sets.noSaved')" :message="t('lists.sets.noSavedNamed', { name: libFilter })" /></div>
     </template>
     <template v-else-if="tab === 'mine' && mine.available">
-      <div v-if="mine.loading && !mine.loaded" class="state"><StatePanel label="Loading your sets" loading /></div>
+      <div v-if="mine.loading && !mine.loaded" class="state"><StatePanel :label="t('lists.mine.loading')" loading /></div>
       <div v-else-if="mine.error" class="state">
-        <StatePanel label="Your sets failed" :message="mine.error" alert>
-          <template #actions><button class="rv-btn rv-btn--primary" type="button" @click="mine.load(true)">Retry</button></template>
+        <StatePanel :label="t('lists.sets.mineFailed')" :message="mine.error" alert>
+          <template #actions><button class="rv-btn rv-btn--primary" type="button" @click="mine.load(true)">{{ t('common.retry') }}</button></template>
         </StatePanel>
       </div>
       <div v-else-if="!mine.sets.length" class="state">
-        <StatePanel label="No set yet" message="Make one with New set…, or from any post: right-click › Add to set… (or the Add to set button of a page, for all its posts).">
-          <template #actions><button class="rv-btn rv-btn--primary" type="button" @click="editing = true"><Icon name="plus" />New set…</button></template>
+        <StatePanel :label="t('lists.sets.noMine')" :message="t('lists.sets.noMineMessage')">
+          <template #actions><button class="rv-btn rv-btn--primary" type="button" @click="editing = true"><Icon name="plus" />{{ t('lists.new.set') }}</button></template>
         </StatePanel>
       </div>
     </template>

@@ -27,6 +27,7 @@ import { phone } from '@/composables/phone'
 import { useLayout } from '@/composables/layout'
 import { seenMode } from '@/composables/seen'
 import { useHistory } from '@/stores/history'
+import { t, tr, T } from '@/i18n'
 
 const props = withDefaults(
   defineProps<{
@@ -51,7 +52,7 @@ const props = withDefaults(
         ones seen before. */
     newLabel?: string
   }>(),
-  { emptyLabel: 'No posts', endNote: true, menuExtra: undefined, selectActions: undefined },
+  { emptyLabel: undefined, endNote: true, menuExtra: undefined, selectActions: undefined },
 )
 /** more: ahead is true when the page is only wanted early (Settings › Preloading), not yet needed. */
 const emit = defineEmits<{ open: [Post]; more: [ahead: boolean]; retry: [] }>()
@@ -69,16 +70,16 @@ function onThumbMenu(e: MouseEvent, p: Post) {
   openMenu(
     e,
     [
-      { label: 'Open', icon: 'eye', hint: 'Enter', href: href || undefined, run: () => open(p) },
-      { label: picked ? 'Deselect' : 'Select', icon: 'select', hint: 'Ctrl+click', run: () => pick(p, 'toggle') },
-      { label: 'Open in a new tab', icon: 'external', disabled: !href, run: () => openInNewTab(href) },
-      !!blacklistedFor(p) && { label: 'Reveal this post', icon: 'eye-off', run: () => blacklist.reveal(p.id) },
+      { label: t('grid.menu.open'), icon: 'eye', hint: t('shell.keyName.enter'), href: href || undefined, run: () => open(p) },
+      { label: picked ? t('grid.menu.deselect') : t('grid.menu.select'), icon: 'select', hint: t('grid.menu.selectHint'), run: () => pick(p, 'toggle') },
+      { label: t('grid.menu.newTab'), icon: 'external', disabled: !href, run: () => openInNewTab(href) },
+      !!blacklistedFor(p) && { label: t('grid.menu.reveal'), icon: 'eye-off', run: () => blacklist.reveal(p.id) },
       'sep',
       ...actions.postEntries(p),
       'sep',
       ...(props.menuExtra?.(p) ?? []),
     ],
-    `Post #${p.id}`,
+    t('grid.menu.title', { id: p.id }),
   )
 }
 const root = ref<HTMLElement | null>(null)
@@ -641,34 +642,35 @@ function open(p: Post) {
     <div ref="sentinel" class="sentinel" aria-hidden="true"></div>
 
     <div v-if="error" class="state">
-      <StatePanel :label="posts.length ? 'Next page failed' : 'Search failed'" :message="error" alert>
+      <StatePanel :label="posts.length ? t('grid.state.nextFailed') : t('grid.state.failed')" :message="error" alert>
         <template #actions>
-          <button class="rv-btn rv-btn--primary" type="button" @click="emit('retry')">Retry</button>
+          <button class="rv-btn rv-btn--primary" type="button" @click="emit('retry')">{{ t('common.retry') }}</button>
         </template>
       </StatePanel>
     </div>
     <div v-else-if="loading && !posts.length" class="state">
-      <StatePanel label="Loading" loading />
+      <StatePanel :label="t('grid.state.loading')" loading />
     </div>
-    <div v-else-if="loading" class="more-bar" aria-label="Loading more">
-      <LoadingPole label="Loading more" />
+    <div v-else-if="loading" class="more-bar" :aria-label="t('grid.state.loadingMore')">
+      <LoadingPole :label="t('grid.state.loadingMore')" />
     </div>
     <div v-else-if="stalled" class="state">
       <StatePanel
-        label="Nothing to show"
-        :message="`${blankFrom ? `The last ${posts.length - blankFrom}` : `All ${posts.length}`} posts loaded are hidden: blacklisted, marked not interested, or without a file for guests. Loading stopped here.`"
+        :label="t('grid.state.nothing')"
+        :message="blankFrom ? t('grid.state.hiddenLast', { count: posts.length - blankFrom }) : t('grid.state.hiddenAll', { count: posts.length })"
       >
         <template #actions>
-          <button class="rv-btn rv-btn--primary" type="button" @click="keepLooking">Keep looking</button>
-          <RouterLink class="rv-btn" to="/settings/blacklist">Blacklist</RouterLink>
+          <button class="rv-btn rv-btn--primary" type="button" @click="keepLooking">{{ t('grid.state.keepLooking') }}</button>
+          <RouterLink class="rv-btn" to="/settings/blacklist">{{ t('grid.state.blacklist') }}</RouterLink>
         </template>
       </StatePanel>
     </div>
     <div v-else-if="done && !posts.length" class="state">
-      <StatePanel :label="emptyLabel" :message="emptyMessage"><slot name="empty" /></StatePanel>
+      <StatePanel :label="emptyLabel ?? t('grid.state.empty')" :message="emptyMessage"><slot name="empty" /></StatePanel>
     </div>
     <div v-else-if="done && endNote && posts.length" class="end readout">
-      End // <b>{{ posts.length }}</b> posts<template v-if="visible.length !== posts.length"> // {{ posts.length - visible.length }} hidden</template>
+      {{ t('grid.end.label') }} // <T :m="tr('grid.end.posts')" :p="{ count: posts.length }"><template #n><b>{{ posts.length }}</b></template></T
+      ><template v-if="visible.length !== posts.length"> // {{ t('grid.end.hidden', { count: posts.length - visible.length }) }}</template>
     </div>
   </div>
 </template>

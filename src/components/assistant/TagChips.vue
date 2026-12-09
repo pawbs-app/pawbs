@@ -1,16 +1,16 @@
 <script setup lang="ts">
 /* A row of tag chips with a typing field and tag autocomplete. */
-import { ref, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import Icon from '../Icon.vue'
 import { autocompleteTags } from '@/api/endpoints'
 import { CATEGORY_LABEL, type TagInfo } from '@/api/types'
 import { useTagCache } from '@/stores/tagcache'
 import { formatCount } from '@/utils/format'
 import { prettyTag } from '@/query/syntax'
+import { t } from '@/i18n'
 
 const props = withDefaults(defineProps<{ tags: string[]; placeholder?: string; tone?: 'and' | 'or' | 'not'; category?: number; label?: string; commitOnBlur?: boolean }>(), {
   commitOnBlur: true,
-  placeholder: 'Add a tag',
   tone: 'and',
 })
 const emit = defineEmits<{ 'update:tags': [string[]] }>()
@@ -24,6 +24,8 @@ const input = ref<HTMLInputElement | null>(null)
 let timer: number | null = null
 let ctrl: AbortController | null = null
 const listId = useId()
+/** The hint in the empty field (and its name, unless a label is given). */
+const hint = computed(() => props.placeholder ?? t('search.chips.placeholder'))
 
 /** No list, and none on its way: a lookup still running would open one under a field already emptied. */
 function stopSuggest() {
@@ -141,9 +143,9 @@ function onKey(e: KeyboardEvent) {
 
 <template>
   <div class="chips" :class="'tone-' + tone" @click.self="input?.focus()">
-    <span v-for="t in tags" :key="t" class="chip" :class="{ 'is-not': tone === 'not', 'is-or': tone === 'or' }">
-      <span class="t" :class="'cat-' + (tagcache.category(t) ?? 0)">{{ prettyTag(t) }}</span>
-      <button class="x" type="button" :title="`Remove ${t}`" @click="remove(t)"><Icon name="close" /></button>
+    <span v-for="tag in tags" :key="tag" class="chip" :class="{ 'is-not': tone === 'not', 'is-or': tone === 'or' }">
+      <span class="t" :class="'cat-' + (tagcache.category(tag) ?? 0)">{{ prettyTag(tag) }}</span>
+      <button class="x" type="button" :title="t('search.chips.remove', { tag })" @click="remove(tag)"><Icon name="close" /></button>
     </span>
     <span class="inp">
       <input
@@ -153,10 +155,10 @@ function onKey(e: KeyboardEvent) {
         autocomplete="off"
         autocapitalize="off"
         spellcheck="false"
-        :placeholder="tags.length ? '' : placeholder"
+        :placeholder="tags.length ? '' : hint"
         role="combobox"
         aria-autocomplete="list"
-        :aria-label="label ?? placeholder"
+        :aria-label="label ?? hint"
         :aria-expanded="open"
         :aria-controls="open ? listId : undefined"
         :aria-activedescendant="open && items[active] ? `${listId}-${active}` : undefined"
@@ -165,7 +167,7 @@ function onKey(e: KeyboardEvent) {
         @keydown="onKey"
         @blur="onBlur"
       />
-      <div v-if="open" :id="listId" class="suggest" role="listbox" :aria-label="label ?? placeholder">
+      <div v-if="open" :id="listId" class="suggest" role="listbox" :aria-label="label ?? hint">
         <button
           v-for="(s, i) in items"
           :id="`${listId}-${i}`"
@@ -179,7 +181,7 @@ function onKey(e: KeyboardEvent) {
           @mousedown.prevent="add(s.name)"
           @mousemove="active = i"
         >
-          <span class="cat">{{ CATEGORY_LABEL[s.category] ?? 'General' }}</span>
+          <span class="cat">{{ CATEGORY_LABEL[s.category] ?? t('search.category.general') }}</span>
           <span class="n" :class="'cat-' + s.category"><span v-if="s.antecedent" class="from">{{ s.antecedent }} → </span>{{ s.name }}</span>
           <span class="count">{{ formatCount(s.postCount) }}</span>
         </button>

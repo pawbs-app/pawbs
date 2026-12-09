@@ -10,13 +10,14 @@ import { apiRequest } from '@/api/client'
 import { siteHealth } from '@/services/siteHealth'
 import { useSites } from '@/stores/sites'
 import { keyPages } from '@/utils/apiKeys'
+import { t, tr, T } from '@/i18n'
 
 const sites = useSites()
 const router = useRouter()
 
 const site = computed(() => sites.active)
 const shown = computed(() => !!siteHealth.kind && !siteHealth.hidden && !!site.value && siteHealth.site === site.value.url)
-const name = computed(() => site.value?.name ?? 'The site')
+const name = computed(() => site.value?.name ?? t('shell.siteTrouble.theSite'))
 const keys = computed(() => keyPages(site.value?.url))
 
 // A new key (or no account any more): the refusal was about the old one.
@@ -63,32 +64,32 @@ function toSettings() {
     <Icon name="warning" />
     <div class="rv-notice-body">
       <template v-if="siteHealth.kind === 'auth'">
-        <div class="rv-label">API key refused</div>
+        <div class="rv-label">{{ t('shell.siteTrouble.keyRefused') }}</div>
         <p class="rv-selectable">
-          {{ name }} refused the API key of <b>{{ site?.username }}</b>. It may have expired or been deleted on the site: make a new one there, then enter it in Settings › Sites.
+          <T :m="tr('shell.siteTrouble.keyRefusedText')" :p="{ name }"><template #user><b>{{ site?.username }}</b></template></T>
         </p>
         <div class="row">
-          <a v-if="keys" class="rv-btn rv-btn--sm" :href="keys.create" target="_blank" rel="noopener"><Icon name="external" />New key on {{ keys.site }}</a>
-          <button class="rv-btn rv-btn--sm" type="button" @click="toSettings"><Icon name="settings" />Settings</button>
-          <button class="rv-btn rv-btn--sm" type="button" @click="siteHealth.hidden = true">Close</button>
+          <a v-if="keys" class="rv-btn rv-btn--sm" :href="keys.create" target="_blank" rel="noopener"><Icon name="external" />{{ t('shell.siteTrouble.newKey', { site: keys.site }) }}</a>
+          <button class="rv-btn rv-btn--sm" type="button" @click="toSettings"><Icon name="settings" />{{ t('common.settings') }}</button>
+          <button class="rv-btn rv-btn--sm" type="button" @click="siteHealth.hidden = true">{{ t('common.close') }}</button>
         </div>
       </template>
       <template v-else>
         <div class="rv-label">
-          {{ siteHealth.kind === 'blocked' ? `${name} is checking visitors` : siteHealth.kind === 'down' ? `${name} is having trouble` : `${name} is not answering` }}
+          {{ siteHealth.kind === 'blocked' ? t('shell.siteTrouble.blocked', { name }) : siteHealth.kind === 'down' ? t('shell.siteTrouble.down', { name }) : t('shell.siteTrouble.noAnswer', { name }) }}
         </div>
         <p v-if="siteHealth.kind === 'blocked'" class="rv-selectable">
-          Its protection is turning requests from apps away for now. This is on {{ name }}’s side, not your connection, and apps cannot pass its check: it usually clears within minutes.
+          {{ t('shell.siteTrouble.blockedText', { name }) }}
         </p>
         <p v-else-if="siteHealth.kind === 'down'" class="rv-selectable">
-          It answers with errors<template v-if="siteHealth.status"> ({{ siteHealth.status }})</template>: the problem is on {{ name }}’s side, not your connection.
+          {{ siteHealth.status ? t('shell.siteTrouble.downStatus', { status: siteHealth.status, name }) : t('shell.siteTrouble.downText', { name }) }}
         </p>
-        <p v-else class="rv-selectable">Your connection works (pawbs answers), but {{ name }} does not: the site may be down, or blocked on this network.</p>
-        <p class="faint">This goes away by itself once {{ name }} answers again; pawbs checks every minute.</p>
+        <p v-else class="rv-selectable">{{ t('shell.siteTrouble.noAnswerText', { name }) }}</p>
+        <p class="faint">{{ t('shell.siteTrouble.clears', { name }) }}</p>
         <div class="row">
-          <button class="rv-btn rv-btn--sm" type="button" :disabled="asking" @click="askAgain"><Icon name="retry" />{{ asking ? 'Asking…' : 'Try now' }}</button>
-          <a v-if="siteHealth.kind !== 'blocked'" class="rv-btn rv-btn--sm" :href="site?.url" target="_blank" rel="noopener"><Icon name="external" />Open {{ name }}</a>
-          <button class="rv-btn rv-btn--sm" type="button" @click="siteHealth.hidden = true">Close</button>
+          <button class="rv-btn rv-btn--sm" type="button" :disabled="asking" @click="askAgain"><Icon name="retry" />{{ asking ? t('shell.siteTrouble.asking') : t('shell.siteTrouble.tryNow') }}</button>
+          <a v-if="siteHealth.kind !== 'blocked'" class="rv-btn rv-btn--sm" :href="site?.url" target="_blank" rel="noopener"><Icon name="external" />{{ t('shell.siteTrouble.open', { name }) }}</a>
+          <button class="rv-btn rv-btn--sm" type="button" @click="siteHealth.hidden = true">{{ t('common.close') }}</button>
         </div>
       </template>
     </div>

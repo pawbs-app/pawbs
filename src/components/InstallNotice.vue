@@ -4,30 +4,36 @@
    a while of use. Install opens the browser's own dialog, or on iPhone / iPad shows the steps. */
 import Icon from './Icon.vue'
 import { useInstallPrompt } from '@/composables/installPrompt'
+import { t, tr, T } from '@/i18n'
 
 defineProps<{ floating?: boolean }>()
 const prompt = useInstallPrompt()
 </script>
 
 <template>
-  <div class="rv-notice rv-notice--ok rv-brackets install-notice" :class="{ floating }" :role="floating ? 'dialog' : 'status'" aria-label="Install pawbs">
+  <div class="rv-notice rv-notice--ok rv-brackets install-notice" :class="{ floating }" :role="floating ? 'dialog' : 'status'" :aria-label="t('shell.install.title')">
     <Icon name="install" />
     <div class="rv-notice-body">
-      <div class="rv-label">Install pawbs</div>
+      <div class="rv-label">{{ t('shell.install.title') }}</div>
       <template v-if="prompt.iosSteps.value">
-        <p>In Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. pawbs then opens from its icon, full screen, like any other app. It can also be added in disguise, as a calculator, notes or a timer.</p>
+        <p>
+          <T :m="tr('shell.install.iosSteps')">
+            <template #share><b>{{ t('shell.install.iosShare') }}</b></template>
+            <template #add><b>{{ t('shell.install.iosAdd') }}</b></template>
+          </T>
+        </p>
         <div class="row">
-          <button class="rv-btn rv-btn--sm" type="button" @click="(prompt.iosSteps.value = false), prompt.notNow()">Done</button>
-          <RouterLink class="rv-btn rv-btn--sm" to="/settings/privacy?disguise=1" @click="prompt.iosSteps.value = false">In disguise…</RouterLink>
+          <button class="rv-btn rv-btn--sm" type="button" @click="(prompt.iosSteps.value = false), prompt.notNow()">{{ t('common.done') }}</button>
+          <RouterLink class="rv-btn rv-btn--sm" to="/settings/privacy?disguise=1" @click="prompt.iosSteps.value = false">{{ t('shell.install.inDisguise') }}</RouterLink>
         </div>
       </template>
       <template v-else>
-        <p>pawbs works as an app: its own window and icon, a start even offline, and updates on its own. No store, nothing else to download. Or install it in disguise, as a calculator, notes or a timer that opens pawbs with your code.</p>
+        <p>{{ t('shell.install.pitch') }}</p>
         <div class="row">
-          <button class="rv-btn rv-btn--sm rv-btn--primary" type="button" @click="prompt.install()"><Icon name="install" />Install</button>
-          <RouterLink class="rv-btn rv-btn--sm" to="/settings/privacy?disguise=1">In disguise…</RouterLink>
-          <button class="rv-btn rv-btn--sm" type="button" @click="prompt.notNow()">Not now</button>
-          <button class="rv-btn rv-btn--sm" type="button" @click="prompt.never()">Don’t ask again</button>
+          <button class="rv-btn rv-btn--sm rv-btn--primary" type="button" @click="prompt.install()"><Icon name="install" />{{ t('shell.install.install') }}</button>
+          <RouterLink class="rv-btn rv-btn--sm" to="/settings/privacy?disguise=1">{{ t('shell.install.inDisguise') }}</RouterLink>
+          <button class="rv-btn rv-btn--sm" type="button" @click="prompt.notNow()">{{ t('common.notNow') }}</button>
+          <button class="rv-btn rv-btn--sm" type="button" @click="prompt.never()">{{ t('shell.install.never') }}</button>
         </div>
       </template>
     </div>

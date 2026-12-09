@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /* The tab bar's More (phone): the places that have no tab (pools, sets, history), the sites to switch
    between (the one in use marked; green square: signed in), and Settings. */
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import Sheet from './Sheet.vue'
 import Icon from './Icon.vue'
@@ -11,6 +12,7 @@ import { disguise as disguised } from '@/services/disguise'
 import SiteRows from './SiteRows.vue'
 import { lockNow, vaultOn } from '@/services/lock'
 import { useBlacklist } from '@/stores/blacklist'
+import { t } from '@/i18n'
 
 defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -21,11 +23,11 @@ const { canInstall, install } = useInstall()
 const disguise = disguised
 const installPrompt = useInstallPrompt()
 
-const places = [
-  { to: '/pools', label: 'Pools', icon: 'pool', sub: 'Comics and series, read in order' },
-  { to: '/sets', label: 'Sets', icon: 'sets', sub: 'Your collections, and the site’s sets' },
-  { to: '/history', label: 'History', icon: 'clock', sub: 'Posts viewed and searches run' },
-]
+const places = computed(() => [
+  { to: '/pools', label: t('shell.nav.pools'), icon: 'pool', sub: t('shell.more.poolsSub') },
+  { to: '/sets', label: t('shell.nav.sets'), icon: 'sets', sub: t('shell.more.setsSub') },
+  { to: '/history', label: t('shell.nav.history'), icon: 'clock', sub: t('shell.more.historySub') },
+])
 function go(to: string) {
   emit('close')
   void router.push(to)
@@ -37,33 +39,33 @@ function doInstall() {
 </script>
 
 <template>
-  <Sheet :open="open" title="More" @close="emit('close')">
+  <Sheet :open="open" :title="t('shell.nav.more')" @close="emit('close')">
     <button v-for="p in places" :key="p.to" class="sheet-row" type="button" @click="go(p.to)">
       <Icon :name="p.icon" :size="18" />
       <span class="grow"><span>{{ p.label }}</span><span class="sub">{{ p.sub }}</span></span>
       <Icon name="chevron-right" :size="14" />
     </button>
     <div class="sheet-sep"></div>
-    <div class="sheet-label rv-label">Site</div>
+    <div class="sheet-label rv-label">{{ t('shell.sites.site') }}</div>
     <SiteRows @done="emit('close')" />
     <div class="sheet-sep"></div>
     <button v-if="canInstall" class="sheet-row" type="button" @click="doInstall">
       <Icon name="install" :size="18" />
-      <span class="grow"><span>Install app</span><span class="sub">pawbs on the home screen, full screen, offline</span></span>
+      <span class="grow"><span>{{ t('shell.more.install') }}</span><span class="sub">{{ t('shell.more.installSub') }}</span></span>
     </button>
     <button v-if="!disguise" class="sheet-row" type="button" @click="go('/settings/privacy?disguise=1')">
       <Icon name="lock" :size="18" />
-      <span class="grow"><span>Install in disguise</span><span class="sub">As a calculator, notes or a timer that opens pawbs with your code</span></span>
+      <span class="grow"><span>{{ t('shell.more.disguise') }}</span><span class="sub">{{ t('shell.more.disguiseSub') }}</span></span>
     </button>
     <button v-if="vaultOn" class="sheet-row" type="button" @click="lockNow">
       <Icon name="lock" :size="18" />
-      <span class="grow"><span>Lock pawbs</span></span>
+      <span class="grow"><span>{{ t('shell.lock.now') }}</span></span>
     </button>
     <button class="sheet-row" type="button" @click="go('/settings')">
       <Icon name="settings" :size="18" />
       <span class="grow"
-        ><span>Settings</span><span v-if="ui.held" class="sub warn">Held for a check: the app may not be up to date</span
-        ><span v-else-if="blacklist.conflict" class="sub warn">Your account’s blacklist differs from pawbs’s</span></span
+        ><span>{{ t('common.settings') }}</span><span v-if="ui.held" class="sub warn">{{ t('shell.more.held') }}</span
+        ><span v-else-if="blacklist.conflict" class="sub warn">{{ t('shell.more.blacklistConflict') }}</span></span
       >
       <span v-if="ui.held || blacklist.conflict" class="rv-dot rv-dot--warn"></span>
       <span v-else-if="installPrompt.suggest.value" class="rv-dot rv-dot--ok"></span>

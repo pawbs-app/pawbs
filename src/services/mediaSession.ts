@@ -5,6 +5,7 @@
    disguise's name (or "Video"), no artist, no picture. The lock's cover clears them (services/lock). */
 import { disguise } from './disguise'
 import { traceless } from './traceless'
+import { t } from '@/i18n'
 
 export interface MediaInfo {
   title: string
@@ -36,7 +37,7 @@ export function showMedia(info: MediaInfo, on: MediaHandlers): void {
   if (!session || typeof MediaMetadata === 'undefined') return
   const discreet = traceless || !!disguise
   session.metadata = discreet
-    ? new MediaMetadata({ title: disguise?.name ?? 'Video', artist: '', album: '', artwork: [] })
+    ? new MediaMetadata({ title: disguise?.name ?? t('viewer.media.video'), artist: '', album: '', artwork: [] })
     : new MediaMetadata({
         title: info.title,
         artist: info.artist,

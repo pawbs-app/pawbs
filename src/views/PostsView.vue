@@ -31,6 +31,7 @@ import { useVisiblePosts } from '@/composables/visible'
 import { atDate, checkQuery, dateLimit, positiveTags, prettyTag, termCount, tooManyTerms, withTag } from '@/query/syntax'
 import { MAX_TAGS } from '@/query/metatags'
 import { openAssistant } from '@/composables/assistant'
+import { t, tr, T } from '@/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -141,7 +142,7 @@ const newCount = computed(() => (newFrom.value ? shownPosts.value.reduce((n, p) 
 /** The line's words, when the list runs newest first (no order: of its own). */
 const newLabel = computed(() => {
   if (!newFrom.value || /(^|\s)-?order:/i.test(query.value)) return undefined
-  return newFrom.value.at ? `Seen before // last look ${relativeTime(newFrom.value.at)}` : 'Seen before'
+  return newFrom.value.at ? t('pages.posts.seenBeforeAt', { when: relativeTime(newFrom.value.at) }) : t('pages.posts.seenBefore')
 })
 
 const issues = computed(() => {
@@ -151,7 +152,7 @@ const issues = computed(() => {
   const typed = termCount(query.value)
   const sent = termCount(effectiveQuery(query.value, { defaultFilter: settings.s.defaultFilter, blockFlash: settings.s.blockFlash }))
   return sent > MAX_TAGS
-    ? [{ level: 'error' as const, message: `${sent} terms, ${sent - typed} of them from Settings (the default filter, Flash): the site accepts at most ${MAX_TAGS} in one search` }]
+    ? [{ level: 'error' as const, message: t('pages.posts.tooMany', { count: sent, added: sent - typed, max: MAX_TAGS }) }]
     : []
 })
 /** The query as the page quotes it: a very long one is cut (the heading and the field keep it whole). */
@@ -165,7 +166,7 @@ const followed = computed(() => (query.value ? !!follows.find(query.value) : fal
 const tagcache = useTagCache()
 const artist = computed(() => (single.value && tagcache.category(single.value) === 1 ? single.value : null))
 function addLoadedToSet() {
-  if (posts.value.length) ui.addToSet = { posts: posts.value, title: query.value || 'Latest posts' }
+  if (posts.value.length) ui.addToSet = { posts: posts.value, title: query.value || t('pages.posts.latest') }
 }
 
 /* Any search can be followed (a tag, an artist, a whole query): its new posts are counted on
@@ -178,8 +179,15 @@ function toggleFollow() {
   if (!was && followBlocked.value) return
   follows.toggle(q)
   pending = null
-  const what = single.value ? prettyTag(single.value) : 'this search'
-  ui.toast(was ? `Unfollowed ${what}` : `Following ${what} → new posts show on Following`, { tone: was ? undefined : 'ok' })
+  const tag = single.value ? prettyTag(single.value) : null
+  const told = was
+    ? tag !== null
+      ? t('pages.follow.unfollowed', { name: tag })
+      : t('pages.follow.unfollowedSearch')
+    : tag !== null
+      ? t('pages.follow.following', { name: tag })
+      : t('pages.follow.followingSearch')
+  ui.toast(told, { tone: was ? undefined : 'ok' })
 }
 function refine(tag: string, exclude: boolean) {
   router.push({ path: '/posts', query: { q: withTag(query.value, tag, exclude ? '-' : '') } })
@@ -202,10 +210,10 @@ useRefresh(reload)
 <template>
   <div class="page">
     <div class="page-head">
-      <h1 v-decode="'// ' + (query || 'Latest posts')" class="ellipsis grow" :class="{ 'wide-title': query.length > 12 }" :title="query"></h1>
+      <h1 v-decode="'// ' + (query || t('pages.posts.latest'))" class="ellipsis grow" :class="{ 'wide-title': query.length > 12 }" :title="query"></h1>
       <span v-if="posts.length || feed?.done.value" class="readout hide-s">
         <!-- What is loaded so far (the site gives no total for a search): "loaded" until the end is reached. -->
-        <b>{{ posts.length }}</b> {{ feed?.done.value ? (posts.length === 1 ? 'post' : 'posts') : 'loaded' }}<template v-if="newCount"> // <b>{{ newCount }}</b> new</template><template v-if="hiddenCount"> // {{ hiddenCount }} blacklisted</template>
+        <T :m="tr(feed?.done.value ? 'pages.posts.count' : 'pages.posts.loaded')" :p="{ count: posts.length }"><template #n><b>{{ posts.length }}</b></template></T><template v-if="newCount"> // <T :m="tr('pages.count.new')" :p="{ count: newCount }"><template #n><b>{{ newCount }}</b></template></T></template><template v-if="hiddenCount"> // {{ t('pages.posts.blacklisted', { count: hiddenCount }) }}</template>
       </span>
       <button
         v-if="query"
@@ -213,34 +221,34 @@ useRefresh(reload)
         :class="{ on: followed }"
         type="button"
         :disabled="!followed && followBlocked"
-        :title="followed ? 'Stop following' : followBlocked ? 'Too many terms to follow: the check needs one of its own' : `Follow: count the new posts of ${single ? 'this tag' : 'this search'} on Following`"
+        :title="followed ? t('pages.posts.stopFollowing') : followBlocked ? t('pages.posts.followBlocked') : single ? t('pages.posts.followTag') : t('pages.posts.followSearch')"
         @click="toggleFollow"
       >
-        <Icon name="eye" />{{ followed ? 'Following' : 'Follow' }}
+        <Icon name="eye" />{{ followed ? t('pages.posts.following') : t('pages.posts.follow') }}
       </button>
       <!-- Icons, with their words on wide screens (.tb). -->
-      <button class="rv-icon-btn tb" type="button" title="Add the loaded posts to a collection…" :disabled="!posts.length" @click="addLoadedToSet"><Icon name="collection" /><span class="lbl">Collect</span></button>
-      <button v-if="DOWNLOADS" class="rv-icon-btn tb" type="button" title="Save the loaded posts…" :disabled="!posts.length" @click="bulk = true"><Icon name="download" /><span class="lbl">Download</span></button>
+      <button class="rv-icon-btn tb" type="button" :title="t('pages.posts.collectTitle')" :disabled="!posts.length" @click="addLoadedToSet"><Icon name="collection" /><span class="lbl">{{ t('pages.posts.collect') }}</span></button>
+      <button v-if="DOWNLOADS" class="rv-icon-btn tb" type="button" :title="t('pages.posts.downloadTitle')" :disabled="!posts.length" @click="bulk = true"><Icon name="download" /><span class="lbl">{{ t('pages.posts.download') }}</span></button>
       <button
         class="rv-icon-btn tb"
         :class="{ 'is-active': since }"
         type="button"
-        :title="since ? `From ${since} back: change the date…` : 'Jump to a date…'"
+        :title="since ? t('pages.posts.dateFrom', { date: since }) : t('pages.posts.jumpDate')"
         @click="jumping = true"
       >
-        <Icon name="calendar" /><span class="lbl">{{ since ? since : 'Date' }}</span>
+        <Icon name="calendar" /><span class="lbl">{{ since ? since : t('pages.posts.date') }}</span>
       </button>
       <button
         v-if="blacklistShown"
         class="rv-icon-btn tb"
         :class="{ 'is-active': blacklist.active.length < blacklist.rules.length }"
         type="button"
-        :title="hiddenCount ? `Blacklisted here: ${hiddenCount} ${hiddenCount === 1 ? 'post' : 'posts'}, line by line…` : 'Blacklist lines switched off or set aside…'"
+        :title="hiddenCount ? t('pages.posts.blacklistedHere', { count: hiddenCount }) : t('pages.posts.blacklistOff')"
         @click="blacklistOpen = true"
       >
-        <Icon name="eye-off" /><span class="lbl">Blacklisted</span>
+        <Icon name="eye-off" /><span class="lbl">{{ t('pages.posts.blacklistedLabel') }}</span>
       </button>
-      <button class="rv-icon-btn tb" type="button" title="Reload" @click="reload"><Icon name="retry" /><span class="lbl">Reload</span></button>
+      <button class="rv-icon-btn tb" type="button" :title="t('common.reload')" @click="reload"><Icon name="retry" /><span class="lbl">{{ t('common.reload') }}</span></button>
       <GridTools />
       <PageMore />
     </div>
@@ -258,22 +266,22 @@ useRefresh(reload)
       :href-for="nav.hrefFor"
       :new-since="newFrom?.id"
       :new-label="newLabel"
-      empty-label="No posts"
-      :empty-message="query ? `Nothing matches « ${quoted} ». Check the spelling, or loosen a filter in the query assistant (Q).` : 'The site returned no posts.'"
+      :empty-label="t('pages.posts.empty')"
+      :empty-message="query ? t('pages.posts.noMatch', { query: quoted }) : t('pages.posts.noneReturned')"
       @open="nav.openPost"
       @more="feed.loadMore($event)"
       @retry="feed.loadMore()"
     >
       <template #empty>
         <div class="row">
-          <button class="rv-btn" type="button" @click="openAssistant()"><Icon name="sliders" />Query assistant</button>
+          <button class="rv-btn" type="button" @click="openAssistant()"><Icon name="sliders" />{{ t('pages.posts.assistant') }}</button>
         </div>
       </template>
     </PostGrid>
     <div v-else-if="tooManyTerms(query)" class="state">
-      <StatePanel label="Not searched" message="This search has more terms than the site accepts in one. Remove some to search.">
+      <StatePanel :label="t('pages.posts.notSearched')" :message="t('pages.posts.notSearchedMessage')">
         <template #actions>
-          <button class="rv-btn" type="button" @click="openAssistant()"><Icon name="sliders" />Query assistant</button>
+          <button class="rv-btn" type="button" @click="openAssistant()"><Icon name="sliders" />{{ t('pages.posts.assistant') }}</button>
         </template>
       </StatePanel>
     </div>

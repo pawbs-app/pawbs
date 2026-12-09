@@ -9,6 +9,7 @@ import { moveSavedSearches, shareBoardData } from './stores/boardData'
 import { warmUp } from './api/client'
 import { watchOwnRequests } from './services/held'
 import { startAppFullscreen } from './services/appFullscreen'
+import { initI18n } from './i18n'
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/app.css'
@@ -48,6 +49,8 @@ window.addEventListener('vite:preloadError', (e) => {
 // Stored data is read into memory before any store or view asks for it (stores/persist); what e621
 // and e926 still keep apart is merged into their shared set first (stores/boardData).
 await initStorage()
+// The language and its messages, before anything is shown (the lock screen included).
+await initI18n()
 // Encrypted (Settings › Privacy): nothing is read until the lock screen opens the store.
 if (isLocked()) await unlockFirst()
 shareBoardData()

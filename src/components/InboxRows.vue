@@ -9,6 +9,7 @@ import { useQueryMenus } from '@/composables/queryMenus'
 import { openMenu } from '@/services/contextMenu'
 import { relativeTime } from '@/utils/format'
 import { useFollows } from '@/stores/follows'
+import { t } from '@/i18n'
 
 defineProps<{ entries: InboxEntry[]; tools?: boolean; cols?: boolean; slim?: boolean }>()
 const menus = useQueryMenus()
@@ -19,23 +20,23 @@ const follows = useFollows()
 <template>
   <div class="rows" :class="{ two: cols, slim }">
     <div v-for="e in entries" :key="e.key" class="r" @contextmenu="openMenu($event, menus.inboxEntries(e), e.label)">
-      <RouterLink :to="e.to" class="main" :title="(e.sub ? `${e.label}: ${e.sub}` : e.label) + (e.checkedAt ? ` · checked ${relativeTime(e.checkedAt)}` : '')">
+      <RouterLink :to="e.to" class="main" :title="(e.sub ? `${e.label}: ${e.sub}` : e.label) + (e.checkedAt ? ` · ${t('pages.inbox.checked', { when: relativeTime(e.checkedAt) })}` : '')">
         <span class="rv-dot" :class="e.fresh ? 'rv-dot--ok' : ''"></span>
         <span class="kind">{{ KIND_LABEL[e.kind] }}</span>
         <span class="what">
           <span class="ellipsis" :class="e.cls">{{ e.label }}</span>
           <!-- Synced with the account (services/followSync): on it too, kept here only, or gone from it. -->
-          <span v-if="tools && follows.sync.on && e.follow?.removedOnAccount" class="acct warn" title="No longer on your account (see above)">not on account</span>
-          <span v-else-if="tools && follows.sync.on && e.follow?.localOnly" class="acct warn" :title="`Followed here only: the account would not take it (${e.follow.localOnly})`">here only</span>
-          <span v-else-if="tools && follows.sync.on && e.follow?.synced" class="acct" title="Also followed on your account"><Icon name="user" :size="10" /></span>
+          <span v-if="tools && follows.sync.on && e.follow?.removedOnAccount" class="acct warn" :title="t('pages.inbox.notOnAccountTitle')">{{ t('pages.inbox.notOnAccount') }}</span>
+          <span v-else-if="tools && follows.sync.on && e.follow?.localOnly" class="acct warn" :title="t('pages.inbox.hereOnlyTitle', { reason: e.follow.localOnly })">{{ t('pages.inbox.hereOnly') }}</span>
+          <span v-else-if="tools && follows.sync.on && e.follow?.synced" class="acct" :title="t('pages.inbox.syncedTitle')"><Icon name="user" :size="10" /></span>
           <span v-if="e.sub" class="q ellipsis">{{ e.sub }}</span>
         </span>
-        <span v-if="e.fresh" class="fresh tabular">{{ slim ? `${e.fresh}${e.capped ? '+' : ''} new` : freshLabel(e) }}</span>
+        <span v-if="e.fresh" class="fresh tabular">{{ slim ? t('pages.count.new', { n: `${e.fresh}${e.capped ? '+' : ''}`, count: e.fresh }) : freshLabel(e) }}</span>
         <span v-else-if="e.checkedAt" class="sub tabular when">{{ relativeTime(e.checkedAt) }}</span>
       </RouterLink>
       <span v-if="tools" class="tools">
-        <button v-if="e.fresh" class="rv-icon-btn" type="button" title="Mark seen" @click="inbox.markSeen(e)"><Icon name="check" /></button>
-        <button class="rv-icon-btn" type="button" :title="e.pool ? 'Remove from the library' : 'Unfollow'" @click="inbox.remove(e)"><Icon name="close" /></button>
+        <button v-if="e.fresh" class="rv-icon-btn" type="button" :title="t('pages.menu.markSeen')" @click="inbox.markSeen(e)"><Icon name="check" /></button>
+        <button class="rv-icon-btn" type="button" :title="e.pool ? t('pages.menu.removeFromLibrary') : t('pages.menu.unfollow')" @click="inbox.remove(e)"><Icon name="close" /></button>
       </span>
     </div>
   </div>

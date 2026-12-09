@@ -21,6 +21,7 @@ import { Priority } from '@/api/client'
 import { filterLocal, sortLocal, type LocalSort } from '@/query/localFilter'
 import { saveJson } from '@/services/download'
 import type { Post } from '@/api/types'
+import { t, tr, T } from '@/i18n'
 
 const router = useRouter()
 const favorites = useFavorites()
@@ -65,7 +66,7 @@ async function importAccount() {
       last = posts[posts.length - 1].id
       if (posts.length < 320) break
     }
-    ui.toast(`${added} posts added from ${name}’s favourites (${imported.value} read)`, { tone: 'ok' })
+    ui.toast(t('pages.favorites.imported', { count: added, name, read: imported.value }), { tone: 'ok' })
   } catch (e) {
     ui.toast((e as Error).message, { tone: 'bad' })
   } finally {
@@ -80,23 +81,26 @@ function exportJson() {
 <template>
   <div class="page">
     <div class="page-head">
-      <h1 v-decode="'// Favourites'"></h1>
-      <span class="readout"><b>{{ list.length }}</b><template v-if="list.length !== favorites.count"> / {{ favorites.count }}</template> posts</span>
-      <input v-model="filter" class="rv-input filter" type="search" placeholder="Filter: tag -tag rating:s" aria-label="Filter favourites" />
-      <select v-model="sort" class="rv-select sort" aria-label="Sort">
-        <option value="added">Recently saved</option>
-        <option value="added_asc">First saved</option>
-        <option value="id">Newest posts</option>
-        <option value="score">Score</option>
+      <h1 v-decode="'// ' + t('pages.favorites.title')"></h1>
+      <span class="readout">
+        <T v-if="list.length !== favorites.count" :m="tr('pages.favorites.countOf')" :p="{ count: favorites.count }"><template #n><b>{{ list.length }}</b></template></T>
+        <T v-else :m="tr('pages.favorites.count')" :p="{ count: list.length }"><template #n><b>{{ list.length }}</b></template></T>
+      </span>
+      <input v-model="filter" class="rv-input filter" type="search" :placeholder="t('pages.favorites.filter')" :aria-label="t('pages.favorites.filterLabel')" />
+      <select v-model="sort" class="rv-select sort" :aria-label="t('common.sort')">
+        <option value="added">{{ t('pages.favorites.sortAdded') }}</option>
+        <option value="added_asc">{{ t('pages.favorites.sortAddedFirst') }}</option>
+        <option value="id">{{ t('pages.favorites.sortNewest') }}</option>
+        <option value="score">{{ t('pages.favorites.sortScore') }}</option>
       </select>
       <span class="grow"></span>
-      <button v-if="sites.hasAccount" class="rv-btn rv-btn--sm" type="button" :disabled="importing" :title="`Copy the favourites of ${sites.active?.username} on the site into this list`" @click="importAccount">
-        <Icon name="download" />{{ importing ? `Importing ${imported}…` : 'Import from account' }}
+      <button v-if="sites.hasAccount" class="rv-btn rv-btn--sm" type="button" :disabled="importing" :title="t('pages.favorites.importTitle', { name: String(sites.active?.username) })" @click="importAccount">
+        <Icon name="download" />{{ importing ? t('pages.favorites.importing', { n: imported }) : t('pages.favorites.import') }}
       </button>
-      <button v-if="sites.hasAccount" v-new-tab="{ path: '/posts', query: { q: `fav:${sites.active!.username}` } }" class="rv-icon-btn" type="button" title="Search the account’s favourites on the site" @click="router.push({ path: '/posts', query: { q: `fav:${sites.active!.username}` } })"><Icon name="search" /></button>
-      <button class="rv-icon-btn" type="button" title="Add these favourites to a collection…" :disabled="!list.length" @click="ui.addToSet = { posts: list, title: 'favourites' }"><Icon name="collection" /></button>
-      <button v-if="DOWNLOADS" class="rv-icon-btn" type="button" title="Save these posts…" :disabled="!list.length" @click="bulk = true"><Icon name="folder" /></button>
-      <button class="rv-icon-btn" type="button" title="Export as JSON" :disabled="!favorites.count" @click="exportJson"><Icon name="list" /></button>
+      <button v-if="sites.hasAccount" v-new-tab="{ path: '/posts', query: { q: `fav:${sites.active!.username}` } }" class="rv-icon-btn" type="button" :title="t('pages.favorites.searchAccount')" @click="router.push({ path: '/posts', query: { q: `fav:${sites.active!.username}` } })"><Icon name="search" /></button>
+      <button class="rv-icon-btn" type="button" :title="t('pages.favorites.collectTitle')" :disabled="!list.length" @click="ui.addToSet = { posts: list, title: t('pages.favorites.listName') }"><Icon name="collection" /></button>
+      <button v-if="DOWNLOADS" class="rv-icon-btn" type="button" :title="t('pages.favorites.saveTitle')" :disabled="!list.length" @click="bulk = true"><Icon name="folder" /></button>
+      <button class="rv-icon-btn" type="button" :title="t('pages.favorites.export')" :disabled="!favorites.count" @click="exportJson"><Icon name="list" /></button>
       <GridTools />
       <PageMore />
     </div>
@@ -106,8 +110,8 @@ function exportJson() {
       :done="true"
       :href-for="nav.hrefFor"
       :end-note="false"
-      :empty-label="filter ? 'No match' : 'No favourites yet'"
-      :empty-message="filter ? 'No saved post matches this filter.' : 'Save a post with the bookmark button in the viewer (or press S). Favourites stay in this browser.'"
+      :empty-label="filter ? t('pages.favorites.noMatch') : t('pages.favorites.empty')"
+      :empty-message="filter ? t('pages.favorites.noMatchMessage') : t('pages.favorites.emptyMessage')"
       @open="nav.openPost"
     />
     <BulkSaveDialog v-if="bulk" :posts="list" title="favourites" @close="bulk = false" />

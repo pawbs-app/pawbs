@@ -9,6 +9,7 @@ import { closeMenu, menu, openInNewTab, resolveEntries, type MenuItem, type Open
 import { KeyLevel, pushKeyLayer } from '@/services/keyboard'
 import { onBack } from '@/services/backClose'
 import { phone } from '@/composables/phone'
+import { t } from '@/i18n'
 
 /* On a phone (640px wide or less) the menu is a bottom sheet: full width, rows a thumb can hit, a
    backdrop that takes the tap outside (closing on it let the tap land on the page), Back closes it. */
@@ -177,7 +178,7 @@ onBeforeUnmount(teardown)
       :class="{ 'is-sheet': sheet }"
       role="menu"
       tabindex="-1"
-      :aria-label="menu.title ?? 'Menu'"
+      :aria-label="menu.title ?? t('shell.menu.label')"
       :style="sheet ? undefined : { left: pos.left + 'px', top: pos.top + 'px' }"
       @contextmenu.prevent
     >

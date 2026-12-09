@@ -7,6 +7,7 @@ import { useRoute } from 'vue-router'
 import Icon from './Icon.vue'
 import { isTyping, KeyLevel, useKeyLayer } from '@/services/keyboard'
 import { onBack } from '@/services/backClose'
+import { t } from '@/i18n'
 
 const props = withDefaults(defineProps<{ title: string; wide?: boolean; dismissable?: boolean }>(), { dismissable: true })
 const emit = defineEmits<{ close: [] }>()
@@ -95,7 +96,7 @@ function keepInside(e: KeyboardEvent) {
       <div ref="box" class="rv-dialog rv-brackets" :class="{ wide }" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1" @keydown="keepInside">
         <header>
           <span class="rv-label">{{ title }}</span>
-          <button class="rv-icon-btn" type="button" title="Close (Esc)" :disabled="!dismissable" @click="emit('close')"><Icon name="close" /></button>
+          <button class="rv-icon-btn" type="button" :title="t('shell.dialog.closeEsc')" :disabled="!dismissable" @click="emit('close')"><Icon name="close" /></button>
         </header>
         <div class="dlg-body"><slot /></div>
         <footer v-if="$slots.footer"><slot name="footer" /></footer>

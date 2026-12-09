@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+
 export type Rating = 's' | 'q' | 'e'
 export type MediaKind = 'image' | 'animated' | 'video' | 'flash' | 'unknown'
 
@@ -151,21 +153,31 @@ export interface UserInfo {
   level: string | null
 }
 
+/** The site's tag categories; label and plural (a heading over a category's tags) are messages,
+    read when shown (the language may change). */
 export const TAG_CATEGORIES: { id: number; key: string; label: string; plural: string }[] = [
-  { id: 1, key: 'artist', label: 'Artist', plural: 'Artists' },
-  { id: 2, key: 'contributor', label: 'Contributor', plural: 'Contributors' },
-  { id: 3, key: 'copyright', label: 'Copyright', plural: 'Copyrights' },
-  { id: 4, key: 'character', label: 'Character', plural: 'Characters' },
-  { id: 5, key: 'species', label: 'Species', plural: 'Species' },
-  { id: 0, key: 'general', label: 'General', plural: 'General' },
-  { id: 8, key: 'lore', label: 'Lore', plural: 'Lore' },
-  { id: 7, key: 'meta', label: 'Meta', plural: 'Meta' },
-  { id: 6, key: 'invalid', label: 'Invalid', plural: 'Invalid' },
+  { id: 1, key: 'artist', get label() { return t('search.category.artist') }, get plural() { return t('search.categoryHeading.artist') } },
+  { id: 2, key: 'contributor', get label() { return t('search.category.contributor') }, get plural() { return t('search.categoryHeading.contributor') } },
+  { id: 3, key: 'copyright', get label() { return t('search.category.copyright') }, get plural() { return t('search.categoryHeading.copyright') } },
+  { id: 4, key: 'character', get label() { return t('search.category.character') }, get plural() { return t('search.categoryHeading.character') } },
+  { id: 5, key: 'species', get label() { return t('search.category.species') }, get plural() { return t('search.categoryHeading.species') } },
+  { id: 0, key: 'general', get label() { return t('search.category.general') }, get plural() { return t('search.categoryHeading.general') } },
+  { id: 8, key: 'lore', get label() { return t('search.category.lore') }, get plural() { return t('search.categoryHeading.lore') } },
+  { id: 7, key: 'meta', get label() { return t('search.category.meta') }, get plural() { return t('search.categoryHeading.meta') } },
+  { id: 6, key: 'invalid', get label() { return t('search.category.invalid') }, get plural() { return t('search.categoryHeading.invalid') } },
 ]
 
 export const CATEGORY_BY_KEY: Record<string, number> = Object.fromEntries(
   TAG_CATEGORIES.map((c) => [c.key, c.id]),
 )
-export const CATEGORY_LABEL: Record<number, string> = Object.fromEntries(
-  TAG_CATEGORIES.map((c) => [c.id, c.label]),
+/** A pool's kind as shown: the site's value ("series", "collection") in the current language, any
+    other value as it comes. */
+export function poolCategoryLabel(category: string): string {
+  return category === 'series' ? t('search.poolCategory.series') : category === 'collection' ? t('search.poolCategory.collection') : category
+}
+
+/** A category's name by id, read when shown. */
+export const CATEGORY_LABEL: Record<number, string> = Object.defineProperties(
+  {} as Record<number, string>,
+  Object.fromEntries(TAG_CATEGORIES.map((c) => [c.id, { get: () => c.label, enumerable: true }])),
 )

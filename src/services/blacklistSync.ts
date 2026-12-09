@@ -18,6 +18,7 @@ import { getUser, guestBlacklist, setAccountBlacklist } from '@/api/endpoints'
 import { useBlacklist } from '@/stores/blacklist'
 import { useSites } from '@/stores/sites'
 import { useUi } from '@/stores/ui'
+import { t } from '@/i18n'
 
 /** e621's default blacklist for visitors without an account (e926's is the same), as the site gave it
     on 2026-11-26: for when the site cannot be asked. */
@@ -55,10 +56,10 @@ export async function siteGuestBlacklist(url: string): Promise<string | null> {
 export async function applyGuestDefault(url: string): Promise<void> {
   const bl = useBlacklist()
   if (linesOf(bl.text).length) return
-  const t = await siteGuestBlacklist(url)
-  if (!t || linesOf(bl.text).length) return
-  bl.text = t
-  useUi().toast('The site’s default blacklist is on, as on its own pages: Settings › Blacklist to change it', { ms: 7000 })
+  const text = await siteGuestBlacklist(url)
+  if (!text || linesOf(bl.text).length) return
+  bl.text = text
+  useUi().toast(t('pages.blacklistSync.guestDefault'), { ms: 7000 })
 }
 
 /** The rules of a blacklist, one per non-empty line. */
@@ -110,7 +111,7 @@ const accountKey = (s: { url: string; username: string }) => `${s.url}|${s.usern
 /* The site or the account can change while a request is out (e621 ↔ e926, another account signed
    in): what was read for one is never written to the other. A read carries the account it was for
    (`key`); a write, or anything kept from it, checks it is still the one in use. */
-const CHANGED = 'The site or account changed meanwhile: nothing was sent.'
+const changed = () => t('pages.blacklistSync.changed')
 const stillOn = (key: string) => {
   const s = account()
   return !!s && accountKey(s) === key
@@ -119,20 +120,20 @@ const stillOn = (key: string) => {
 /** The account's blacklist, read now. */
 export async function readAccountBlacklist(): Promise<{ userId: number; text: string; key: string }> {
   const s = account()
-  if (!s) throw new Error('No account is signed in on this site.')
+  if (!s) throw new Error(t('pages.blacklistSync.noAccount'))
   const key = accountKey(s)
   const user = await getUser(s.username)
-  if (!stillOn(key)) throw new Error(CHANGED)
-  if (!user) throw new Error('The site did not return the account.')
+  if (!stillOn(key)) throw new Error(changed())
+  if (!user) throw new Error(t('pages.blacklistSync.noUser'))
   // No blacklist in the answer is not an empty one: read as empty, the compare said every rule here
   // was missing there, and Push replaced the account's list without the confirmation it shows when
   // rules would go.
-  if (user.blacklistedTags == null) throw new Error('The site did not give the account’s blacklist: it could not be read.')
+  if (user.blacklistedTags == null) throw new Error(t('pages.blacklistSync.unreadable'))
   return { userId: user.id, text: user.blacklistedTags, key }
 }
 /** Replace the account's blacklist with this text (`key`: the account it was read for). */
 export async function writeAccountBlacklist(userId: number, text: string, key: string): Promise<void> {
-  if (!stillOn(key)) throw new Error(CHANGED)
+  if (!stillOn(key)) throw new Error(changed())
   await setAccountBlacklist(userId, text)
   if (stillOn(key)) clearConflict()
 }
@@ -195,8 +196,8 @@ export async function keepBlacklistInStep(opts: { force?: boolean } = {}): Promi
   if (addedThere.length) bl.text = [...H, ...addedThere].join('\n')
   if (removedThere.length || removedHere.length) bl.conflict = { site: s.url, siteName: s.name, user: s.username, userId: acc.userId, account: accountText }
   rememberSynced(accountText)
-  const moved = [addedThere.length && `${addedThere.length} from your ${s.name} account added here`, addedHere.length && `${addedHere.length} added to the account`].filter(Boolean)
-  if (moved.length) useUi().toast(`Blacklist kept in step: ${moved.join(', ')}`, { tone: 'ok', ms: 6000 })
+  const moved = [addedThere.length && t('pages.blacklistSync.addedHere', { count: addedThere.length, site: s.name }), addedHere.length && t('pages.blacklistSync.addedThere', { count: addedHere.length })].filter(Boolean)
+  if (moved.length) useUi().toast(t('pages.blacklistSync.inStep', { changes: moved.join(', ') }), { tone: 'ok', ms: 6000 })
 }
 
 function clearConflict() {
@@ -235,7 +236,7 @@ export async function compareWithAccount(opts: { force?: boolean; known?: { user
     bl.text = accountRules.join('\n')
     clearConflict()
     rememberSynced(acc.text)
-    useUi().toast(`Blacklist copied from your ${s.name} account (${accountRules.length} rule${accountRules.length === 1 ? '' : 's'})`, { tone: 'ok', ms: 6000 })
+    useUi().toast(t('pages.blacklistSync.copied', { count: accountRules.length, site: s.name }), { tone: 'ok', ms: 6000 })
     return
   }
   if (sameBlacklist(diffBlacklists(bl.text, acc.text))) {
@@ -257,10 +258,10 @@ export function resolveConflict(choice: 'account' | 'pawbs' | 'merge'): void {
   bl.conflict = null
   rememberSynced(c.account)
   const ui = useUi()
-  if (choice === 'pawbs') ui.toast('Kept pawbs’s blacklist', { tone: 'ok' })
+  if (choice === 'pawbs') ui.toast(t('pages.blacklistSync.keptOwn'), { tone: 'ok' })
   else
-    ui.toast(choice === 'account' ? 'Now using the account’s blacklist' : 'Blacklists merged', {
+    ui.toast(choice === 'account' ? t('pages.blacklistSync.useAccount') : t('pages.blacklistSync.merged'), {
       tone: 'ok',
-      action: { label: 'Undo', run: () => ((bl.text = before), (bl.conflict = c)) },
+      action: { label: t('common.undo'), run: () => ((bl.text = before), (bl.conflict = c)) },
     })
 }

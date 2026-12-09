@@ -8,6 +8,7 @@ import { useRoute } from 'vue-router'
 import Icon from './Icon.vue'
 import { KeyLevel, useKeyLayer } from '@/services/keyboard'
 import { onBack } from '@/services/backClose'
+import { t } from '@/i18n'
 
 const props = defineProps<{ open: boolean; title?: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -98,7 +99,7 @@ function onDragEnd() {
           class="rv-sheet"
           role="dialog"
           aria-modal="true"
-          :aria-label="title ?? 'Menu'"
+          :aria-label="title ?? t('shell.menu.label')"
           tabindex="-1"
           :style="drag ? { transform: `translateY(${drag}px)`, transition: 'none' } : undefined"
         >
@@ -106,7 +107,7 @@ function onDragEnd() {
             <span class="handle" aria-hidden="true"></span>
             <header v-if="title">
               <span class="rv-label">{{ title }}</span>
-              <button class="rv-icon-btn" type="button" title="Close" aria-label="Close" @click="emit('close')"><Icon name="close" /></button>
+              <button class="rv-icon-btn" type="button" :title="t('common.close')" :aria-label="t('common.close')" @click="emit('close')"><Icon name="close" /></button>
             </header>
           </div>
           <div class="sheet-body"><slot /></div>

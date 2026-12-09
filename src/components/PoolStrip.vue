@@ -10,6 +10,7 @@ import type { Post } from '@/api/types'
 import { pickImageUrl } from '@/services/media'
 import { useBlacklist } from '@/stores/blacklist'
 import { useSettings } from '@/stores/settings'
+import { t } from '@/i18n'
 
 const props = defineProps<{ posts: Post[]; loading: boolean; done: boolean; error: string | null; pageOf: (p: Post) => number; total: number }>()
 const emit = defineEmits<{ more: []; open: [post: Post]; page: [n: number]; retry: [] }>()
@@ -112,18 +113,18 @@ defineExpose({ scrollToPage })
     <figure v-for="p in posts" :key="p.id" class="pg" :data-page="pageOf(p)" :style="{ aspectRatio: ratio(p), maxWidth: MAX_W + 'px' }">
       <template v-if="blacklist.match(p)">
         <div class="masked">
-          <span class="rv-label">Page {{ pageOf(p) }} // blacklisted</span>
+          <span class="rv-label">{{ t('viewer.strip.blacklisted', { page: pageOf(p) }) }}</span>
           <span class="rv-hint">{{ blacklist.match(p) }}</span>
-          <button class="rv-btn rv-btn--sm" type="button" @click="blacklist.reveal(p.id)"><Icon name="eye" />Show this page</button>
+          <button class="rv-btn rv-btn--sm" type="button" @click="blacklist.reveal(p.id)"><Icon name="eye" />{{ t('viewer.strip.show') }}</button>
         </div>
       </template>
-      <button v-else-if="p.kind === 'video' || p.kind === 'flash' || !src(p)" class="other" type="button" data-press="off" :title="`Page ${pageOf(p)}: open in the gallery`" @click="emit('open', p)">
+      <button v-else-if="p.kind === 'video' || p.kind === 'flash' || !src(p)" class="other" type="button" data-press="off" :title="t('viewer.strip.open', { page: pageOf(p) })" @click="emit('open', p)">
         <img v-if="p.previewUrl || p.sampleUrl" :src="(p.sampleUrl ?? p.previewUrl)!" alt="" loading="lazy" decoding="async" />
         <span class="play"><Icon :name="p.kind === 'video' ? 'play' : 'external'" :size="22" /></span>
       </button>
       <!-- A button, so the keyboard opens a page in the gallery too (a bare picture only took clicks). -->
-      <button v-else class="page" type="button" data-press="off" :title="`Page ${pageOf(p)}: open in the gallery`" @click="emit('open', p)">
-        <img :src="src(p)!" :alt="`Page ${pageOf(p)}`" loading="lazy" decoding="async" draggable="false" />
+      <button v-else class="page" type="button" data-press="off" :title="t('viewer.strip.open', { page: pageOf(p) })" @click="emit('open', p)">
+        <img :src="src(p)!" :alt="t('viewer.strip.page', { page: pageOf(p) })" loading="lazy" decoding="async" draggable="false" />
       </button>
       <figcaption class="pno tabular">{{ pageOf(p) }} / {{ total }}</figcaption>
     </figure>
@@ -131,9 +132,9 @@ defineExpose({ scrollToPage })
       <LoadingPole v-if="loading" />
       <template v-else-if="error">
         <p class="rv-hint bad">{{ error }}</p>
-        <button class="rv-btn rv-btn--sm" type="button" @click="emit('retry')">Retry</button>
+        <button class="rv-btn rv-btn--sm" type="button" @click="emit('retry')">{{ t('common.retry') }}</button>
       </template>
-      <p v-else-if="done" class="rv-label">End // {{ total }} pages</p>
+      <p v-else-if="done" class="rv-label">{{ t('viewer.strip.end', { count: total }) }}</p>
     </div>
   </div>
 </template>

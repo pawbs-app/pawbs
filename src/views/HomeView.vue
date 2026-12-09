@@ -30,6 +30,7 @@ import { useBlacklist } from '@/stores/blacklist'
 import { useSettings } from '@/stores/settings'
 import { formatCount } from '@/utils/format'
 import { vDecode } from '@/directives/decode'
+import { t, tr, T } from '@/i18n'
 
 const router = useRouter()
 const searches = useSearches()
@@ -83,19 +84,19 @@ const inboxTop = computed(() => inbox.entries.value.slice(0, INBOX_SHOWN))
 const menus = useQueryMenus()
 const actions = usePostActions()
 function onRecentMenu(e: MouseEvent, q: string) {
-  openMenu(e, [...menus.searchEntries(q), 'sep', { label: 'Remove from history', icon: 'trash', run: () => searches.forget(q) }], q)
+  openMenu(e, [...menus.searchEntries(q), 'sep', { label: t('pages.history.remove'), icon: 'trash', run: () => searches.forget(q) }], q)
 }
 function onMiniMenu(e: MouseEvent, p: Post) {
   const href = (e.currentTarget as HTMLAnchorElement | null)?.href ?? ''
   openMenu(
     e,
     [
-      { label: 'Open', icon: 'eye', href: href || undefined, run: () => void router.push({ path: '/history', query: { post: String(p.id) } }) },
-      { label: 'Open in a new tab', icon: 'external', disabled: !href, run: () => openInNewTab(href) },
+      { label: t('pages.menu.open'), icon: 'eye', href: href || undefined, run: () => void router.push({ path: '/history', query: { post: String(p.id) } }) },
+      { label: t('pages.menu.openNewTab'), icon: 'external', disabled: !href, run: () => openInNewTab(href) },
       'sep',
       ...actions.postEntries(p),
     ],
-    `Post #${p.id}`,
+    t('pages.post.title', { id: p.id }),
   )
 }
 /* What the site is looking at: the tags searched most today, and the ones gaining posts fast. A tag
@@ -135,12 +136,12 @@ function onTrendMenu(e: MouseEvent, tag: string) {
   openMenu(e, menus.tagEntries(tag), prettyTag(tag))
 }
 
-const quick = [
-  { label: 'Latest', q: '', icon: 'clock' },
-  { label: 'Best this week', q: 'date:week order:score', icon: 'trend' },
-  { label: 'Videos', q: '~type:webm ~type:mp4 order:score date:month', icon: 'play' },
-  { label: 'Random', q: 'order:random score:>20', icon: 'shuffle' },
-]
+const quick = computed(() => [
+  { label: t('pages.home.quickLatest'), q: '', icon: 'clock' },
+  { label: t('pages.home.quickBest'), q: 'date:week order:score', icon: 'trend' },
+  { label: t('pages.home.quickVideos'), q: '~type:webm ~type:mp4 order:score date:month', icon: 'play' },
+  { label: t('pages.home.quickRandom'), q: 'order:random score:>20', icon: 'shuffle' },
+])
 </script>
 
 <template>
@@ -148,15 +149,15 @@ const quick = [
     <section class="hero">
       <h1 class="name"><PawMark framed tap class="mark" /><span v-decode="'pawbs'"></span></h1>
       <p class="tag readout">
-        {{ sites.active?.name }} // {{ sites.hasAccount ? sites.active?.username : 'guest' }}<template v-if="favorites.count"> // {{ favorites.count }} {{ favorites.count === 1 ? 'favourite' : 'favourites' }}</template>
+        {{ sites.active?.name }} // {{ sites.hasAccount ? sites.active?.username : t('pages.home.guest') }}<template v-if="favorites.count"> // {{ t('pages.home.favourites', { count: favorites.count }) }}</template>
       </p>
-      <SearchBox ref="box" v-model="text" size="large" placeholder="Search tags: fox solo -comic" @submit="go" @assistant="openAssistant" />
+      <SearchBox ref="box" v-model="text" size="large" :placeholder="t('pages.home.searchPlaceholder')" @submit="go" @assistant="openAssistant" />
       <div class="quick">
         <button v-for="q in quick" :key="q.label" v-new-tab="{ path: '/posts', query: { q: q.q } }" class="rv-btn rv-btn--sm" type="button" @click="go(q.q)" @contextmenu="openMenu($event, menus.searchEntries(q.q), q.label)">
           <Icon :name="q.icon" />{{ q.label }}
         </button>
-        <RouterLink class="rv-btn rv-btn--sm" to="/popular"><Icon name="trend" />Popular</RouterLink>
-        <button v-if="canInstall" class="rv-btn rv-btn--sm" type="button" title="Install pawbs as an app" @click="install"><Icon name="install" />Install app</button>
+        <RouterLink class="rv-btn rv-btn--sm" to="/popular"><Icon name="trend" />{{ t('pages.home.popular') }}</RouterLink>
+        <button v-if="canInstall" class="rv-btn rv-btn--sm" type="button" :title="t('pages.home.installTitle')" @click="install"><Icon name="install" />{{ t('pages.home.install') }}</button>
       </div>
     </section>
 
@@ -164,27 +165,27 @@ const quick = [
 
     <section class="block inbox">
       <div class="block-head">
-        <h2 class="rv-heading rv-label">Following</h2>
-        <span v-if="inbox.total.value" class="readout"><b>{{ inbox.total.value }}</b> new</span>
-        <span v-if="follows.checking" class="readout">Checking {{ Math.round(follows.progress * 100) }}%</span>
-        <button v-else-if="inbox.entries.value.length" class="rv-small-btn" type="button" @click="follows.check(true)">Check now</button>
-        <RouterLink v-if="inbox.entries.value.length" class="rv-small-btn" to="/following">All {{ inbox.entries.value.length }}</RouterLink>
+        <h2 class="rv-heading rv-label">{{ t('pages.home.following') }}</h2>
+        <span v-if="inbox.total.value" class="readout"><T :m="tr('pages.count.new')" :p="{ count: inbox.total.value }"><template #n><b>{{ inbox.total.value }}</b></template></T></span>
+        <span v-if="follows.checking" class="readout">{{ t('pages.following.checking', { percent: Math.round(follows.progress * 100) }) }}</span>
+        <button v-else-if="inbox.entries.value.length" class="rv-small-btn" type="button" @click="follows.check(true)">{{ t('pages.following.checkNow') }}</button>
+        <RouterLink v-if="inbox.entries.value.length" class="rv-small-btn" to="/following">{{ t('pages.home.all', { count: inbox.entries.value.length }) }}</RouterLink>
       </div>
       <InboxRows v-if="inboxTop.length" :entries="inboxTop" cols />
-      <p v-else class="rv-hint">Follow a tag, an artist or a whole search (the Follow button on its results), or save a pool, to see here what is new since you last looked.</p>
+      <p v-else class="rv-hint">{{ t('pages.home.followHint') }}</p>
     </section>
 
     <section v-if="showTrends && (trendTags.length || risingTags.length)" class="trends">
       <div v-if="trendTags.length" class="trow">
-        <span class="rv-label">Trending today</span>
-        <button v-for="t in trendTags" :key="t.tag" v-new-tab="{ path: '/posts', query: { q: t.tag } }" class="chip" type="button" :title="`Searched ${t.count} times today`" @click="go(t.tag)" @contextmenu="onTrendMenu($event, t.tag)">
-          <span class="t">{{ prettyTag(t.tag) }}</span>
+        <span class="rv-label">{{ t('pages.home.trending') }}</span>
+        <button v-for="trend in trendTags" :key="trend.tag" v-new-tab="{ path: '/posts', query: { q: trend.tag } }" class="chip" type="button" :title="t('pages.home.searchedToday', { count: trend.count })" @click="go(trend.tag)" @contextmenu="onTrendMenu($event, trend.tag)">
+          <span class="t">{{ prettyTag(trend.tag) }}</span>
         </button>
       </div>
       <div v-if="risingTags.length" class="trow">
-        <span class="rv-label">Rising</span>
-        <button v-for="t in risingTags" :key="t.name" v-new-tab="{ path: '/posts', query: { q: t.name } }" class="chip" type="button" :title="`${formatCount(t.postCount)} posts`" @click="go(t.name)" @contextmenu="onTrendMenu($event, t.name)">
-          <span class="t" :class="'cat-' + t.category">{{ prettyTag(t.name) }}</span>
+        <span class="rv-label">{{ t('pages.home.rising') }}</span>
+        <button v-for="tag in risingTags" :key="tag.name" v-new-tab="{ path: '/posts', query: { q: tag.name } }" class="chip" type="button" :title="t('pages.home.risingPosts', { n: formatCount(tag.postCount), count: tag.postCount })" @click="go(tag.name)" @contextmenu="onTrendMenu($event, tag.name)">
+          <span class="t" :class="'cat-' + tag.category">{{ prettyTag(tag.name) }}</span>
         </button>
       </div>
     </section>
@@ -192,8 +193,8 @@ const quick = [
     <div class="cols">
       <section class="block">
         <div class="block-head">
-          <h2 class="rv-heading rv-label">Recent searches</h2>
-          <button v-if="searches.recent.length" class="rv-small-btn" type="button" @click="searches.clearRecent()">Clear</button>
+          <h2 class="rv-heading rv-label">{{ t('pages.home.recentSearches') }}</h2>
+          <button v-if="searches.recent.length" class="rv-small-btn" type="button" @click="searches.clearRecent()">{{ t('common.clear') }}</button>
         </div>
         <div v-if="searches.recent.length" class="rows">
           <div v-for="r in searches.recent.slice(0, 10)" :key="r.q" class="r" @contextmenu="onRecentMenu($event, r.q)">
@@ -203,17 +204,17 @@ const quick = [
               <span class="sub hide-s">{{ relativeTime(r.at) }}</span>
             </button>
             <span class="tools">
-              <button class="rv-icon-btn" type="button" title="Forget" @click="searches.forget(r.q)"><Icon name="close" /></button>
+              <button class="rv-icon-btn" type="button" :title="t('pages.home.forget')" @click="searches.forget(r.q)"><Icon name="close" /></button>
             </span>
           </div>
         </div>
-        <p v-else class="rv-hint">Searches you run appear here.</p>
+        <p v-else class="rv-hint">{{ t('pages.home.noSearches') }}</p>
       </section>
 
       <section v-if="recentPosts.length" class="block">
         <div class="block-head">
-          <h2 class="rv-heading rv-label">Recently viewed</h2>
-          <RouterLink class="rv-small-btn" to="/history">History</RouterLink>
+          <h2 class="rv-heading rv-label">{{ t('pages.home.recentlyViewed') }}</h2>
+          <RouterLink class="rv-small-btn" to="/history">{{ t('pages.home.history') }}</RouterLink>
         </div>
         <div class="strip">
           <RouterLink
@@ -230,7 +231,13 @@ const quick = [
       </section>
     </div>
 
-    <p class="keys rv-hint">Press <kbd>?</kbd> for keyboard shortcuts · <kbd>/</kbd> to search · <kbd>Q</kbd> for the query assistant.</p>
+    <p class="keys rv-hint">
+      <T :m="tr('pages.home.keys')">
+        <template #help><kbd>?</kbd></template>
+        <template #search><kbd>/</kbd></template>
+        <template #assistant><kbd>Q</kbd></template>
+      </T>
+    </p>
   </div>
 </template>
 

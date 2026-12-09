@@ -16,6 +16,7 @@ import { useUi } from '@/stores/ui'
 import { usePostActions } from '@/composables/postActions'
 import { useKeyLayer } from '@/services/keyboard'
 import { phone } from '@/composables/phone'
+import { t } from '@/i18n'
 
 const route = useRoute()
 const sel = useSelection()
@@ -57,17 +58,17 @@ const saved = computed(() => sel.posts.filter((p) => favorites.isSaved(p)))
 function favourite() {
   const list = unsaved.value
   for (const p of list) favorites.toggle(p)
-  ui.toast(`${list.length} post${list.length === 1 ? '' : 's'} saved to favourites`, { tone: 'ok' })
+  ui.toast(t('grid.selection.saved', { count: list.length }), { tone: 'ok' })
 }
 function unfavourite() {
   const list = saved.value
   for (const p of list) favorites.toggle(p)
-  ui.toast(`${list.length} post${list.length === 1 ? '' : 's'} removed from favourites`, {
-    action: { label: 'Undo', run: () => list.forEach((p) => !favorites.isSaved(p) && favorites.toggle(p)) },
+  ui.toast(t('grid.selection.removed', { count: list.length }), {
+    action: { label: t('common.undo'), run: () => list.forEach((p) => !favorites.isSaved(p) && favorites.toggle(p)) },
   })
 }
 function addTo() {
-  ui.addToSet = { posts: sel.posts, title: 'the selection' }
+  ui.addToSet = { posts: sel.posts, title: t('grid.selection.from') }
 }
 function notInterested() {
   actions.notInterested(sel.posts)
@@ -93,24 +94,24 @@ useKeyLayer((e) => {
 </script>
 
 <template>
-  <div v-if="shown" ref="bar" class="selbar" role="toolbar" aria-label="Selected posts">
-    <span class="readout tabular"><b>{{ sel.count }}</b><span class="hide-xs"> selected</span></span>
-    <button class="rv-icon-btn" type="button" :disabled="sel.count >= sel.total()" :title="`Select all ${sel.total()} shown (Ctrl+A)`" @click="sel.selectAll()"><Icon name="select" /></button>
+  <div v-if="shown" ref="bar" class="selbar" role="toolbar" :aria-label="t('grid.selection.label')">
+    <span class="readout tabular"><b>{{ sel.count }}</b><span class="hide-xs"> {{ t('grid.selection.selected', { count: sel.count }) }}</span></span>
+    <button class="rv-icon-btn" type="button" :disabled="sel.count >= sel.total()" :title="t('grid.selection.selectAll', { count: sel.total() })" @click="sel.selectAll()"><Icon name="select" /></button>
     <span class="sep" aria-hidden="true"></span>
-    <button class="rv-btn rv-btn--sm" type="button" :disabled="!unsaved.length" title="Save the selected posts to favourites" @click="favourite">
-      <Icon name="bookmark-on" /><span class="lbl">Favourite</span>
+    <button class="rv-btn rv-btn--sm" type="button" :disabled="!unsaved.length" :title="t('grid.selection.save')" @click="favourite">
+      <Icon name="bookmark-on" /><span class="lbl">{{ t('grid.selection.favourite') }}</span>
     </button>
-    <button v-if="saved.length" class="rv-icon-btn" type="button" title="Remove the selected posts from favourites" @click="unfavourite"><Icon name="bookmark" /></button>
-    <button class="rv-btn rv-btn--sm" type="button" :title="mySets.available ? 'Add the selected posts to a collection or set' : 'Add the selected posts to a collection'" @click="addTo">
-      <Icon name="collection" /><span class="lbl">Add to…</span>
+    <button v-if="saved.length" class="rv-icon-btn" type="button" :title="t('grid.selection.unsave')" @click="unfavourite"><Icon name="bookmark" /></button>
+    <button class="rv-btn rv-btn--sm" type="button" :title="mySets.available ? t('grid.selection.addToSet') : t('grid.selection.addTo')" @click="addTo">
+      <Icon name="collection" /><span class="lbl">{{ t('grid.selection.add') }}</span>
     </button>
-    <button v-if="DOWNLOADS" class="rv-icon-btn" type="button" title="Save the files of the selected posts…" @click="bulk = sel.posts"><Icon name="download" /></button>
-    <button class="rv-icon-btn" type="button" title="Not interested: hide the selected posts for good" @click="notInterested"><Icon name="eye-off" /></button>
+    <button v-if="DOWNLOADS" class="rv-icon-btn" type="button" :title="t('grid.selection.files')" @click="bulk = sel.posts"><Icon name="download" /></button>
+    <button class="rv-icon-btn" type="button" :title="t('grid.selection.hide')" @click="notInterested"><Icon name="eye-off" /></button>
     <template v-for="a in sel.extra" :key="a.label">
       <button class="rv-icon-btn" :class="{ danger: a.danger }" type="button" :title="a.label" @click="runExtra(a.run)"><Icon :name="a.icon" /></button>
     </template>
     <span class="sep" aria-hidden="true"></span>
-    <button class="rv-icon-btn close" type="button" title="Clear the selection (Esc)" @click="sel.clear()"><Icon name="close" /></button>
+    <button class="rv-icon-btn close" type="button" :title="t('grid.selection.clear')" @click="sel.clear()"><Icon name="close" /></button>
   </div>
   <BulkSaveDialog v-if="bulk" :posts="bulk" title="selection" @close="bulk = null" />
 </template>

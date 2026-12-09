@@ -41,6 +41,7 @@ import AgeGate from './components/AgeGate.vue'
 import TabBar from './components/TabBar.vue'
 import { checkOwnServer, onCheckPassed } from './services/held'
 import { disguise } from './services/disguise'
+import { t } from './i18n'
 
 const route = useRoute()
 // Seen posts (composables/seen): another page or query is a new list; the gallery opening over one is not.
@@ -196,9 +197,9 @@ onMounted(async () => {
   const rest = q.toString()
   history.replaceState(history.state, '', location.pathname + (rest ? `?${rest}` : '') + location.hash)
   if (!said.trim()) return
-  const to = (said.match(/https?:\/\/\S+/g) ?? [said.trim()]).map((l) => pastedTarget(l, sites.active?.url, false)).find((t) => !!t)
+  const to = (said.match(/https?:\/\/\S+/g) ?? [said.trim()]).map((l) => pastedTarget(l, sites.active?.url, false)).find((target) => !!target)
   if (to) void appRouter.push(to)
-  else ui.toast('Shared with pawbs: not a link to a post, a search, a pool or a set on e621 or e926', { tone: 'warn', ms: 7000 })
+  else ui.toast(t('shell.app.sharedNotLink'), { tone: 'warn', ms: 7000 })
 })
 
 // The browser's promise to keep this data, asked where it asks nobody (services/keepData); the backup
@@ -284,19 +285,19 @@ onMounted(() => {
     return // no storage: no way to tell an update from a first visit
   }
   if (last === APP_VERSION || (!last && !sites.sites.length)) return
-  window.setTimeout(() => ui.toast(`Updated to pawbs ${APP_VERSION}`, { tone: 'ok', ms: 5000 }), 600)
+  window.setTimeout(() => ui.toast(t('shell.app.updated', { version: APP_VERSION }), { tone: 'ok', ms: 5000 }), 600)
 })
 
 let reloadPending = false
 function reloadForUpdate() {
   // Encrypted: a reload means unlocking again, so the new version waits for the next lock.
   if (vaultMeta()) {
-    if (!reloadPending) ui.toast('A new version of pawbs is ready: it loads the next time pawbs locks')
+    if (!reloadPending) ui.toast(t('shell.app.updateAtLock'))
     reloadPending = true
     return
   }
   if (ui.busy) {
-    if (!reloadPending) ui.toast('A new version of pawbs is ready: it loads when the save finishes')
+    if (!reloadPending) ui.toast(t('shell.app.updateAfterSave'))
     reloadPending = true
     return
   }
@@ -362,11 +363,11 @@ onCheckPassed(() => {
   </main>
 
   <div v-if="ui.assistantOpen" class="qa-sheet" @pointerdown.self="closeAssistant()">
-    <div ref="qaBox" class="qa-box rv-brackets" role="dialog" aria-label="Query assistant" tabindex="-1">
+    <div ref="qaBox" class="qa-box rv-brackets" role="dialog" :aria-label="t('shell.app.assistant')" tabindex="-1">
       <header class="qa-head">
-        <span class="rv-label">Query assistant</span>
-        <span class="rv-hint">Build a search from tags and filters; the search field follows as you go.</span>
-        <button class="rv-icon-btn" type="button" title="Close (Esc)" @click="closeAssistant()"><Icon name="close" /></button>
+        <span class="rv-label">{{ t('shell.app.assistant') }}</span>
+        <span class="rv-hint">{{ t('shell.app.assistantHint') }}</span>
+        <button class="rv-icon-btn" type="button" :title="t('shell.dialog.closeEsc')" @click="closeAssistant()"><Icon name="close" /></button>
       </header>
       <QueryAssistant v-model="ui.searchText" @submit="submitAssistant" @close="closeAssistant()" />
     </div>

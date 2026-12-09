@@ -4,12 +4,13 @@
    to work, so without it the loss would only show at the next start. Settings › Data says it too.
    Also: encrypted values that did not open at unlock (damaged on disk), left as they are until the
    person chooses to replace them. */
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import Icon from './Icon.vue'
 import { damagedCount, nothingKept, onDamaged, replaceDamaged, storageProblem } from '@/stores/persist'
+import { t } from '@/i18n'
 
 const shown = ref(nothingKept())
-const text = storageProblem()
+const text = computed(() => storageProblem())
 const reload = () => location.reload()
 
 const damaged = ref(damagedCount())
@@ -25,25 +26,24 @@ function replace() {
   <div v-if="shown" class="rv-notice rv-brackets storage-trouble" role="alert">
     <Icon name="warning" />
     <div class="rv-notice-body">
-      <div class="rv-label rv-label--bad">Nothing is being saved</div>
+      <div class="rv-label rv-label--bad">{{ t('shell.storageTrouble.title') }}</div>
       <p class="rv-selectable">{{ text }}</p>
       <div class="row">
-        <button class="rv-btn rv-btn--sm" type="button" @click="reload"><Icon name="retry" />Reload</button>
-        <button class="rv-btn rv-btn--sm" type="button" @click="shown = false">Close</button>
+        <button class="rv-btn rv-btn--sm" type="button" @click="reload"><Icon name="retry" />{{ t('common.reload') }}</button>
+        <button class="rv-btn rv-btn--sm" type="button" @click="shown = false">{{ t('common.close') }}</button>
       </div>
     </div>
   </div>
   <div v-else-if="damagedShown && damaged" class="rv-notice rv-brackets storage-trouble" role="alert">
     <Icon name="warning" />
     <div class="rv-notice-body">
-      <div class="rv-label rv-label--bad">Some saved data could not be opened</div>
+      <div class="rv-label rv-label--bad">{{ t('shell.storageTrouble.damagedTitle') }}</div>
       <p class="rv-selectable">
-        {{ damaged === 1 ? 'One stored value' : `${damaged} stored values` }} could not be decrypted: damaged on this device. They are left as they are, and
-        changes to them are not saved, until you replace them with what pawbs shows now.
+        {{ t('shell.storageTrouble.damaged', { count: damaged }) }}
       </p>
       <div class="row">
-        <button class="rv-btn rv-btn--sm" type="button" @click="replace">Replace them</button>
-        <button class="rv-btn rv-btn--sm" type="button" @click="damagedShown = false">Not now</button>
+        <button class="rv-btn rv-btn--sm" type="button" @click="replace">{{ t('shell.storageTrouble.replace') }}</button>
+        <button class="rv-btn rv-btn--sm" type="button" @click="damagedShown = false">{{ t('common.notNow') }}</button>
       </div>
     </div>
   </div>

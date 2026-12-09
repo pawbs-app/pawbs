@@ -9,6 +9,7 @@ import Icon from './Icon.vue'
 import LoadingPole from './LoadingPole.vue'
 import { collectData } from '@/services/backupData'
 import { cancelTransfer, sendTransfer, transferState, type SentTransfer } from '@/services/transfer'
+import { t, tr, T } from '@/i18n/settings'
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -33,14 +34,14 @@ async function start() {
   error.value = ''
   qr.value = ''
   try {
-    const t = await sendTransfer(collectData(), withCode.value)
-    if (!alive) return void cancelTransfer(t) // closed while it was being sent: not left on the relay
+    const made = await sendTransfer(collectData(), withCode.value)
+    if (!alive) return void cancelTransfer(made) // closed while it was being sent: not left on the relay
     const { renderSVG } = await import('uqr')
-    if (!alive) return void cancelTransfer(t)
+    if (!alive) return void cancelTransfer(made)
     // Dark on light with a quiet border: what every scanner reads.
-    qr.value = renderSVG(t.link, { ecc: 'M', border: 2, blackColor: '#000', whiteColor: '#fff' })
-    sent.value = t
-    left.value = t.ttl
+    qr.value = renderSVG(made.link, { ecc: 'M', border: 2, blackColor: '#000', whiteColor: '#fff' })
+    sent.value = made
+    left.value = made.ttl
     state.value = 'ready'
     clock = window.setInterval(() => {
       left.value = Math.max(0, left.value - 1)
@@ -55,10 +56,10 @@ async function start() {
 }
 
 async function check() {
-  const t = sent.value
-  if (!t || state.value !== 'ready') return
+  const one = sent.value
+  if (!one || state.value !== 'ready') return
   try {
-    const s = await transferState(t)
+    const s = await transferState(one)
     if (s === 'taken') {
       stopTimers()
       state.value = 'taken'
@@ -104,53 +105,59 @@ const remaining = computed(() => `${Math.floor(left.value / 60)}:${String(left.v
 </script>
 
 <template>
-  <Dialog title="Send to another device" wide @close="close">
+  <Dialog :title="t('privacy.send.title')" wide @close="close">
     <div v-if="state === 'sending'" class="center">
       <LoadingPole />
-      <p class="rv-hint">Encrypting and sending…</p>
+      <p class="rv-hint">{{ t('privacy.send.sending') }}</p>
     </div>
 
     <div v-else-if="state === 'ready'" class="ready">
       <!-- eslint-disable-next-line vue/no-v-html : generated locally from our own link -->
-      <div class="qr" role="img" aria-label="QR code to scan with the other device" v-html="qr"></div>
+      <div class="qr" role="img" :aria-label="t('privacy.send.qr')" v-html="qr"></div>
       <div class="how">
         <p>
-          On the other device, scan this from pawbs: Settings › Data › <b>Receive</b>, or <b>From another device</b> on a new one. A camera app works too, but opens the
-          default browser, which may not be where pawbs is installed.
+          <T :m="tr('privacy.send.how')">
+            <template #receive><b>{{ t('privacy.send.receive') }}</b></template>
+            <template #fromDevice><b>{{ t('privacy.send.fromDevice') }}</b></template>
+          </T>
         </p>
         <div v-if="code" class="code-block">
-          <span class="rv-label">Or type this code</span>
+          <span class="rv-label">{{ t('privacy.send.typeCode') }}</span>
           <span class="code tabular rv-selectable">{{ code }}</span>
         </div>
         <div v-else class="code-block">
-          <button class="rv-btn rv-btn--sm ask" type="button" title="Make an 8-digit code to type on the other device" @click="askForCode">Can’t scan? Use a code</button>
+          <button class="rv-btn rv-btn--sm ask" type="button" :title="t('privacy.send.askCodeTitle')" @click="askForCode">{{ t('privacy.send.askCode') }}</button>
         </div>
-        <p class="readout">Expires in <b class="tabular">{{ remaining }}</b> // works once</p>
-        <p class="rv-hint">Waiting for the other device…</p>
+        <p class="readout">
+          <T :m="tr('privacy.send.expires')">
+            <template #time><b class="tabular">{{ remaining }}</b></template>
+          </T>
+        </p>
+        <p class="rv-hint">{{ t('privacy.send.waiting') }}</p>
       </div>
     </div>
 
     <div v-else-if="state === 'taken'" class="center">
       <span class="done"><Icon name="check" :size="22" /></span>
-      <p>The other device received the data.</p>
+      <p>{{ t('privacy.send.taken') }}</p>
     </div>
 
     <div v-else-if="state === 'expired'" class="center">
-      <p class="rv-label">Expired</p>
-      <p class="rv-hint">Nothing was received in 5 minutes. The relay has forgotten the transfer.</p>
+      <p class="rv-label">{{ t('privacy.send.expired') }}</p>
+      <p class="rv-hint">{{ t('privacy.send.expiredHint') }}</p>
     </div>
 
     <div v-else class="center">
-      <p class="rv-label rv-label--bad">Not sent</p>
+      <p class="rv-label rv-label--bad">{{ t('privacy.send.failed') }}</p>
       <p class="rv-hint rv-selectable">{{ error }}</p>
     </div>
 
     <template #footer>
-      <p v-if="state === 'ready' && code" class="rv-hint grow small">Encrypted on this device. A typed code protects it less than the QR code: prefer scanning when you can.</p>
-      <p v-else-if="state === 'ready'" class="rv-hint grow small">Encrypted on this device; the relay cannot read it.</p>
+      <p v-if="state === 'ready' && code" class="rv-hint grow small">{{ t('privacy.send.codeLess') }}</p>
+      <p v-else-if="state === 'ready'" class="rv-hint grow small">{{ t('privacy.send.encrypted') }}</p>
       <span v-else class="rv-spacer"></span>
-      <button v-if="state === 'expired' || state === 'error'" class="rv-btn" type="button" @click="start"><Icon name="retry" />Try again</button>
-      <button class="rv-btn" :class="{ 'rv-btn--primary': state === 'taken' }" type="button" @click="close">{{ state === 'taken' ? 'Done' : 'Cancel' }}</button>
+      <button v-if="state === 'expired' || state === 'error'" class="rv-btn" type="button" @click="start"><Icon name="retry" />{{ t('privacy.send.retry') }}</button>
+      <button class="rv-btn" :class="{ 'rv-btn--primary': state === 'taken' }" type="button" @click="close">{{ state === 'taken' ? t('common.done') : t('common.cancel') }}</button>
     </template>
   </Dialog>
 </template>

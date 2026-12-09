@@ -2,6 +2,7 @@
    first line is the word set with the disguise opens pawbs when it is closed (and is not kept). Its own
    small chunk, no Vue, nothing of pawbs. */
 import type { DecoyContext } from '../disguise'
+import { dt } from '@/i18n/decoy'
 
 const CSS = `
 .dk-notes{--bg:#faf8f3;--card:#fff;--field:#f1efe8;--line:#d3d1c7;--text:#2c2c2a;--muted:#888780;position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -58,7 +59,7 @@ export function mount(root: HTMLElement, ctx: DecoyContext) {
     h.textContent = ctx.name
     const search = document.createElement('input')
     search.className = 'search'
-    search.placeholder = 'Search notes'
+    search.placeholder = dt('decoy.notes.search')
     search.value = query
     search.setAttribute('autocomplete', 'off')
     const grid = document.createElement('div')
@@ -69,7 +70,7 @@ export function mount(root: HTMLElement, ctx: DecoyContext) {
       if (!shown.length) {
         const e = document.createElement('div')
         e.className = 'empty'
-        e.textContent = notes.length ? 'No matching notes' : 'No notes yet. Tap + to write one.'
+        e.textContent = notes.length ? dt('decoy.notes.noMatch') : dt('decoy.notes.none')
         grid.append(e)
       }
       for (const n of shown) {
@@ -78,7 +79,7 @@ export function mount(root: HTMLElement, ctx: DecoyContext) {
         c.type = 'button'
         const [first, ...rest] = n.text.split('\n')
         const b = document.createElement('b')
-        b.textContent = first || 'Untitled'
+        b.textContent = first || dt('decoy.notes.untitled')
         const s = document.createElement('span')
         s.textContent = rest.join('\n').trim()
         c.append(b, s)
@@ -94,7 +95,7 @@ export function mount(root: HTMLElement, ctx: DecoyContext) {
     const fab = document.createElement('button')
     fab.className = 'fab'
     fab.type = 'button'
-    fab.setAttribute('aria-label', 'New note')
+    fab.setAttribute('aria-label', dt('decoy.notes.new'))
     fab.textContent = '+'
     fab.onclick = () => edit({ id: String(Date.now()), text: '', at: Date.now() })
     el.append(h, search, grid, fab)
@@ -106,16 +107,16 @@ export function mount(root: HTMLElement, ctx: DecoyContext) {
     bar.className = 'bar'
     const back = document.createElement('button')
     back.type = 'button'
-    back.setAttribute('aria-label', 'Back')
+    back.setAttribute('aria-label', dt('decoy.notes.back'))
     back.innerHTML = BACK
     const del = document.createElement('button')
     del.type = 'button'
-    del.setAttribute('aria-label', 'Delete')
+    del.setAttribute('aria-label', dt('decoy.notes.delete'))
     del.innerHTML = BIN
     bar.append(back, del)
     const ta = document.createElement('textarea')
     ta.value = n.text
-    ta.placeholder = 'Note'
+    ta.placeholder = dt('decoy.notes.note')
     ta.setAttribute('autocomplete', 'off')
     el.append(bar, ta)
     ta.focus()

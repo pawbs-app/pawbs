@@ -13,6 +13,7 @@
      A wrong password, passkey or code fails the wrap's authentication: nothing else checks it.
    - Unlocking keeps the two derived keys in memory, not extractable; the master secret is only
      unwrapped again to add or change a way of unlocking (which therefore asks for a current one). */
+import { t } from '@/i18n'
 
 const enc = new TextEncoder()
 const dec = new TextDecoder()
@@ -66,14 +67,14 @@ export interface VaultKeys {
 }
 
 export class WrongSecretError extends Error {
-  constructor(message = 'That did not unlock pawbs.') {
+  constructor(message = t('lock.vault.notUnlocked')) {
     super(message)
     this.name = 'WrongSecretError'
   }
 }
 export class PasskeyUnsupportedError extends Error {
   constructor() {
-    super('This browser or this passkey cannot encrypt (it lacks the PRF extension). Use a password, or a passkey kept elsewhere (a phone, a password manager, a security key).')
+    super(t('lock.vault.noPrf'))
     this.name = 'PasskeyUnsupportedError'
   }
 }
@@ -154,7 +155,7 @@ async function unwrap(kek: CryptoKey, m: VaultMethod): Promise<Uint8Array<ArrayB
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(m.iv), additionalData: enc.encode('pawbs vault v1 ' + m.type) }, kek, unb64(m.wrapped))
     return new Uint8Array(plain)
   } catch {
-    throw new WrongSecretError(m.type === 'password' ? 'Wrong password.' : m.type === 'recovery' ? 'Wrong recovery code.' : 'This passkey did not unlock pawbs.')
+    throw new WrongSecretError(m.type === 'password' ? t('lock.vault.wrongPassword') : m.type === 'recovery' ? t('lock.vault.wrongCode') : t('lock.vault.wrongPasskey'))
   }
 }
 
@@ -171,7 +172,7 @@ export async function passwordMethod(master: Uint8Array<ArrayBuffer>, password: 
 }
 export async function openWithPassword(meta: VaultMeta, password: string): Promise<Uint8Array<ArrayBuffer>> {
   const m = meta.methods.find((x): x is PasswordMethod => x.type === 'password')
-  if (!m) throw new WrongSecretError('No password is set.')
+  if (!m) throw new WrongSecretError(t('lock.vault.noPassword'))
   const iterations = Math.min(m.kdf.iterations, MAX_ITERATIONS)
   return unwrap(await passwordKek(password, unb64(m.kdf.salt), iterations), m)
 }
@@ -199,7 +200,7 @@ export async function recoveryMethod(master: Uint8Array<ArrayBuffer>, code: stri
 }
 export async function openWithRecoveryCode(meta: VaultMeta, code: string): Promise<Uint8Array<ArrayBuffer>> {
   const m = meta.methods.find((x): x is RecoveryMethod => x.type === 'recovery')
-  if (!m) throw new WrongSecretError('No recovery code is set.')
+  if (!m) throw new WrongSecretError(t('lock.vault.noCode'))
   const kek = await hkdfKey(enc.encode(normalizeRecoveryCode(code)), 'pawbs vault v1 recovery', unb64(m.salt))
   return unwrap(kek, m)
 }
@@ -224,7 +225,7 @@ async function prfGet(credentialIds: string[], salts: Record<string, Uint8Array<
       extensions: { prf: { evalByCredential } } as AuthenticationExtensionsClientInputs,
     },
   })) as PublicKeyCredential | null
-  if (!cred) throw new WrongSecretError('No passkey was used.')
+  if (!cred) throw new WrongSecretError(t('lock.vault.passkeyNotUsed'))
   const first = prfOf(cred)?.results?.first
   if (!first) throw new PasskeyUnsupportedError()
   return { id: b64(new Uint8Array(cred.rawId)), secret: toBytes(first) }
@@ -248,7 +249,7 @@ export async function passkeyMethod(master: Uint8Array<ArrayBuffer>, name: strin
       extensions: { prf: { eval: { first: prfSalt } } } as AuthenticationExtensionsClientInputs,
     },
   })) as PublicKeyCredential | null
-  if (!cred) throw new WrongSecretError('No passkey was made.')
+  if (!cred) throw new WrongSecretError(t('lock.vault.passkeyNotMade'))
   const prf = prfOf(cred)
   if (prf?.enabled === false) throw new PasskeyUnsupportedError()
   const credentialId = b64(new Uint8Array(cred.rawId))
@@ -259,7 +260,7 @@ export async function passkeyMethod(master: Uint8Array<ArrayBuffer>, name: strin
 }
 export async function openWithPasskey(meta: VaultMeta): Promise<Uint8Array<ArrayBuffer>> {
   const keys = meta.methods.filter((x): x is PasskeyMethod => x.type === 'passkey')
-  if (!keys.length) throw new WrongSecretError('No passkey is set.')
+  if (!keys.length) throw new WrongSecretError(t('lock.vault.noPasskey'))
   const salts: Record<string, Uint8Array<ArrayBuffer>> = {}
   for (const k of keys) salts[k.credentialId] = unb64(k.prfSalt)
   const { id, secret } = await prfGet(
@@ -267,7 +268,7 @@ export async function openWithPasskey(meta: VaultMeta): Promise<Uint8Array<Array
     salts,
   )
   const m = keys.find((k) => k.credentialId === id)
-  if (!m) throw new WrongSecretError('This passkey is not one of pawbs’s.')
+  if (!m) throw new WrongSecretError(t('lock.vault.otherPasskey'))
   return unwrap(await hkdfKey(secret, 'pawbs vault v1 passkey'), m)
 }
 

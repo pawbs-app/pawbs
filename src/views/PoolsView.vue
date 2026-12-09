@@ -10,7 +10,7 @@ import StatePanel from '@/components/StatePanel.vue'
 import Icon from '@/components/Icon.vue'
 import { searchPools, searchPosts } from '@/api/endpoints'
 import { Priority } from '@/api/client'
-import type { Pool, Post } from '@/api/types'
+import { poolCategoryLabel, type Pool, type Post } from '@/api/types'
 import { prettyTag } from '@/query/syntax'
 import { useBlacklist } from '@/stores/blacklist'
 import { usePoolLibrary, type SavedPool } from '@/stores/poolLibrary'
@@ -23,6 +23,7 @@ import { relativeTime } from '@/utils/format'
 import { dtextExcerpt } from '@/utils/dtext'
 import { openInNewTab, openMenu } from '@/services/contextMenu'
 import { copyText } from '@/composables/dom'
+import { t } from '@/i18n/lists'
 
 const route = useRoute()
 const router = useRouter()
@@ -158,7 +159,7 @@ const rows = computed(() =>
 
 function toggleSave(p: Pool) {
   const on = library.toggle(p)
-  ui.toast(on ? `Saved to the library: ${prettyTag(p.name)}` : `Removed from the library: ${prettyTag(p.name)}`, { tone: on ? 'ok' : undefined })
+  ui.toast(on ? t('lists.pools.saved', { name: prettyTag(p.name) }) : t('lists.pools.removed', { name: prettyTag(p.name) }), { tone: on ? 'ok' : undefined })
 }
 
 /** Right-click (or long press) on a pool. */
@@ -169,13 +170,13 @@ function onPoolMenu(e: MouseEvent, p: Pool) {
   openMenu(
     e,
     [
-      { label: 'Open', icon: 'eye', href: href || undefined, run: () => void router.push(`/pools/${p.id}`) },
-      { label: 'Open in a new tab', icon: 'external', disabled: !href, run: () => openInNewTab(href) },
+      { label: t('lists.open.open'), icon: 'eye', href: href || undefined, run: () => void router.push(`/pools/${p.id}`) },
+      { label: t('lists.open.newTab'), icon: 'external', disabled: !href, run: () => openInNewTab(href) },
       'sep',
-      { label: saved ? 'Remove from the library' : 'Save to the library', icon: saved ? 'bookmark-on' : 'bookmark', run: () => toggleSave(p) },
+      { label: saved ? t('lists.library.remove') : t('lists.library.save'), icon: saved ? 'bookmark-on' : 'bookmark', run: () => toggleSave(p) },
       'sep',
-      { label: 'Copy link to the pool', icon: 'link', disabled: !siteUrl, run: async () => ui.toast((await copyText(siteUrl!)) ? 'Link copied' : 'Could not copy the link') },
-      { label: sites.active ? `Open on ${sites.active.name}` : 'Open on the site', icon: 'external', disabled: !siteUrl, run: () => window.open(siteUrl!, '_blank', 'noopener,noreferrer') },
+      { label: t('lists.pools.copyLink'), icon: 'link', disabled: !siteUrl, run: async () => ui.toast((await copyText(siteUrl!)) ? t('lists.pools.linkCopied') : t('lists.pools.linkNotCopied')) },
+      { label: sites.active ? t('lists.open.onSite', { site: sites.active.name }) : t('lists.open.onTheSite'), icon: 'external', disabled: !siteUrl, run: () => window.open(siteUrl!, '_blank', 'noopener,noreferrer') },
     ],
     prettyTag(p.name),
   )
@@ -286,19 +287,19 @@ watch(
 onMounted(() => (tab.value === 'library' ? loadLibrary() : load(true)))
 
 const tabs = computed(() => [
-  { value: 'browse' as const, label: 'Browse', title: "The site's pools" },
-  { value: 'library' as const, label: library.count ? `Library ${library.count}` : 'Library', title: 'Pools saved in this browser' },
+  { value: 'browse' as const, label: t('lists.pools.tab.browse'), title: t('lists.pools.tab.browseTitle') },
+  { value: 'library' as const, label: library.count ? t('lists.pools.tab.libraryCount', { n: library.count }) : t('lists.pools.tab.library'), title: t('lists.pools.tab.libraryTitle') },
 ])
-const cats = [
-  { value: '', label: 'All' },
-  { value: 'series', label: 'Series' },
-  { value: 'collection', label: 'Collections' },
-]
-const layouts: { value: PoolLayout; label: string; icon: string; title: string }[] = [
-  { value: 'list', label: 'List', icon: 'list', title: 'List: small covers' },
-  { value: 'large', label: 'Large', icon: 'rows', title: 'List with large covers' },
-  { value: 'grid', label: 'Grid', icon: 'grid', title: 'Grid of large covers' },
-]
+const cats = computed(() => [
+  { value: '', label: t('lists.pools.cat.all') },
+  { value: 'series', label: t('lists.pools.cat.series') },
+  { value: 'collection', label: t('lists.pools.cat.collections') },
+])
+const layouts = computed<{ value: PoolLayout; label: string; icon: string; title: string }[]>(() => [
+  { value: 'list', label: t('lists.pools.layout.list'), icon: 'list', title: t('lists.pools.layout.listTitle') },
+  { value: 'large', label: t('lists.pools.layout.large'), icon: 'rows', title: t('lists.pools.layout.largeTitle') },
+  { value: 'grid', label: t('lists.pools.layout.grid'), icon: 'grid', title: t('lists.pools.layout.gridTitle') },
+])
 // Pull down at the top: the list again (the site's pools, or the library's from the site).
 useRefresh(() => (tab.value === 'browse' ? load(true) : loadLibrary()))
 </script>
@@ -306,33 +307,33 @@ useRefresh(() => (tab.value === 'browse' ? load(true) : loadLibrary()))
 <template>
   <div class="page-narrow" :class="'lay-' + layout">
     <div class="page-head flat">
-      <h1 v-decode="'// Pools'"></h1>
-      <Segmented v-model="tab" :options="tabs" label="Pools" />
+      <h1 v-decode="'// ' + t('lists.pools.title')"></h1>
+      <Segmented v-model="tab" :options="tabs" :label="t('lists.pools.title')" />
       <input
         v-model="name"
         class="rv-input q"
         type="search"
-        :placeholder="tab === 'library' ? 'Filter the library' : 'Find a pool by name'"
-        :aria-label="tab === 'library' ? 'Filter the library by name' : 'Pool name'"
+        :placeholder="tab === 'library' ? t('lists.library.filter') : t('lists.pools.find')"
+        :aria-label="tab === 'library' ? t('lists.library.filterLabel') : t('lists.pools.findLabel')"
       />
-      <Segmented v-model="category" :options="cats" label="Category" />
-      <select v-if="tab === 'browse'" v-model="order" class="rv-select ord" aria-label="Sort">
-        <option value="updated_at">Recently updated</option>
-        <option value="created_at">Newest</option>
-        <option value="post_count">Most posts</option>
-        <option value="name">Name</option>
+      <Segmented v-model="category" :options="cats" :label="t('lists.pools.category')" />
+      <select v-if="tab === 'browse'" v-model="order" class="rv-select ord" :aria-label="t('common.sort')">
+        <option value="updated_at">{{ t('lists.sort.updated') }}</option>
+        <option value="created_at">{{ t('lists.sort.newest') }}</option>
+        <option value="post_count">{{ t('lists.sort.mostPosts') }}</option>
+        <option value="name">{{ t('lists.sort.name') }}</option>
       </select>
-      <select v-else v-model="libOrder" class="rv-select ord" aria-label="Sort the library">
-        <option value="saved">Recently saved</option>
-        <option value="new">New pages first</option>
-        <option value="updated">Recently updated</option>
-        <option value="name">Name</option>
+      <select v-else v-model="libOrder" class="rv-select ord" :aria-label="t('lists.pools.sortLibrary')">
+        <option value="saved">{{ t('lists.sort.saved') }}</option>
+        <option value="new">{{ t('lists.sort.newPages') }}</option>
+        <option value="updated">{{ t('lists.sort.updated') }}</option>
+        <option value="name">{{ t('lists.sort.name') }}</option>
       </select>
       <span class="grow"></span>
-      <Segmented v-model="layout" :options="layouts" label="Layout" />
+      <Segmented v-model="layout" :options="layouts" :label="t('lists.pools.layout.label')" />
     </div>
 
-    <p v-if="tab === 'library' && libError && rows.length" class="rv-hint note">The site did not answer: showing the saved copies.</p>
+    <p v-if="tab === 'library' && libError && rows.length" class="rv-hint note">{{ t('lists.pools.offline') }}</p>
 
     <div v-if="rows.length" class="pools" :class="'lay-' + layout">
       <div v-for="p in rows" :key="p.id" class="item" @contextmenu="onPoolMenu($event, p)">
@@ -341,11 +342,11 @@ useRefresh(() => (tab.value === 'browse' ? load(true) : loadLibrary()))
             <img v-if="coverUrl(p)" :src="coverUrl(p)!" :class="{ masked: blacklist.match(coverPost(p)!) }" alt="" loading="lazy" decoding="async" />
             <!-- None of its first posts shown by the site (or not looked up yet): a placeholder, not a hole. -->
             <Icon v-else name="pool" class="nocover" :size="18" aria-hidden="true" />
-            <span v-if="library.newPages(p.id)" class="fresh tabular" :title="`${library.newPages(p.id)} pages since you last opened it`">+{{ library.newPages(p.id) }}</span>
+            <span v-if="library.newPages(p.id)" class="fresh tabular" :title="t('lists.pools.newPages', { count: library.newPages(p.id) })">+{{ library.newPages(p.id) }}</span>
           </span>
           <span v-if="peek?.id === p.id" class="peek rv-brackets" :class="{ up: peek.up }" aria-hidden="true">
             <span class="peek-head rv-label">
-              First pages<span class="tabular">{{ peek.pages[peek.pages.length - 1].n }} / {{ p.postCount }}</span>
+              {{ t('lists.pools.firstPages') }}<span class="tabular">{{ peek.pages[peek.pages.length - 1].n }} / {{ p.postCount }}</span>
             </span>
             <span class="peek-pages">
               <span v-for="pg in peek.pages" :key="pg.post.id" class="peek-page" :class="{ masked: blacklist.match(pg.post) }">
@@ -357,7 +358,7 @@ useRefresh(() => (tab.value === 'browse' ? load(true) : loadLibrary()))
           <span class="meta">
             <span class="pname">{{ prettyTag(p.name) }}</span>
             <span class="readout">
-              <template v-if="layout !== 'grid'">{{ p.category }} // </template>{{ p.postCount }} posts<template v-if="p.updatedAt"> // {{ layout === 'grid' ? '' : 'updated ' }}{{ relativeTime(p.updatedAt) }}</template><template v-if="!p.isActive"> // ended</template><template v-if="progress.get(p.id)"> // read {{ progress.get(p.id)!.page }}/{{ p.postCount }}</template>
+              <template v-if="layout !== 'grid'">{{ poolCategoryLabel(p.category) }} // </template>{{ t('lists.readout.posts', { n: p.postCount, count: p.postCount }) }}<template v-if="p.updatedAt"> // {{ layout === 'grid' ? relativeTime(p.updatedAt) : t('lists.readout.updated', { time: relativeTime(p.updatedAt) }) }}</template><template v-if="!p.isActive"> // {{ t('lists.pools.ended') }}</template><template v-if="progress.get(p.id)"> // {{ t('lists.pools.read', { page: progress.get(p.id)!.page, total: p.postCount }) }}</template>
             </span>
             <span v-if="p.description && layout !== 'grid'" class="desc">{{ dtextExcerpt(p.description, layout === 'large' ? 300 : 160) }}</span>
           </span>
@@ -368,7 +369,7 @@ useRefresh(() => (tab.value === 'browse' ? load(true) : loadLibrary()))
           :class="{ 'is-on': library.isSaved(p.id) }"
           type="button"
           :aria-pressed="library.isSaved(p.id)"
-          :title="library.isSaved(p.id) ? 'Remove from the library' : 'Save to the library'"
+          :title="library.isSaved(p.id) ? t('lists.library.remove') : t('lists.library.save')"
           @click="toggleSave(p)"
         >
           <Icon :name="library.isSaved(p.id) ? 'bookmark-on' : 'bookmark'" />
@@ -378,20 +379,20 @@ useRefresh(() => (tab.value === 'browse' ? load(true) : loadLibrary()))
 
     <template v-if="tab === 'library'">
       <div v-if="!library.count" class="state">
-        <StatePanel label="Library // empty" message="Save a pool with its bookmark, here or on the pool's page, to keep it in this browser. New pages show as +N." />
+        <StatePanel :label="t('lists.library.empty')" :message="t('lists.pools.emptyLibrary')" />
       </div>
-      <div v-else-if="!rows.length" class="state"><StatePanel label="No saved pool" :message="name ? `No saved pool name contains « ${name} ».` : 'No saved pool in this category.'" /></div>
+      <div v-else-if="!rows.length" class="state"><StatePanel :label="t('lists.pools.noSaved')" :message="name ? t('lists.pools.noSavedNamed', { name }) : t('lists.pools.noSavedInCategory')" /></div>
     </template>
     <template v-else>
       <div v-if="error" class="state">
-        <StatePanel label="Pools failed" :message="error" alert>
-          <template #actions><button class="rv-btn rv-btn--primary" type="button" @click="load(!pools.length)">Retry</button></template>
+        <StatePanel :label="t('lists.pools.failed')" :message="error" alert>
+          <template #actions><button class="rv-btn rv-btn--primary" type="button" @click="load(!pools.length)">{{ t('common.retry') }}</button></template>
         </StatePanel>
       </div>
-      <div v-else-if="loading && !pools.length" class="state"><StatePanel label="Loading" loading /></div>
-      <div v-else-if="done && !pools.length" class="state"><StatePanel label="No pools" :message="name ? `No pool name contains « ${name} ».` : 'No pools.'" /></div>
+      <div v-else-if="loading && !pools.length" class="state"><StatePanel :label="t('lists.state.loading')" loading /></div>
+      <div v-else-if="done && !pools.length" class="state"><StatePanel :label="t('lists.pools.none')" :message="name ? t('lists.pools.noneNamed', { name }) : t('lists.pools.noneAtAll')" /></div>
       <div v-else-if="!done" class="more">
-        <button class="rv-btn" type="button" :disabled="loading" @click="load(false)">{{ loading ? 'Loading…' : 'More pools' }}</button>
+        <button class="rv-btn" type="button" :disabled="loading" @click="load(false)">{{ loading ? t('lists.state.loadingMore') : t('lists.pools.more') }}</button>
       </div>
     </template>
   </div>

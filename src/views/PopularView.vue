@@ -15,6 +15,7 @@ import { useSettings } from '@/stores/settings'
 import { useSites } from '@/stores/sites'
 import { useViewerNav } from '@/composables/viewerNav'
 import { isoDate } from '@/utils/format'
+import { t } from '@/i18n'
 
 type Scale = 'day' | 'week' | 'month'
 const route = useRoute()
@@ -81,14 +82,14 @@ watch(scale, () => (back.value = 0))
 const label = computed(() => {
   const d = new Date(date.value + 'T12:00:00')
   if (scale.value === 'month') return d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
-  if (scale.value === 'week') return `Week of ${date.value}`
+  if (scale.value === 'week') return t('pages.popular.weekOf', { date: date.value })
   return date.value
 })
-const scales = [
-  { value: 'day' as Scale, label: 'Day' },
-  { value: 'week' as Scale, label: 'Week' },
-  { value: 'month' as Scale, label: 'Month' },
-]
+const scales = computed(() => [
+  { value: 'day' as Scale, label: t('pages.popular.day') },
+  { value: 'week' as Scale, label: t('pages.popular.week') },
+  { value: 'month' as Scale, label: t('pages.popular.month') },
+])
 // Pull down at the top: the list again.
 useRefresh(() => feed.value?.reload())
 </script>
@@ -96,13 +97,13 @@ useRefresh(() => feed.value?.reload())
 <template>
   <div class="page">
     <div class="page-head">
-      <h1 v-decode="'// Popular'"></h1>
-      <Segmented :model-value="scale" :options="scales" label="Period" @update:model-value="(v) => setQuery({ scale: v })" />
+      <h1 v-decode="'// ' + t('pages.popular.title')"></h1>
+      <Segmented :model-value="scale" :options="scales" :label="t('pages.popular.period')" @update:model-value="(v) => setQuery({ scale: v })" />
       <div class="dnav">
-        <button class="rv-icon-btn" type="button" title="Earlier" @click="shift(-1)"><Icon name="chevron-left" /></button>
+        <button class="rv-icon-btn" type="button" :title="t('pages.popular.earlier')" @click="shift(-1)"><Icon name="chevron-left" /></button>
         <span class="readout tabular"><b>{{ label }}</b></span>
-        <button class="rv-icon-btn" type="button" title="Later" :disabled="isToday" @click="shift(1)"><Icon name="chevron-right" /></button>
-        <input class="rv-input dpick" type="date" :value="date" :max="isoDate(new Date())" aria-label="Date" @change="setQuery({ date: ($event.target as HTMLInputElement).value })" />
+        <button class="rv-icon-btn" type="button" :title="t('pages.popular.later')" :disabled="isToday" @click="shift(1)"><Icon name="chevron-right" /></button>
+        <input class="rv-input dpick" type="date" :value="date" :max="isoDate(new Date())" :aria-label="t('pages.popular.date')" @change="setQuery({ date: ($event.target as HTMLInputElement).value })" />
       </div>
       <span class="grow"></span>
       <GridTools />
@@ -115,8 +116,8 @@ useRefresh(() => feed.value?.reload())
       :done="feed.done.value"
       :error="feed.error.value"
       :href-for="nav.hrefFor"
-      empty-label="Nothing popular"
-      empty-message="No popular posts for this period."
+      :empty-label="t('pages.popular.empty')"
+      :empty-message="t('pages.popular.emptyMessage')"
       @open="nav.openPost"
       @retry="feed.reload()"
     />

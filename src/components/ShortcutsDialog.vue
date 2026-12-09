@@ -1,69 +1,71 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import Dialog from './Dialog.vue'
 import { useSettings } from '@/stores/settings'
 import { DOWNLOADS } from '@/features'
 import { vaultOn } from '@/services/lock'
+import { t } from '@/i18n'
 const emit = defineEmits<{ close: [] }>()
 const settings = useSettings()
-const groups = [
+const groups = computed(() => [
   {
-    name: 'Anywhere',
+    name: t('shell.shortcuts.anywhere'),
     keys: [
-      ['/', 'Search'],
-      ['Q', 'Query assistant'],
-      ['?', 'This list'],
-      ...(vaultOn.value ? [['H', 'Lock pawbs']] : []),
-      ['Esc', 'Close what is open'],
-      ['Right-click', 'Shortcuts for what is under the pointer (Shift: the browser’s menu)'],
+      ['/', t('shell.shortcuts.search')],
+      ['Q', t('shell.shortcuts.assistant')],
+      ['?', t('shell.shortcuts.thisList')],
+      ...(vaultOn.value ? [['H', t('shell.lock.now')]] : []),
+      [t('shell.keyName.esc'), t('shell.shortcuts.close')],
+      [t('shell.keyName.rightClick'), t('shell.shortcuts.menu')],
     ],
   },
   {
-    name: 'Grid',
+    name: t('shell.shortcuts.grid'),
     keys: [
-      ['← → ↑ ↓', 'Move between posts'],
-      ['Enter', 'Open the post'],
-      ['Ctrl + click', 'Select posts (then a click adds or removes one)'],
-      ['Shift + click', 'Select every post up to this one'],
-      ['Space', 'While selecting: select the focused post'],
-      ['Ctrl + A', 'While selecting: select every post shown'],
-      ['Esc', 'Clear the selection'],
-      ['Middle click', 'Open in a new tab'],
+      ['← → ↑ ↓', t('shell.shortcuts.move')],
+      [t('shell.keyName.enter'), t('shell.shortcuts.open')],
+      [t('shell.keyName.ctrlClick'), t('shell.shortcuts.select')],
+      [t('shell.keyName.shiftClick'), t('shell.shortcuts.selectRange')],
+      [t('shell.keyName.space'), t('shell.shortcuts.selectFocused')],
+      [t('shell.keyName.ctrlA'), t('shell.shortcuts.selectAll')],
+      [t('shell.keyName.esc'), t('shell.shortcuts.clearSelection')],
+      [t('shell.keyName.middleClick'), t('shell.shortcuts.newTab')],
     ],
   },
   {
-    name: 'Gallery',
+    name: t('shell.shortcuts.gallery'),
     keys: [
-      ['← →', 'Previous / next post'],
-      ['Home End', 'First / last loaded post'],
-      ['Numpad 0', `Video: back ${settings.s.seekStep} s (Shift: ×6)`],
-      ['Numpad .', `Video: forward ${settings.s.seekStep} s (Shift: ×6)`],
-      [', .', 'Video, paused: one frame back / forward'],
-      ['Space', 'Video: play / pause (slideshow: pause)'],
-      ['P', 'Slideshow on / off'],
-      ['M  L', 'Video: mute / loop'],
-      ['A', 'Video: A-B loop: start, end, off'],
-      ['S', 'Save to favourites'],
-      ['V', 'With an account: vote up (Shift: down); the same again takes it back'],
-      ['K', 'Add to the collection last added to'],
-      ['Shift + K', 'Add to a collection…'],
-      ['X', 'Not interested: hide it, on to the next'],
-      ...(DOWNLOADS ? [['D', 'Download']] : []),
-      ['O  C', 'Open original / copy link'],
-      ['Z', 'Zoom: fit → width → actual size'],
-      ['+  −', 'Zoom in / out (back to fit: double-click)'],
-      ['Double-click', 'This picture at actual size, and back'],
-      ['Wheel', 'Nothing, next / previous or zoom (Settings › Gallery)'],
-      ['I', 'Details panel'],
-      ['N', 'Notes on / off'],
-      ['F', 'Full screen'],
-      ['Esc', 'Back to the grid'],
+      ['← →', t('shell.shortcuts.step')],
+      [t('shell.keyName.homeEnd'), t('shell.shortcuts.firstLast')],
+      [t('shell.keyName.numpad0'), t('shell.shortcuts.seekBack', { seconds: settings.s.seekStep })],
+      [t('shell.keyName.numpadDot'), t('shell.shortcuts.seekForward', { seconds: settings.s.seekStep })],
+      [', .', t('shell.shortcuts.frame')],
+      [t('shell.keyName.space'), t('shell.shortcuts.play')],
+      ['P', t('shell.shortcuts.slideshow')],
+      ['M  L', t('shell.shortcuts.muteLoop')],
+      ['A', t('shell.shortcuts.abLoop')],
+      ['S', t('shell.shortcuts.favourite')],
+      ['V', t('shell.shortcuts.vote')],
+      ['K', t('shell.shortcuts.addLast')],
+      [t('shell.keyName.shiftK'), t('shell.shortcuts.addTo')],
+      ['X', t('shell.shortcuts.notInterested')],
+      ...(DOWNLOADS ? [['D', t('shell.shortcuts.download')]] : []),
+      ['O  C', t('shell.shortcuts.original')],
+      ['Z', t('shell.shortcuts.zoom')],
+      ['+  −', t('shell.shortcuts.zoomInOut')],
+      [t('shell.keyName.doubleClick'), t('shell.shortcuts.actualSize')],
+      [t('shell.keyName.wheel'), t('shell.shortcuts.wheel')],
+      ['I', t('shell.shortcuts.details')],
+      ['N', t('shell.shortcuts.notes')],
+      ['F', t('shell.shortcuts.fullScreen')],
+      [t('shell.keyName.esc'), t('shell.shortcuts.backToGrid')],
     ],
   },
-]
+])
 </script>
 
 <template>
-  <Dialog title="Keyboard shortcuts" wide @close="emit('close')">
+  <Dialog :title="t('shell.shortcuts.title')" wide @close="emit('close')">
     <div class="cols">
       <section v-for="g in groups" :key="g.name">
         <h3 class="rv-heading rv-label">{{ g.name }}</h3>
@@ -75,7 +77,7 @@ const groups = [
         </dl>
       </section>
     </div>
-    <p class="rv-hint">Touch: swipe left or right to step, down to close, up for the details; tap to show or hide the controls; pinch or double-tap to zoom (on a video, double-tap the sides to seek).</p>
+    <p class="rv-hint">{{ t('shell.shortcuts.touch') }}</p>
   </Dialog>
 </template>
 

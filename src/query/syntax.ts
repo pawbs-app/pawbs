@@ -1,6 +1,7 @@
 /* Reading and writing search strings. A query is a list of tokens; the text the person types and
    the query assistant are two views of the same list, so neither loses what the other set. */
 import { MAX_TAGS, META_BY_KEY, METATAGS, type MetaTag } from './metatags'
+import { t } from '@/i18n'
 
 export type Prefix = '' | '-' | '~'
 
@@ -232,80 +233,80 @@ export function checkQuery(q: string): Issue[] {
   const tokens = tokenize(q)
   const counted = tokens.filter((t) => t.kind === 'tag' || t.kind === 'meta')
   if (counted.length > MAX_TAGS) {
-    issues.push({ level: 'error', message: `${counted.length} terms: the site accepts at most ${MAX_TAGS} in one search` })
+    issues.push({ level: 'error', message: t('search.issue.tooMany', { count: counted.length, max: MAX_TAGS }) })
   }
   let depth = 0
-  for (const t of tokens) {
-    if (t.kind === 'open') depth++
-    if (t.kind === 'close') depth--
+  for (const tok of tokens) {
+    if (tok.kind === 'open') depth++
+    if (tok.kind === 'close') depth--
     if (depth < 0) {
-      issues.push({ level: 'error', message: 'A closing parenthesis has no opening one', token: t.raw })
+      issues.push({ level: 'error', message: t('search.issue.unopened'), token: tok.raw })
       depth = 0
     }
   }
-  if (depth > 0) issues.push({ level: 'error', message: 'A group is not closed: add “)”' })
+  if (depth > 0) issues.push({ level: 'error', message: t('search.issue.unclosed') })
 
   const seen = new Map<string, Token>()
-  for (const t of tokens) {
-    if (t.kind !== 'tag' && t.kind !== 'meta') continue
-    const id = t.kind === 'tag' ? t.name : `${t.name}:${t.value.toLowerCase()}`
+  for (const tok of tokens) {
+    if (tok.kind !== 'tag' && tok.kind !== 'meta') continue
+    const id = tok.kind === 'tag' ? tok.name : `${tok.name}:${tok.value.toLowerCase()}`
     const prev = seen.get(id)
     if (prev) {
-      if (prev.prefix === t.prefix) issues.push({ level: 'warn', message: `“${t.raw}” appears twice`, token: t.raw })
-      else if ((prev.prefix === '-') !== (t.prefix === '-'))
-        issues.push({ level: 'error', message: `“${id}” is both wanted and excluded: nothing can match`, token: t.raw })
+      if (prev.prefix === tok.prefix) issues.push({ level: 'warn', message: t('search.issue.twice', { term: tok.raw }), token: tok.raw })
+      else if ((prev.prefix === '-') !== (tok.prefix === '-'))
+        issues.push({ level: 'error', message: t('search.issue.contradiction', { term: id }), token: tok.raw })
     }
-    seen.set(id, t)
+    seen.set(id, tok)
   }
 
   const ors = annotate(tokens).filter((a) => a.depth === 0 && a.t.prefix === '~' && a.t.kind !== 'close').map((a) => a.t)
-  if (ors.length === 1) issues.push({ level: 'warn', message: `“${ors[0].raw}” is the only “any of” term: add another, or drop the ~`, token: ors[0].raw })
+  if (ors.length === 1) issues.push({ level: 'warn', message: t('search.issue.loneOr', { term: ors[0].raw }), token: ors[0].raw })
   const orKinds = new Set(ors.map((t) => (t.kind === 'meta' ? t.name : t.kind)))
   if (orKinds.size > 1)
-    issues.push({ level: 'info', message: 'All ~ terms form one “any of” set, whatever their kind: group them with ~( … ) to keep sets apart' })
-  if (tokens.some((t) => t.raw === '~')) issues.push({ level: 'error', message: 'A lone “~” matches nothing: write ~tag, or ~( … ) for a group' })
-  if (tokens.some((t) => t.raw === '-')) issues.push({ level: 'error', message: 'A lone “-” excludes nothing: write -tag, or -( … ) for a group' })
+    issues.push({ level: 'info', message: t('search.issue.mixedOr') })
+  if (tokens.some((t) => t.raw === '~')) issues.push({ level: 'error', message: t('search.issue.loneTilde') })
+  if (tokens.some((t) => t.raw === '-')) issues.push({ level: 'error', message: t('search.issue.loneMinus') })
 
   const orders = tokens.filter((t) => t.kind === 'meta' && t.name === 'order' && t.prefix === '')
-  if (orders.length > 1) issues.push({ level: 'warn', message: 'Several order: terms: only one sort applies' })
+  if (orders.length > 1) issues.push({ level: 'warn', message: t('search.issue.severalOrders') })
   if (tokens.some((t) => t.kind === 'meta' && t.name === 'randseed') && !orders.some((o) => o.value === 'random'))
-    issues.push({ level: 'info', message: 'randseed: only matters with order:random' })
+    issues.push({ level: 'info', message: t('search.issue.randseed') })
 
   const wild = tokens.filter((t) => t.wildcard && t.kind === 'tag')
-  if (wild.length > 1) issues.push({ level: 'warn', message: 'Several wildcards: the site may refuse or truncate them; keep one' })
+  if (wild.length > 1) issues.push({ level: 'warn', message: t('search.issue.severalWildcards') })
   for (const w of wild) {
-    if (w.name.replace(/\*/g, '').length < 2) issues.push({ level: 'warn', message: `“${w.raw}” is too broad to expand`, token: w.raw })
+    if (w.name.replace(/\*/g, '').length < 2) issues.push({ level: 'warn', message: t('search.issue.tooBroad', { term: w.raw }), token: w.raw })
   }
 
-  for (const t of tokens) {
-    if (t.kind === 'meta' && t.meta) {
-      const m = t.meta
-      const v = t.value
+  for (const tok of tokens) {
+    if (tok.kind === 'meta' && tok.meta) {
+      const m = tok.meta
+      const v = tok.value
       if (!v) {
-        issues.push({ level: 'error', message: `“${t.raw}” needs a value, e.g. ${m.example}`, token: t.raw })
+        issues.push({ level: 'error', message: t('search.issue.noValue', { term: tok.raw, example: m.example }), token: tok.raw })
         continue
       }
       if (m.kind === 'enum' && m.values) {
         const ok = m.values.some((x) => x.value === v.toLowerCase()) || (m.key === 'rating' && /^(safe|questionable|explicit)$/i.test(v))
-        if (!ok) issues.push({ level: 'error', message: `“${v}” is not a value of ${m.key}: (try ${m.values.slice(0, 4).map((x) => x.value).join(', ')}…)`, token: t.raw })
+        if (!ok) issues.push({ level: 'error', message: t('search.issue.badValue', { value: v, key: m.key, values: m.values.slice(0, 4).map((x) => x.value).join(', ') }), token: tok.raw })
       } else if (m.kind === 'bool') {
-        if (!/^(true|false|yes|no)$/i.test(v)) issues.push({ level: 'error', message: `${m.key}: takes true or false`, token: t.raw })
+        if (!/^(true|false|yes|no)$/i.test(v)) issues.push({ level: 'error', message: t('search.issue.notBool', { key: m.key }), token: tok.raw })
       } else if (m.range || ['int', 'float', 'size', 'date', 'ratio', 'id'].includes(m.kind)) {
         if (m.values?.some((x) => x.value === v.toLowerCase())) continue
         if (!RANGE_RE.test(v)) {
-          issues.push({ level: 'error', message: `“${t.raw}” has a malformed range (use 5..10, >5, <=10)`, token: t.raw })
+          issues.push({ level: 'error', message: t('search.issue.badRange', { term: tok.raw }), token: tok.raw })
           continue
         }
         const r = parseRange(v)
         const parts = v.includes('..') ? [r.min, r.max].filter(Boolean) : [v.replace(/^(>=|<=|>|<)/, '')]
         if (!parts.every((p) => checkScalar(m.kind, p)))
-          issues.push({ level: 'error', message: `“${t.raw}” has a value ${m.key}: cannot read (e.g. ${m.example})`, token: t.raw })
+          issues.push({ level: 'error', message: t('search.issue.unreadable', { term: tok.raw, key: m.key, example: m.example }), token: tok.raw })
       }
-    } else if (t.kind === 'tag' && t.name.includes(':')) {
-      const key = t.name.split(':')[0]
+    } else if (tok.kind === 'tag' && tok.name.includes(':')) {
+      const key = tok.name.split(':')[0]
       if (/^[a-z_]{3,}$/.test(key)) {
         const near = METATAGS.map((m) => ({ m, d: editDistance(key, m.key) })).sort((a, b) => a.d - b.d)[0]
-        if (near && near.d > 0 && near.d <= 2) issues.push({ level: 'warn', message: `“${key}:” is not a filter the site knows: did you mean ${near.m.key}:?`, token: t.raw })
+        if (near && near.d > 0 && near.d <= 2) issues.push({ level: 'warn', message: t('search.issue.unknownKey', { key, near: near.m.key }), token: tok.raw })
       }
     }
   }

@@ -6,6 +6,7 @@
    of control characters, which the input cannot contain) and put back at the very end. Matching the
    later patterns over a link's attributes let crafted text break out of an href and add attributes
    of its own. */
+import { t } from '@/i18n'
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 /** The text as written (for a search built from it): the escaping undone. */
@@ -147,7 +148,7 @@ export function renderDText(src: string, base = ''): string {
     return `\u0000${codes.length - 1}\u0000`
   })
   s = s.replace(/\[quote\]\n?([\s\S]*?)\n?\[\/quote\]/gi, '<blockquote>$1</blockquote>')
-  s = s.replace(/\[section(?:,expanded)?(?:=([^\]]*))?\]\n?([\s\S]*?)\n?\[\/section\]/gi, (_m, title: string | undefined, body: string) => `<details><summary>${title ?? 'Section'}</summary>${body}</details>`)
+  s = s.replace(/\[section(?:,expanded)?(?:=([^\]]*))?\]\n?([\s\S]*?)\n?\[\/section\]/gi, (_m, title: string | undefined, body: string) => `<details><summary>${title ?? esc(t('viewer.dtext.section'))}</summary>${body}</details>`)
   s = s.replace(/\[\/?(table|thead|tbody|tr|td|th|center|left|right)\]/gi, '')
 
   const lines = s.split('\n')

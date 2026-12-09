@@ -9,6 +9,7 @@ import { createFeed, type Feed } from '@/services/feed'
 import { getPost, searchPosts } from '@/api/endpoints'
 import { useGallery } from '@/stores/gallery'
 import { useViewerNav } from '@/composables/viewerNav'
+import { t, tr, T } from '@/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -36,7 +37,7 @@ watch(
       const p = await getPost(pid)
       // Left meanwhile: nothing here is for the page on screen (its feed, its query) any more.
       if (route.path !== at) return
-      if (!p) throw new Error('This post does not exist or is hidden from guests.')
+      if (!p) throw new Error(t('pages.post.missing'))
       const f = createFeed(`post:${pid}`, `#${pid}`, async () => {
         const family = p.parentId || p.children.length ? await searchPosts(`~id:${p.parentId ?? p.id} ~parent:${p.parentId ?? p.id} status:any order:id_asc`, { limit: 100 }).catch(() => []) : []
         const list = family.some((x) => x.id === p.id) ? family : [p, ...family]
@@ -58,10 +59,10 @@ onActivated(() => feed.value && gallery.setFeed(feed.value))
 <template>
   <div class="page">
     <div class="page-head">
-      <h1 v-decode="`// Post #${route.params.id}`"></h1>
-      <span v-if="feed && feed.posts.value.length > 1" class="readout">with <b>{{ feed.posts.value.length - 1 }}</b> related</span>
+      <h1 v-decode="'// ' + t('pages.post.title', { id: String(route.params.id) })"></h1>
+      <span v-if="feed && feed.posts.value.length > 1" class="readout"><T :m="tr('pages.post.related')" :p="{ count: feed.posts.value.length - 1 }"><template #n><b>{{ feed.posts.value.length - 1 }}</b></template></T></span>
     </div>
-    <div v-if="error" class="state"><StatePanel :label="`Post #${route.params.id} // not available`" :message="error" alert><template #actions><button class="rv-btn" type="button" @click="again++">Retry</button></template></StatePanel></div>
+    <div v-if="error" class="state"><StatePanel :label="t('pages.post.unavailable', { id: String(route.params.id) })" :message="error" alert><template #actions><button class="rv-btn" type="button" @click="again++">{{ t('common.retry') }}</button></template></StatePanel></div>
     <PostGrid v-else-if="feed" :posts="feed.posts.value" :loading="feed.loading.value" :done="feed.done.value" :href-for="nav.hrefFor" :end-note="false" @open="nav.openPost" />
   </div>
 </template>

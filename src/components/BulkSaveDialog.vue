@@ -20,6 +20,7 @@ import {
   supportsFolderSave,
   type BulkProgress,
 } from '@/services/download'
+import { t } from '@/i18n'
 
 const props = defineProps<{ posts: Post[]; title: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -73,7 +74,7 @@ async function run(kind: 'folder' | 'zip' | 'plain' | 'aria2') {
   result.value = ''
   if (kind === 'plain' || kind === 'aria2') {
     saveLinkList(await named(), base.value, kind)
-    result.value = kind === 'aria2' ? 'Saved an aria2 input file: run “aria2c -i <file>” to fetch every post with its name.' : 'Saved the list of file links.'
+    result.value = kind === 'aria2' ? t('grid.bulk.savedAria2') : t('grid.bulk.savedLinks')
     return
   }
   busy.value = true
@@ -82,9 +83,16 @@ async function run(kind: 'folder' | 'zip' | 'plain' | 'aria2') {
     const list = await named()
     const onProgress = (p: BulkProgress) => (progress.value = p)
     const r = kind === 'folder' ? await saveToFolder(list, onProgress, ctrl.signal) : await saveAsZip(list, `${base.value}.zip`, onProgress, ctrl.signal)
+    const saved = { count: r.done - r.failed, size: formatBytes(r.bytes), failed: r.failed }
     result.value = ctrl.signal.aborted
-      ? `Stopped after ${r.done} files.`
-      : `${r.done - r.failed} files saved · ${formatBytes(r.bytes)}${r.failed ? ` · ${r.failed} failed` : ''}${kind === 'zip' ? ' → ZIP in your downloads' : ' → the folder you chose'}.`
+      ? t('grid.bulk.stopped', { count: r.done })
+      : kind === 'zip'
+        ? r.failed
+          ? t('grid.bulk.savedZipFailed', saved)
+          : t('grid.bulk.savedZip', saved)
+        : r.failed
+          ? t('grid.bulk.savedFolderFailed', saved)
+          : t('grid.bulk.savedFolder', saved)
   } catch (e) {
     if ((e as Error).name !== 'AbortError') result.value = (e as Error).message
   } finally {
@@ -101,46 +109,46 @@ const pct = computed(() => (progress.value ? Math.round((progress.value.done / M
 </script>
 
 <template>
-  <Dialog title="Save posts" :dismissable="!busy" @close="emit('close')">
+  <Dialog :title="t('grid.bulk.title')" :dismissable="!busy" @close="emit('close')">
     <dl class="rv-dl">
-      <dt>Posts</dt>
-      <dd class="tabular">{{ items.length }}<template v-if="missing"> · {{ missing }} without a file</template></dd>
-      <dt>Size</dt>
+      <dt>{{ t('grid.bulk.posts') }}</dt>
+      <dd class="tabular">{{ items.length }}<template v-if="missing"> · {{ t('grid.bulk.withoutFile', { count: missing }) }}</template></dd>
+      <dt>{{ t('grid.bulk.size') }}</dt>
       <dd class="tabular">≈{{ formatBytes(totalBytes) }}</dd>
-      <dt>File names</dt>
-      <dd><code>{{ settings.s.filenamePattern }}</code> <RouterLink class="faint" to="/settings/saving" @click="emit('close')">change</RouterLink></dd>
-      <dt>File host</dt>
+      <dt>{{ t('grid.bulk.fileNames') }}</dt>
+      <dd><code>{{ settings.s.filenamePattern }}</code> <RouterLink class="faint" to="/settings/saving" @click="emit('close')">{{ t('grid.bulk.change') }}</RouterLink></dd>
+      <dt>{{ t('grid.bulk.fileHost') }}</dt>
       <dd>
-        <span v-if="cors === 'checking'" class="faint">Checking…</span>
-        <span v-else-if="cors === 'yes'" class="ok">Allows direct saving</span>
-        <span v-else class="warn">Does not allow direct saving from this page</span>
+        <span v-if="cors === 'checking'" class="faint">{{ t('grid.bulk.checking') }}</span>
+        <span v-else-if="cors === 'yes'" class="ok">{{ t('grid.bulk.direct') }}</span>
+        <span v-else class="warn">{{ t('grid.bulk.noDirect') }}</span>
       </dd>
     </dl>
 
     <p v-if="cors === 'no'" class="rv-hint">
-      Browsers only let a page save files from hosts that allow it. Export the links instead: a download manager (aria2, JDownloader, a browser extension) fetches them with their names.
+      {{ t('grid.bulk.noDirectHint') }}
     </p>
 
     <div v-if="busy || progress" class="prog">
       <div class="rv-meter"><span v-for="i in 20" :key="i" :class="{ on: i <= pct }"></span></div>
       <div v-if="progress" class="readout">
-        <b>{{ progress.done }}</b> / {{ progress.total }} // {{ formatBytes(progress.bytes) }}<template v-if="progress.failed"> // {{ progress.failed }} failed</template>
+        <b>{{ progress.done }}</b> / {{ progress.total }} // {{ formatBytes(progress.bytes) }}<template v-if="progress.failed"> // {{ t('grid.bulk.failed', { count: progress.failed }) }}</template>
       </div>
       <div v-if="busy && progress" class="rv-hint ellipsis">{{ progress.current }}</div>
     </div>
-    <p v-if="naming" class="rv-hint">Looking up tag categories for the file names…</p>
+    <p v-if="naming" class="rv-hint">{{ t('grid.bulk.naming') }}</p>
     <p v-if="result" class="rv-hint res">{{ result }}</p>
 
     <template #footer>
-      <button class="rv-btn rv-btn--sm" type="button" :disabled="busy || !items.length" @click="run('plain')"><Icon name="list" />Links</button>
-      <button class="rv-btn rv-btn--sm" type="button" :disabled="busy || !items.length" title="aria2 input file: each link with its file name" @click="run('aria2')"><Icon name="list" />aria2 list</button>
+      <button class="rv-btn rv-btn--sm" type="button" :disabled="busy || !items.length" @click="run('plain')"><Icon name="list" />{{ t('grid.bulk.links') }}</button>
+      <button class="rv-btn rv-btn--sm" type="button" :disabled="busy || !items.length" :title="t('grid.bulk.aria2Title')" @click="run('aria2')"><Icon name="list" />{{ t('grid.bulk.aria2') }}</button>
       <span class="rv-spacer"></span>
-      <button v-if="busy" class="rv-btn" type="button" @click="stop">Stop</button>
+      <button v-if="busy" class="rv-btn" type="button" @click="stop">{{ t('grid.bulk.stop') }}</button>
       <template v-else-if="cors === 'yes'">
-        <button v-if="supportsFolderSave()" class="rv-btn" type="button" :disabled="!items.length" @click="run('folder')"><Icon name="folder" />To a folder…</button>
-        <button class="rv-btn rv-btn--primary" type="button" :disabled="!items.length" @click="run('zip')"><Icon name="download" />Download ZIP</button>
+        <button v-if="supportsFolderSave()" class="rv-btn" type="button" :disabled="!items.length" @click="run('folder')"><Icon name="folder" />{{ t('grid.bulk.toFolder') }}</button>
+        <button class="rv-btn rv-btn--primary" type="button" :disabled="!items.length" @click="run('zip')"><Icon name="download" />{{ t('grid.bulk.zip') }}</button>
       </template>
-      <button v-else class="rv-btn" type="button" @click="emit('close')">Close</button>
+      <button v-else class="rv-btn" type="button" @click="emit('close')">{{ t('common.close') }}</button>
     </template>
   </Dialog>
 </template>

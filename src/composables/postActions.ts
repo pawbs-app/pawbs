@@ -16,6 +16,7 @@ import { poolName } from '@/services/poolNames'
 import { detailsOf, wantDetails } from '@/services/postDetails'
 import { useMySets } from '@/stores/mySets'
 import { useHidden } from '@/stores/hidden'
+import { t } from '@/i18n'
 
 export function usePostActions() {
   const router = useRouter()
@@ -31,8 +32,8 @@ export function usePostActions() {
   function notInterested(posts: Post[]) {
     const ids = hidden.hide(posts)
     if (!ids.length) return
-    ui.toast(ids.length === 1 ? 'Hidden: you will not see this post again' : `${ids.length} posts hidden for good`, {
-      action: { label: 'Undo', run: () => hidden.unhide(ids) },
+    ui.toast(t('grid.actions.hidden', { count: ids.length }), {
+      action: { label: t('common.undo'), run: () => hidden.unhide(ids) },
     })
   }
 
@@ -41,20 +42,20 @@ export function usePostActions() {
   async function download(p: Post) {
     if (!DOWNLOADS) return
     if (!p.fileUrl) {
-      ui.toast('No file to save for this post', { tone: 'warn' })
+      ui.toast(t('grid.actions.noFile'), { tone: 'warn' })
       return
     }
     const name = () => fileName(p, settings.s.filenamePattern, (t) => p.tagCategories?.[t] ?? tagcache.category(t))
     if (corsKnown(p.fileUrl) === 'no') {
       void savePost(p, name())
-      ui.toast('The file host does not allow direct downloads: the original opened in a new tab. Save it from there, or Shift + right-click the picture › Save as.')
+      ui.toast(t('grid.actions.openedSaveAs'))
       return
     }
     await Promise.race([tagcache.ensure(p.tags), new Promise((r) => setTimeout(r, 800))])
     const n = name()
     const r = await savePost(p, n)
-    if (r === 'saved') ui.toast(`Saved → ${n}`, { tone: 'ok' })
-    else if (r === 'opened') ui.toast('The file host does not allow direct downloads: the original opened in a new tab. Save it from there.')
+    if (r === 'saved') ui.toast(t('grid.actions.savedAs', { name: n }), { tone: 'ok' })
+    else if (r === 'opened') ui.toast(t('grid.actions.opened'))
   }
   function openOriginal(p: Post) {
     if (p.fileUrl) openInNewTab(p.fileUrl)
@@ -75,7 +76,7 @@ export function usePostActions() {
     if (!u) return 'failed'
     if (canShare) {
       try {
-        await navigator.share({ url: u, title: `#${p.id} on ${sites.active?.name ?? 'the site'}` })
+        await navigator.share({ url: u, title: sites.active ? t('grid.actions.shareTitle', { id: p.id, site: sites.active.name }) : t('grid.actions.shareTitleSite', { id: p.id }) })
         return 'shared'
       } catch (e) {
         if ((e as Error).name === 'AbortError') return 'cancelled'
@@ -101,30 +102,30 @@ export function usePostActions() {
     wantDetails(p)
     return [
       {
-        label: saved ? 'Remove from favourites' : 'Save to favourites',
+        label: saved ? t('grid.actions.unsave') : t('grid.actions.save'),
         icon: saved ? 'bookmark-on' : 'bookmark',
         hint: 'S',
-        run: () => say(favorites.toggle(p) ? 'Saved to favourites' : 'Removed from favourites'),
+        run: () => say(favorites.toggle(p) ? t('grid.actions.saved') : t('grid.actions.removed')),
       },
-      ...(DOWNLOADS ? [{ label: 'Download', icon: 'download', hint: 'D', disabled: !p.fileUrl, run: () => download(p) }] : []),
+      ...(DOWNLOADS ? [{ label: t('grid.actions.download'), icon: 'download', hint: 'D', disabled: !p.fileUrl, run: () => download(p) }] : []),
       'sep',
-      { label: 'Copy link to the post', icon: 'link', hint: 'C', disabled: !sites.active, run: async () => say((await copyLink(p)) ? 'Link copied' : 'Could not copy the link') },
+      { label: t('grid.actions.copyLink'), icon: 'link', hint: 'C', disabled: !sites.active, run: async () => say((await copyLink(p)) ? t('grid.actions.linkCopied') : t('grid.actions.copyFailed')) },
       ...(canShare
-        ? [{ label: 'Share…', icon: 'share', disabled: !sites.active, run: async () => {
+        ? [{ label: t('grid.actions.share'), icon: 'share', disabled: !sites.active, run: async () => {
             const r = await share(p)
-            if (r === 'copied') say('Link copied')
-            else if (r === 'failed') say('Could not share the link')
+            if (r === 'copied') say(t('grid.actions.linkCopied'))
+            else if (r === 'failed') say(t('grid.actions.shareFailed'))
           } }]
         : []),
-      { label: 'Copy file address', icon: 'copy', disabled: !p.fileUrl, run: async () => say((await copyFile(p)) ? 'File address copied' : 'Could not copy the address') },
-      { label: 'Open the original file', icon: 'external', hint: 'O', disabled: !p.fileUrl, run: () => openOriginal(p) },
-      { label: sites.active ? `Open on ${sites.active.name}` : 'Open on the site', icon: 'external', disabled: !sites.active, run: () => openOnSite(p) },
+      { label: t('grid.actions.copyFile'), icon: 'copy', disabled: !p.fileUrl, run: async () => say((await copyFile(p)) ? t('grid.actions.fileCopied') : t('grid.actions.fileCopyFailed')) },
+      { label: t('grid.actions.original'), icon: 'external', hint: 'O', disabled: !p.fileUrl, run: () => openOriginal(p) },
+      { label: sites.active ? t('grid.actions.openOn', { site: sites.active.name }) : t('grid.actions.openOnSite'), icon: 'external', disabled: !sites.active, run: () => openOnSite(p) },
       'sep',
-      { label: 'Find similar pictures', icon: 'similar', href: router.resolve(`/similar/${p.id}`).href, run: () => void router.push(`/similar/${p.id}`) },
-      { label: useMySets().available ? 'Add to collection or set…' : 'Add to collection…', icon: 'collection', run: () => void (ui.addToSet = { posts: [p] }) },
+      { label: t('grid.actions.similar'), icon: 'similar', href: router.resolve(`/similar/${p.id}`).href, run: () => void router.push(`/similar/${p.id}`) },
+      { label: useMySets().available ? t('grid.actions.addToSet') : t('grid.actions.addTo'), icon: 'collection', run: () => void (ui.addToSet = { posts: [p] }) },
       hidden.has(p.id)
-        ? { label: 'Show this post again', icon: 'eye', run: () => hidden.unhide([p.id]) }
-        : { label: 'Not interested', icon: 'eye-off', run: () => notInterested([p]) },
+        ? { label: t('grid.actions.unhide'), icon: 'eye', run: () => hidden.unhide([p.id]) }
+        : { label: t('grid.actions.notInterested'), icon: 'eye-off', run: () => notInterested([p]) },
       'sep',
       // Worked out while the menu is open: a stored copy's pools and tags, and which tags are artists,
       // may only be known a moment after it opens (see services/postDetails).
@@ -136,14 +137,14 @@ export function usePostActions() {
               // The pool's number until its name has been looked up, then the name.
               get label() {
                 const name = poolName(id)
-                return name ? `Open pool: ${prettyTag(name)}` : `Open pool #${id}`
+                return name ? t('grid.actions.pool', { name: prettyTag(name) }) : t('grid.actions.poolNumber', { id })
               },
               icon: 'pool',
               href: router.resolve(`/pools/${id}`).href,
               run: () => void router.push(`/pools/${id}`),
             })),
             ...artists(d).map((a) => ({
-              label: `More by ${prettyTag(a)}`,
+              label: t('grid.actions.moreBy', { artist: prettyTag(a) }),
               icon: 'user',
               href: router.resolve({ path: '/posts', query: { q: a } }).href,
               run: () => void router.push({ path: '/posts', query: { q: a } }),

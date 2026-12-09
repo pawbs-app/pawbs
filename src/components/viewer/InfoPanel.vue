@@ -22,6 +22,7 @@ import { Priority } from '@/api/client'
 import { openMenu } from '@/services/contextMenu'
 import { poolName } from '@/services/poolNames'
 import { useQueryMenus } from '@/composables/queryMenus'
+import { t } from '@/i18n'
 
 // The square by the rating: the colours the sites give safe, questionable and explicit.
 const RATING_DOT: Record<string, string> = { s: 'rv-dot--ok', q: 'rv-dot--warn', e: 'rv-dot--bad' }
@@ -126,7 +127,7 @@ async function toggleWiki(tag: string) {
   wikiLoading.value = true
   try {
     const page = await getWiki(tag)
-    if (wikiFor.value === tag) wikiText.value = page ? dtextExcerpt(page.body, 420) : 'No wiki page for this tag.'
+    if (wikiFor.value === tag) wikiText.value = page ? dtextExcerpt(page.body, 420) : t('viewer.info.noWiki')
   } catch (e) {
     if (wikiFor.value === tag) wikiText.value = (e as Error).message
   } finally {
@@ -177,18 +178,18 @@ const menus = useQueryMenus()
 /** Right-click on a tag: the shared tag menu, its searches going through the panel, plus the wiki. */
 function onTagMenu(e: MouseEvent, tag: string) {
   const entries = menus.tagEntries(tag, { query: props.query, go: (q) => emit('search', q) })
-  entries.splice(entries.indexOf('sep') + 1, 0, { label: wikiFor.value === tag ? 'Hide the wiki' : 'Show the wiki', icon: 'info', run: () => toggleWiki(tag) })
+  entries.splice(entries.indexOf('sep') + 1, 0, { label: wikiFor.value === tag ? t('viewer.info.hideWiki') : t('viewer.info.showWiki'), icon: 'info', run: () => toggleWiki(tag) })
   openMenu(e, entries, prettyTag(tag))
 }
 
 function toggleFollow(tag: string) {
   const was = follows.isFollowed(tag)
   follows.toggle(tag)
-  ui.toast(was ? `Unfollowed ${prettyTag(tag)}` : `Following ${prettyTag(tag)} → new posts show on Following`)
+  ui.toast(was ? t('viewer.info.unfollowed', { tag: prettyTag(tag) }) : t('viewer.info.following', { tag: prettyTag(tag) }))
 }
 function addBlacklist(tag: string) {
   blacklist.addLine(tag)
-  ui.toast(`Blacklisted ${prettyTag(tag)}`, { action: { label: 'Undo', run: () => blacklist.removeLine(tag) } })
+  ui.toast(t('viewer.info.blacklisted', { tag: prettyTag(tag) }), { action: { label: t('common.undo'), run: () => blacklist.removeLine(tag) } })
 }
 function openPool(id: number) {
   emit('navigate', `/pools/${id}`)
@@ -202,64 +203,64 @@ void router
 <template>
   <div class="info">
     <section class="rv-section">
-      <h3 class="rv-heading rv-label">Post</h3>
+      <h3 class="rv-heading rv-label">{{ t('viewer.info.post') }}</h3>
       <dl class="rv-dl">
-        <dt>ID</dt>
+        <dt>{{ t('viewer.info.id') }}</dt>
         <dd class="tabular">{{ post.id }}</dd>
-        <dt>Rating</dt>
+        <dt>{{ t('viewer.info.rating') }}</dt>
         <dd class="rating"><span class="rv-dot" :class="RATING_DOT[post.rating]"></span>{{ RATING_LABEL[post.rating] }}</dd>
-        <dt>Score</dt>
+        <dt>{{ t('viewer.info.score') }}</dt>
         <dd class="tabular">
           <span class="score">{{ score.total }}</span>
           <span class="muted"> · <span class="up">▲</span>{{ score.up }} <span class="down">▼</span>{{ Math.abs(score.down) }}</span>
           <span v-if="sites.hasAccount" class="votes">
-            <button class="rv-icon-btn sm" :class="{ 'is-active': vote > 0 }" type="button" :title="vote > 0 ? 'Take back the vote up (V)' : 'Vote up (V)'" @click="doVote(1)"><Icon name="arrow-up" :size="12" /></button>
-            <button class="rv-icon-btn sm" :class="{ 'is-active': vote < 0 }" type="button" :title="vote < 0 ? 'Take back the vote down (Shift + V)' : 'Vote down (Shift + V)'" @click="doVote(-1)"><Icon name="arrow-down" :size="12" /></button>
+            <button class="rv-icon-btn sm" :class="{ 'is-active': vote > 0 }" type="button" :title="vote > 0 ? t('viewer.vote.upUndo') : t('viewer.vote.up')" @click="doVote(1)"><Icon name="arrow-up" :size="12" /></button>
+            <button class="rv-icon-btn sm" :class="{ 'is-active': vote < 0 }" type="button" :title="vote < 0 ? t('viewer.vote.downUndo') : t('viewer.vote.down')" @click="doVote(-1)"><Icon name="arrow-down" :size="12" /></button>
           </span>
         </dd>
-        <dt>Favourites</dt>
+        <dt>{{ t('viewer.info.favorites') }}</dt>
         <dd class="tabular">{{ post.favCount }}</dd>
-        <dt>File</dt>
+        <dt>{{ t('viewer.info.file') }}</dt>
         <dd class="tabular">{{ post.width }}×{{ post.height }} · {{ post.ext.toUpperCase() }} · {{ formatBytes(post.size) }}<template v-if="post.duration"> · {{ formatDuration(post.duration) }}</template></dd>
-        <dt>Uploaded</dt>
+        <dt>{{ t('viewer.info.uploaded') }}</dt>
         <dd class="tabular" :title="formatDate(post.createdAt)">{{ formatDate(post.createdAt).slice(0, 10) }} · {{ relativeTime(post.createdAt) }}</dd>
         <template v-if="post.uploaderName">
-          <dt>Uploader</dt>
+          <dt>{{ t('viewer.info.uploader') }}</dt>
           <dd><button v-new-tab="{ path: '/posts', query: { q: `user:${post.uploaderName}` } }" class="link-btn" type="button" @click="emit('search', `user:${post.uploaderName}`)">{{ post.uploaderName }}</button></dd>
         </template>
         <template v-if="post.deleted || post.pending || post.flagged">
-          <dt>Status</dt>
-          <dd :class="post.deleted ? 'bad' : 'warn'">{{ post.deleted ? 'Deleted' : post.flagged ? 'Flagged' : 'Pending' }}</dd>
+          <dt>{{ t('viewer.info.status') }}</dt>
+          <dd :class="post.deleted ? 'bad' : 'warn'">{{ post.deleted ? t('viewer.info.deleted') : post.flagged ? t('viewer.info.flagged') : t('viewer.info.pending') }}</dd>
         </template>
       </dl>
     </section>
 
     <section v-if="post.pools.length || post.parentId || post.children.length" class="rv-section">
-      <h3 class="rv-heading rv-label">Relations</h3>
+      <h3 class="rv-heading rv-label">{{ t('viewer.info.relations') }}</h3>
       <dl class="rv-dl">
         <template v-if="post.pools.length">
-          <dt>Pools</dt>
+          <dt>{{ t('viewer.info.pools') }}</dt>
           <dd class="links">
-            <button v-for="id in post.pools" :key="id" v-new-tab="`/pools/${id}`" class="link-btn" type="button" :title="`Pool #${id}`" @click="openPool(id)">
-              {{ poolName(id) ? prettyTag(poolName(id)!) : `pool #${id}` }}
+            <button v-for="id in post.pools" :key="id" v-new-tab="`/pools/${id}`" class="link-btn" type="button" :title="t('viewer.info.poolTitle', { id })" @click="openPool(id)">
+              {{ poolName(id) ? prettyTag(poolName(id)!) : t('viewer.info.poolUnnamed', { id }) }}
             </button>
           </dd>
         </template>
         <template v-if="post.parentId">
-          <dt>Parent</dt>
+          <dt>{{ t('viewer.info.parent') }}</dt>
           <dd><button v-new-tab="`/post/${post.parentId}`" class="link-btn" type="button" @click="openPost(post.parentId)">#{{ post.parentId }}</button></dd>
         </template>
         <template v-if="post.children.length">
-          <dt>Children</dt>
+          <dt>{{ t('viewer.info.children') }}</dt>
           <dd class="links">
-            <button v-new-tab="{ path: '/posts', query: { q: `parent:${post.id}` } }" class="link-btn" type="button" @click="emit('search', `parent:${post.id}`)">{{ post.children.length }} posts</button>
+            <button v-new-tab="{ path: '/posts', query: { q: `parent:${post.id}` } }" class="link-btn" type="button" @click="emit('search', `parent:${post.id}`)">{{ t('viewer.info.childPosts', { count: post.children.length }) }}</button>
           </dd>
         </template>
       </dl>
     </section>
 
     <section v-if="post.sources.length" class="rv-section">
-      <h3 class="rv-heading rv-label">Sources</h3>
+      <h3 class="rv-heading rv-label">{{ t('viewer.info.sources') }}</h3>
       <ul class="sources">
         <li v-for="s in post.sources" :key="s">
           <a v-if="/^https?:/i.test(s)" :href="s" target="_blank" rel="noopener noreferrer nofollow" :title="s">{{ sourceLabel(s) }}</a>
@@ -269,39 +270,39 @@ void router
     </section>
 
     <section v-if="post.description" class="rv-section">
-      <h3 class="rv-heading rv-label">Description</h3>
+      <h3 class="rv-heading rv-label">{{ t('viewer.info.description') }}</h3>
       <div class="dtext desc" :class="{ clamp: descLong && !descOpen }" @click="onDescClick" v-html="description"></div>
-      <button v-if="descLong" class="rv-small-btn" type="button" @click="descOpen = !descOpen">{{ descOpen ? 'Less' : 'More' }}</button>
+      <button v-if="descLong" class="rv-small-btn" type="button" @click="descOpen = !descOpen">{{ descOpen ? t('viewer.text.less') : t('viewer.text.more') }}</button>
     </section>
 
     <section v-for="g in grouped" :key="g.id" class="rv-section tags">
       <h3 class="rv-heading rv-label taghead"><span class="catmark" :class="'cat-' + g.id"></span>{{ g.plural }}</h3>
       <ul>
-        <li v-for="t in g.tags" :key="t" :class="{ 'in-q': inQuery.has(t) }">
-          <div class="tagrow" @contextmenu="onTagMenu($event, t)">
-            <button v-new-tab="{ path: '/posts', query: { q: t } }" class="tname" :class="'cat-' + g.id" type="button" :title="`Search ${t}`" @click="emit('search', t)">{{ prettyTag(t) }}</button>
-            <span v-if="tagcache.count(t)" class="tcount tabular">{{ formatCount(tagcache.count(t)!) }}</span>
+        <li v-for="tag in g.tags" :key="tag" :class="{ 'in-q': inQuery.has(tag) }">
+          <div class="tagrow" @contextmenu="onTagMenu($event, tag)">
+            <button v-new-tab="{ path: '/posts', query: { q: tag } }" class="tname" :class="'cat-' + g.id" type="button" :title="t('viewer.info.searchTag', { tag })" @click="emit('search', tag)">{{ prettyTag(tag) }}</button>
+            <span v-if="tagcache.count(tag)" class="tcount tabular">{{ formatCount(tagcache.count(tag)!) }}</span>
             <span class="tools">
-              <button v-new-tab="{ path: '/posts', query: { q: withTag(query, t) } }" class="tt" type="button" title="Add to the current search" @click="emit('search', withTag(query, t))"><Icon name="plus" :size="12" /></button>
-              <button v-new-tab="{ path: '/posts', query: { q: withTag(query, t, '-') } }" class="tt" type="button" title="Exclude from the current search" @click="emit('search', withTag(query, t, '-'))"><Icon name="minus" :size="12" /></button>
-              <button class="tt" type="button" :title="g.id === 1 ? 'About the artist: links and wiki' : 'Wiki'" :class="{ on: wikiFor === t }" @click="toggleWiki(t)"><Icon name="info" :size="12" /></button>
-              <button class="tt" type="button" :title="follows.isFollowed(t) ? 'Unfollow' : 'Follow'" :class="{ on: follows.isFollowed(t) }" @click="toggleFollow(t)"><Icon name="eye" :size="12" /></button>
-              <button class="tt" type="button" title="Blacklist" @click="addBlacklist(t)"><Icon name="eye-off" :size="12" /></button>
+              <button v-new-tab="{ path: '/posts', query: { q: withTag(query, tag) } }" class="tt" type="button" :title="t('viewer.info.addToSearch')" @click="emit('search', withTag(query, tag))"><Icon name="plus" :size="12" /></button>
+              <button v-new-tab="{ path: '/posts', query: { q: withTag(query, tag, '-') } }" class="tt" type="button" :title="t('viewer.info.excludeFromSearch')" @click="emit('search', withTag(query, tag, '-'))"><Icon name="minus" :size="12" /></button>
+              <button class="tt" type="button" :title="g.id === 1 ? t('viewer.info.aboutArtist') : t('viewer.info.wiki')" :class="{ on: wikiFor === tag }" @click="toggleWiki(tag)"><Icon name="info" :size="12" /></button>
+              <button class="tt" type="button" :title="follows.isFollowed(tag) ? t('viewer.info.unfollow') : t('viewer.info.follow')" :class="{ on: follows.isFollowed(tag) }" @click="toggleFollow(tag)"><Icon name="eye" :size="12" /></button>
+              <button class="tt" type="button" :title="t('viewer.info.blacklist')" @click="addBlacklist(tag)"><Icon name="eye-off" :size="12" /></button>
             </span>
           </div>
-          <p v-if="wikiFor === t" class="wiki rv-hint">{{ wikiLoading ? 'Loading…' : wikiText }}</p>
+          <p v-if="wikiFor === tag" class="wiki rv-hint">{{ wikiLoading ? t('viewer.info.loading') : wikiText }}</p>
           <!-- An artist: their pages elsewhere, other names, notes. -->
-          <ArtistLinks v-if="wikiFor === t && g.id === 1" class="artist" :name="t" @navigate="emit('navigate', $event)" />
+          <ArtistLinks v-if="wikiFor === tag && g.id === 1" class="artist" :name="tag" @navigate="emit('navigate', $event)" />
         </li>
       </ul>
     </section>
 
     <section class="rv-section">
-      <h3 class="rv-heading rv-label">Similar pictures</h3>
-      <button v-if="similar === null && !similarLoading" class="rv-small-btn" type="button" @click="loadSimilar"><Icon name="similar" :size="10" /> Look for similar pictures</button>
-      <p v-if="similarLoading" class="rv-hint">Comparing…</p>
+      <h3 class="rv-heading rv-label">{{ t('viewer.info.similar') }}</h3>
+      <button v-if="similar === null && !similarLoading" class="rv-small-btn" type="button" @click="loadSimilar"><Icon name="similar" :size="10" /> {{ t('viewer.info.findSimilar') }}</button>
+      <p v-if="similarLoading" class="rv-hint">{{ t('viewer.info.comparing') }}</p>
       <p v-if="similarError" class="rv-hint bad">{{ similarError }}</p>
-      <p v-if="similar && !similar.length" class="rv-hint">No other post looks like this one.</p>
+      <p v-if="similar && !similar.length" class="rv-hint">{{ t('viewer.info.noSimilar') }}</p>
       <div v-if="similar?.length" class="similar">
         <button
           v-for="s in similar.slice(0, SIMILAR_SHOWN)"
@@ -309,7 +310,7 @@ void router
           class="sim"
           type="button"
           data-press="off"
-          :title="`#${s.post.id} // ${Math.round(s.score)} % alike`"
+          :title="t('viewer.info.similarTitle', { id: s.post.id, score: Math.round(s.score) })"
           v-new-tab="`/similar/${post.id}?post=${s.post.id}`"
           @click="emit('navigate', `/similar/${post.id}?post=${s.post.id}`)"
         >
@@ -317,27 +318,27 @@ void router
           <span class="pct tabular" :class="{ close: s.score >= 85 }">{{ Math.round(s.score) }}%</span>
         </button>
       </div>
-      <button v-if="similar?.length" v-new-tab="`/similar/${post.id}`" class="rv-small-btn" type="button" @click="emit('navigate', `/similar/${post.id}`)">See all {{ similar.length }} as a page</button>
+      <button v-if="similar?.length" v-new-tab="`/similar/${post.id}`" class="rv-small-btn" type="button" @click="emit('navigate', `/similar/${post.id}`)">{{ t('viewer.info.seeAll', { count: similar.length }) }}</button>
     </section>
 
     <section class="rv-section">
-      <h3 class="rv-heading rv-label">{{ mySets.available ? 'Collections & sets' : 'Collections' }}</h3>
+      <h3 class="rv-heading rv-label">{{ mySets.available ? t('viewer.info.collectionsAndSets') : t('viewer.info.collections') }}</h3>
       <div v-if="inColls.length || inSets.length" class="insets">
-        <button v-for="c in inColls" :key="c.id" v-new-tab="`/collections/${c.id}`" class="chip setchip" type="button" :title="`Open the collection ${c.name}`" @click="emit('navigate', `/collections/${c.id}`)">
+        <button v-for="c in inColls" :key="c.id" v-new-tab="`/collections/${c.id}`" class="chip setchip" type="button" :title="t('viewer.info.openCollection', { name: c.name })" @click="emit('navigate', `/collections/${c.id}`)">
           <Icon name="collection" :size="10" /> {{ c.name }}
         </button>
-        <button v-for="s in inSets" :key="s.id" v-new-tab="`/sets/${s.id}`" class="chip setchip" type="button" :title="`Open the set ${s.name}`" @click="emit('navigate', `/sets/${s.id}`)"><Icon name="sets" :size="10" /> {{ s.name }}</button>
+        <button v-for="s in inSets" :key="s.id" v-new-tab="`/sets/${s.id}`" class="chip setchip" type="button" :title="t('viewer.info.openSet', { name: s.name })" @click="emit('navigate', `/sets/${s.id}`)"><Icon name="sets" :size="10" /> {{ s.name }}</button>
       </div>
-      <p v-else-if="!mySets.available || mySets.loaded" class="rv-hint">In none of your {{ mySets.available ? 'collections or sets' : 'collections' }}.</p>
-      <button class="rv-small-btn" type="button" @click="ui.addToSet = { posts: [post] }"><Icon name="plus" :size="10" /> Add to {{ mySets.available ? 'a collection or set' : 'a collection' }}…</button>
+      <p v-else-if="!mySets.available || mySets.loaded" class="rv-hint">{{ mySets.available ? t('viewer.info.inNoCollectionOrSet') : t('viewer.info.inNoCollection') }}</p>
+      <button class="rv-small-btn" type="button" @click="ui.addToSet = { posts: [post] }"><Icon name="plus" :size="10" /> {{ mySets.available ? t('viewer.info.addToCollectionOrSet') : t('viewer.info.addToCollection') }}</button>
     </section>
 
     <section class="rv-section">
-      <h3 class="rv-heading rv-label">Comments<template v-if="post.commentCount"> · {{ post.commentCount }}</template></h3>
-      <button v-if="comments === null && !commentsLoading" class="rv-small-btn" type="button" @click="loadComments">Load comments</button>
-      <p v-if="commentsLoading" class="rv-hint">Loading…</p>
+      <h3 class="rv-heading rv-label">{{ t('viewer.info.comments') }}<template v-if="post.commentCount"> · {{ post.commentCount }}</template></h3>
+      <button v-if="comments === null && !commentsLoading" class="rv-small-btn" type="button" @click="loadComments">{{ t('viewer.info.loadComments') }}</button>
+      <p v-if="commentsLoading" class="rv-hint">{{ t('viewer.info.loading') }}</p>
       <p v-if="commentsError" class="rv-hint bad">{{ commentsError }}</p>
-      <p v-if="comments && !comments.length" class="rv-hint">No comments.</p>
+      <p v-if="comments && !comments.length" class="rv-hint">{{ t('viewer.info.noComments') }}</p>
       <ul v-if="comments?.length" class="comments">
         <li v-for="c in comments" :key="c.id">
           <div class="chead readout"><b>{{ c.creatorName }}</b> // {{ relativeTime(c.createdAt) }} // {{ c.score >= 0 ? '+' : '' }}{{ c.score }}</div>
@@ -347,7 +348,7 @@ void router
     </section>
 
     <section v-if="siteLink" class="rv-section last">
-      <a class="rv-small-btn ext" :href="siteLink" target="_blank" rel="noopener noreferrer"><Icon name="external" :size="10" /> Open on {{ sites.active?.name }}</a>
+      <a class="rv-small-btn ext" :href="siteLink" target="_blank" rel="noopener noreferrer"><Icon name="external" :size="10" /> {{ t('viewer.info.openOn', { site: sites.active?.name ?? '' }) }}</a>
     </section>
   </div>
 </template>

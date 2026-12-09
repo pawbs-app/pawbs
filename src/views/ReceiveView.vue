@@ -12,6 +12,7 @@ import { summarize, writeData } from '@/services/backupData'
 import { checkRelay, parseTransferLink, receiveByCode, receiveByKey, TransferGoneError, type RelayState } from '@/services/transfer'
 import { onCheckPassed } from '@/services/held'
 import { CameraUnavailableError, startQrScanner } from '@/composables/qrScanner'
+import { t, tr, T } from '@/i18n/setup'
 
 const route = useRoute()
 const router = useRouter()
@@ -58,7 +59,7 @@ onMounted(async () => {
     byLink.value = true
     // The same shapes a scanned code must have (parseTransferLink): nothing else is asked of the relay.
     if (!/^[A-Za-z0-9_-]{22}$/.test(id) || !/^[A-Za-z0-9_-]{43}$/.test(k)) {
-      error.value = 'This link is not a pawbs transfer.'
+      error.value = t('setup.receive.badLink')
       state.value = 'failed'
       return
     }
@@ -121,7 +122,7 @@ async function openCamera() {
     camera.value = 'on'
   } catch (e) {
     camera.value = 'failed'
-    cameraError.value = e instanceof CameraUnavailableError ? e.message : 'The camera could not be started: enter the code instead.'
+    cameraError.value = e instanceof CameraUnavailableError ? e.message : t('setup.scan.cameraFailed')
     if (state.value === 'scan') codeInput.value?.focus() // no camera: the code it is
   }
 }
@@ -174,17 +175,16 @@ async function receive(get: () => Promise<unknown>) {
   error.value = ''
   try {
     const data = await get()
-    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('This transfer holds no pawbs data.')
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error(t('setup.receive.noData'))
     received.value = data as Record<string, unknown>
     state.value = 'confirm'
   } catch (e) {
-    error.value = e instanceof TransferGoneError ? e.message : (e as Error).message || 'The transfer failed.'
+    error.value = e instanceof TransferGoneError ? e.message : (e as Error).message || t('setup.receive.failed')
     state.value = 'failed'
   }
 }
 
 const counts = computed(() => (received.value ? summarize(received.value) : null))
-const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
 const applying = ref(false)
 async function apply() {
@@ -194,12 +194,12 @@ async function apply() {
     await writeData(received.value)
   } catch {
     applying.value = false
-    ui.toast('This browser could not store the data', { tone: 'bad' })
+    ui.toast(t('setup.receive.notStored'), { tone: 'bad' })
     return
   }
   state.value = 'applied'
   received.value = null
-  ui.toast('Data received: reloading', { tone: 'ok' })
+  ui.toast(t('setup.receive.received'), { tone: 'ok' })
   setTimeout(() => {
     history.replaceState(null, '', location.pathname + location.search + '#/')
     location.reload()
@@ -215,18 +215,18 @@ function discard() {
   <div class="receive">
     <div class="box rv-brackets">
       <header class="head">
-        <span class="rv-label">Receive from another device</span>
-        <RouterLink class="rv-icon-btn" :to="back" title="Close" replace><Icon name="close" /></RouterLink>
+        <span class="rv-label">{{ t('setup.receive.title') }}</span>
+        <RouterLink class="rv-icon-btn" :to="back" :title="t('common.close')" replace><Icon name="close" /></RouterLink>
       </header>
 
       <div v-if="state === 'checking' || state === 'receiving' || state === 'applied'" class="center" role="status">
         <LoadingPole />
-        <p class="rv-hint">{{ state === 'receiving' ? 'Receiving and decrypting…' : state === 'applied' ? 'Received: reloading…' : 'Connecting…' }}</p>
+        <p class="rv-hint">{{ state === 'receiving' ? t('setup.receive.receiving') : state === 'applied' ? t('setup.receive.applied') : t('setup.receive.connecting') }}</p>
       </div>
 
       <div v-else-if="state === 'unavailable'" class="center">
-        <p class="rv-label rv-label--bad">Not available here</p>
-        <p class="rv-hint">This copy of pawbs is served without the transfer relay. Move your data with a backup file instead (Settings › Data).</p>
+        <p class="rv-label rv-label--bad">{{ t('setup.receive.unavailable') }}</p>
+        <p class="rv-hint">{{ t('setup.receive.unavailableText') }}</p>
       </div>
 
       <div v-else-if="state === 'unreachable'" class="center">
@@ -234,25 +234,27 @@ function discard() {
       </div>
 
       <template v-else-if="state === 'scan'">
-        <p class="lede">On the device that has your data, open Settings › Data › <b>Send to another device</b>, then scan its QR code or type its code.</p>
+        <p class="lede">
+          <T :m="tr('setup.scan.howTo')"><template #send><b>{{ t('setup.scan.send') }}</b></template></T>
+        </p>
         <div class="scan">
           <div class="cam" :class="{ live: camera === 'on' }">
-            <video ref="video" muted playsinline aria-label="Camera"></video>
+            <video ref="video" muted playsinline :aria-label="t('setup.scan.camera')"></video>
             <div v-if="camera === 'on'" class="aim rv-brackets" aria-hidden="true"></div>
             <div v-if="camera !== 'on'" class="cam-msg">
-              <template v-if="camera === 'starting'"><LoadingPole label="Starting the camera" /></template>
+              <template v-if="camera === 'starting'"><LoadingPole :label="t('setup.scan.starting')" /></template>
               <template v-else>
                 <Icon name="camera" :size="22" />
-                <p class="rv-hint">{{ cameraError || 'Scan the QR code with this device’s camera.' }}</p>
-                <button class="rv-btn rv-btn--sm" type="button" @click="openCamera"><Icon name="camera" />{{ camera === 'failed' ? 'Try the camera again' : 'Use the camera' }}</button>
+                <p class="rv-hint">{{ cameraError || t('setup.scan.cameraHint') }}</p>
+                <button class="rv-btn rv-btn--sm" type="button" @click="openCamera"><Icon name="camera" />{{ camera === 'failed' ? t('setup.scan.cameraAgain') : t('setup.scan.useCamera') }}</button>
               </template>
             </div>
-            <p v-if="notOurs" class="cam-note">That is not a pawbs transfer code</p>
+            <p v-if="notOurs" class="cam-note">{{ t('setup.scan.notOurs') }}</p>
           </div>
           <div class="by-code">
             <form class="code-form" @submit.prevent="submitCode">
               <label class="rv-field">
-                <span class="rv-label">Or enter the 8-digit code</span>
+                <span class="rv-label">{{ t('setup.scan.codeLabel') }}</span>
                 <input
                   ref="codeInput"
                   v-model="code"
@@ -266,62 +268,62 @@ function discard() {
                   aria-describedby="code-hint"
                 />
               </label>
-              <button class="rv-btn rv-btn--primary" type="submit" :disabled="digits.length !== 8"><Icon name="check" />Receive</button>
+              <button class="rv-btn rv-btn--primary" type="submit" :disabled="digits.length !== 8"><Icon name="check" />{{ t('setup.scan.receive') }}</button>
             </form>
-            <p id="code-hint" class="rv-hint">Each code works once, for 5 minutes. The data travels encrypted.</p>
+            <p id="code-hint" class="rv-hint">{{ t('setup.scan.codeHint') }}</p>
           </div>
         </div>
       </template>
 
       <template v-else-if="state === 'confirm' && counts">
-        <p class="lede">Received, decrypted on this device. Use it here?</p>
+        <p class="lede">{{ t('setup.confirm.lede') }}</p>
         <dl class="rv-dl">
-          <dt>Sites</dt>
+          <dt>{{ t('setup.confirm.sites') }}</dt>
           <dd class="tabular">{{ counts.sites }}</dd>
-          <dt>Favourites</dt>
+          <dt>{{ t('setup.confirm.favourites') }}</dt>
           <dd class="tabular">{{ counts.favourites }}</dd>
-          <dt>Followed tags</dt>
+          <dt>{{ t('setup.confirm.follows') }}</dt>
           <dd class="tabular">{{ counts.follows }}</dd>
-          <dt>Saved pools</dt>
+          <dt>{{ t('setup.confirm.pools') }}</dt>
           <dd class="tabular">{{ counts.pools }}</dd>
-          <dt>Saved sets</dt>
+          <dt>{{ t('setup.confirm.sets') }}</dt>
           <dd class="tabular">{{ counts.sets }}</dd>
-          <dt>Collections</dt>
+          <dt>{{ t('setup.confirm.collections') }}</dt>
           <dd class="tabular">{{ counts.collections }}</dd>
         </dl>
-        <p v-if="counts.hosts.length" class="rv-hint rv-selectable">Sites in it: {{ counts.hosts.join(', ') }}</p>
-        <p v-if="counts.otherHosts.length" class="rv-hint bad rv-selectable" role="note">Not e621.net or e926.net: {{ counts.otherHosts.join(', ') }}. What you search, and any account kept or entered for it, goes to that address.</p>
+        <p v-if="counts.hosts.length" class="rv-hint rv-selectable">{{ t('setup.confirm.hosts', { hosts: counts.hosts.join(', ') }) }}</p>
+        <p v-if="counts.otherHosts.length" class="rv-hint bad rv-selectable" role="note">{{ t('setup.confirm.otherHosts', { hosts: counts.otherHosts.join(', ') }) }}</p>
         <div v-if="byLink" class="rv-notice rv-brackets" role="note">
           <Icon name="warning" />
           <div class="rv-notice-body">
-            <div class="rv-label">Opened from a link</div>
-            <p>Use it only if you sent this yourself, from your other device. Data from someone else brings their sites and settings in place of yours.</p>
+            <div class="rv-label">{{ t('setup.confirm.byLink') }}</div>
+            <p>{{ t('setup.confirm.byLinkText') }}</p>
           </div>
         </div>
         <p class="rv-hint">
-          {{ sites.sites.length ? `This replaces this browser’s ${plural(sites.sites.length, 'site')}, favourites, collections, follows, searches and settings with the other device’s, then reloads: what it does not have is removed here.` : 'Your sites, favourites, collections, follows, searches and settings will be set up here, then the page reloads.' }}
-          The transfer is used up: discarding it means sending again.
+          {{ sites.sites.length ? t('setup.confirm.replaces', { count: sites.sites.length }) : t('setup.confirm.setsUp') }}
+          {{ t('setup.confirm.usedUp') }}
         </p>
         <div class="actions">
-          <button class="rv-btn" type="button" @click="discard">Discard</button>
+          <button class="rv-btn" type="button" @click="discard">{{ t('setup.confirm.discard') }}</button>
           <span class="rv-spacer"></span>
-          <button class="rv-btn rv-btn--primary" type="button" :disabled="applying" @click="apply"><Icon name="check" />{{ sites.sites.length ? 'Replace this browser’s data' : 'Use this data' }}</button>
+          <button class="rv-btn rv-btn--primary" type="button" :disabled="applying" @click="apply"><Icon name="check" />{{ sites.sites.length ? t('setup.confirm.replace') : t('setup.confirm.use') }}</button>
         </div>
       </template>
 
       <div v-else-if="state === 'elsewhere'" class="center">
-        <p class="rv-label">Sent from another address</p>
-        <p class="rv-hint rv-selectable">This code comes from pawbs at {{ elsewhereHost }}. Data stays with the address it is stored under: open it there to receive it.</p>
+        <p class="rv-label">{{ t('setup.elsewhere.title') }}</p>
+        <p class="rv-hint rv-selectable">{{ t('setup.elsewhere.text', { host: elsewhereHost }) }}</p>
         <div class="row wrap">
-          <button class="rv-btn" type="button" @click="toScan">Scan again</button>
-          <a class="rv-btn rv-btn--primary" :href="elsewhere"><Icon name="external" />Open {{ elsewhereHost }}</a>
+          <button class="rv-btn" type="button" @click="toScan">{{ t('setup.elsewhere.scanAgain') }}</button>
+          <a class="rv-btn rv-btn--primary" :href="elsewhere"><Icon name="external" />{{ t('setup.elsewhere.open', { host: elsewhereHost }) }}</a>
         </div>
       </div>
 
       <div v-else class="center">
-        <p class="rv-label rv-label--bad">Not received</p>
+        <p class="rv-label rv-label--bad">{{ t('setup.notReceived.title') }}</p>
         <p class="rv-hint rv-selectable" role="alert">{{ error }}</p>
-        <button class="rv-btn" type="button" @click="toScan"><Icon name="retry" />Try again</button>
+        <button class="rv-btn" type="button" @click="toScan"><Icon name="retry" />{{ t('setup.notReceived.retry') }}</button>
       </div>
     </div>
   </div>

@@ -17,6 +17,22 @@ Requires Node 22.12+; the image and CI build on Node 26. The toolchain is pinned
 vue-tsc 3.2.9: vue-tsc 3.3.x reports false `.value` errors on stores used in narrowing template
 positions, and TypeScript 7 waits for a vue-tsc that supports it.
 
+### Interface text
+
+Every text of the interface is a message in `src/i18n/en/*.ts`, one file per area, each key beginning
+with its file's name (`grid.selection.add`). Code reads them with `t('key', { params })`, typed: a wrong
+key or a missing `{placeholder}` fails the type-check. A message with forms by number is an object
+(`{ one: '1 post', other: '{count} posts' }`, the forms of `Intl.PluralRules`, `'=0'` for an exact
+number) chosen by `count`; `<T :m="tr('key')">` fills placeholders with markup through slots (a link, a
+bold number). Most catalogs load at start; the Settings, pools and sets, and setup ones load with their
+pages (`src/i18n/settings.ts`, `lists.ts`, `setup.ts`), and the disguises have their own
+(`src/i18n/decoy.ts`). Add `?pseudo` to the address in `npm run dev` to show every message accented and
+bracketed, so text that is not a message stands out.
+
+Another language is a folder beside `en/` (`src/i18n/<lang>/`) with the same files and keys; a key it
+leaves out falls back to English. The language is the one saved, else the browser's. A production build
+gives each key a short code, and stops if a key is put together at run time: write keys whole.
+
 ## Deploy
 
 `dist/` is plain static files with relative paths and hash routing: put it on any static host

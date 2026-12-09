@@ -7,6 +7,7 @@ import Icon from './Icon.vue'
 import type { PostSet } from '@/api/types'
 import { useMySets } from '@/stores/mySets'
 import { shortnameFor, SHORTNAME_RULE } from '@/services/setNames'
+import { t } from '@/i18n/lists'
 
 const props = defineProps<{ set?: PostSet | null }>()
 const emit = defineEmits<{ close: []; saved: [set: PostSet] }>()
@@ -24,10 +25,10 @@ const error = ref('')
 
 const short = computed(() => (shortTouched.value ? shortname.value : shortnameFor(name.value)))
 const problem = computed(() => {
-  if (!name.value.trim()) return 'Give the set a name'
-  if (name.value.trim().length < 3) return 'The name is too short (3 characters at least)'
-  if (name.value.trim().length > 100) return 'The name is too long (100 characters at most)'
-  if (!SHORTNAME_RULE.test(short.value)) return 'Short name: 3 to 50 letters, digits or _, with at least one letter'
+  if (!name.value.trim()) return t('lists.setEdit.noName')
+  if (name.value.trim().length < 3) return t('lists.setEdit.tooShort')
+  if (name.value.trim().length > 100) return t('lists.edit.tooLong')
+  if (!SHORTNAME_RULE.test(short.value)) return t('lists.setEdit.badShort')
   return ''
 })
 
@@ -51,14 +52,14 @@ async function save() {
 </script>
 
 <template>
-  <Dialog :title="editing ? `Edit set // ${set!.name}` : 'New set'" @close="!busy && emit('close')">
+  <Dialog :title="editing ? t('lists.setEdit.editTitle', { name: set!.name }) : t('lists.setEdit.newTitle')" @close="!busy && emit('close')">
     <form class="form" @submit.prevent="save">
       <label class="rv-field">
-        <span class="rv-label">Name</span>
+        <span class="rv-label">{{ t('common.name') }}</span>
         <input v-model="name" class="rv-input" type="text" maxlength="100" autofocus />
       </label>
       <label class="rv-field">
-        <span class="rv-label">Short name <span class="faint">(searched with set:{{ short || '…' }})</span></span>
+        <span class="rv-label">{{ t('lists.setEdit.shortName') }} <span class="faint">{{ t('lists.setEdit.shortNameHint', { query: `set:${short || '…'}` }) }}</span></span>
         <input
           :value="short"
           class="rv-input"
@@ -70,15 +71,15 @@ async function save() {
         />
       </label>
       <label class="rv-field">
-        <span class="rv-label">Description <span class="faint">(optional)</span></span>
+        <span class="rv-label">{{ t('lists.edit.description') }} <span class="faint">{{ t('lists.edit.optional') }}</span></span>
         <textarea v-model="description" class="rv-input" rows="3"></textarea>
       </label>
       <label class="rv-setting">
-        <span>Public <span class="faint">(anyone can see it; otherwise only this account)</span></span>
+        <span>{{ t('lists.setEdit.public') }} <span class="faint">{{ t('lists.setEdit.publicHint') }}</span></span>
         <input v-model="isPublic" class="rv-switch" type="checkbox" />
       </label>
       <label class="rv-setting">
-        <span>Follow replacements <span class="faint">(a post deleted as a duplicate is replaced by the post it duplicates)</span></span>
+        <span>{{ t('lists.setEdit.transfer') }} <span class="faint">{{ t('lists.setEdit.transferHint') }}</span></span>
         <input v-model="transfer" class="rv-switch" type="checkbox" />
       </label>
       <p v-if="error" class="rv-hint bad rv-selectable" role="alert">{{ error }}</p>
@@ -86,8 +87,8 @@ async function save() {
     </form>
     <template #footer>
       <span class="rv-spacer"></span>
-      <button class="rv-btn" type="button" :disabled="busy" @click="emit('close')">Cancel</button>
-      <button class="rv-btn rv-btn--primary" type="button" :disabled="busy || !!problem" @click="save"><Icon name="check" />{{ busy ? 'Saving…' : editing ? 'Save' : 'Create' }}</button>
+      <button class="rv-btn" type="button" :disabled="busy" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="rv-btn rv-btn--primary" type="button" :disabled="busy || !!problem" @click="save"><Icon name="check" />{{ busy ? t('lists.setEdit.saving') : editing ? t('common.save') : t('lists.edit.create') }}</button>
     </template>
   </Dialog>
 </template>

@@ -23,6 +23,7 @@ import { useUi } from '@/stores/ui'
 import { useViewerNav } from '@/composables/viewerNav'
 import { filterLocal, sortLocal, type LocalSort } from '@/query/localFilter'
 import { relativeTime } from '@/utils/format'
+import { t, tr, T } from '@/i18n/lists'
 
 const route = useRoute()
 const router = useRouter()
@@ -71,9 +72,9 @@ function removeCollection() {
   const gone = store.remove(cur.id)
   if (!gone) return
   void router.replace({ path: '/sets', query: { tab: 'collections' } })
-  ui.toast(`Collection ${cur.name} deleted`, {
+  ui.toast(t('lists.toast.collectionDeleted', { name: cur.name }), {
     action: {
-      label: 'Undo',
+      label: t('common.undo'),
       run: () => {
         store.restore(gone.c, gone.at)
         void router.push(`/collections/${gone.c.id}`)
@@ -85,19 +86,21 @@ function takeOut(p: Post) {
   const cur = c.value
   if (!cur) return
   const snaps = store.take(cur.id, [p.id])
-  if (snaps.length) ui.toast(`Removed from ${cur.name}`, { action: { label: 'Undo', run: () => store.putBack(cur.id, snaps) } })
+  if (snaps.length) ui.toast(t('lists.toast.removed', { name: cur.name }), { action: { label: t('common.undo'), run: () => store.putBack(cur.id, snaps) } })
 }
-const menuExtra = (p: Post): MenuEntry[] => [{ label: 'Remove from this collection', icon: 'minus', danger: true, run: () => takeOut(p) }]
+const menuExtra = (p: Post): MenuEntry[] => [{ label: t('lists.collection.removeOne'), icon: 'minus', danger: true, run: () => takeOut(p) }]
 const selectActions: SelectAction[] = [
   {
-    label: 'Remove the selected posts from this collection',
+    get label() {
+      return t('lists.collection.removeSelected')
+    },
     icon: 'minus',
     danger: true,
     run: (posts) => {
       const cur = c.value
       if (!cur) return
       const snaps = store.take(cur.id, posts.map((p) => p.id))
-      if (snaps.length) ui.toast(`${snaps.length} post${snaps.length === 1 ? '' : 's'} removed from ${cur.name}`, { action: { label: 'Undo', run: () => store.putBack(cur.id, snaps) } })
+      if (snaps.length) ui.toast(t('lists.toast.removedMany', { count: snaps.length, name: cur.name }), { action: { label: t('common.undo'), run: () => store.putBack(cur.id, snaps) } })
     },
   },
 ]
@@ -107,22 +110,22 @@ const selectActions: SelectAction[] = [
   <div class="page">
     <template v-if="c">
       <div class="page-head">
-        <RouterLink :to="{ path: '/sets', query: { tab: 'collections' } }" class="rv-icon-btn" title="All collections"><Icon name="chevron-left" /></RouterLink>
+        <RouterLink :to="{ path: '/sets', query: { tab: 'collections' } }" class="rv-icon-btn" :title="t('lists.collection.all')"><Icon name="chevron-left" /></RouterLink>
         <h1 v-decode="'// ' + c.name" class="ellipsis" :class="{ 'wide-title': c.name.length > 12 }" :title="c.name"></h1>
-        <span class="readout"><b>{{ list.length }}</b><template v-if="list.length !== c.items.length"> / {{ c.items.length }}</template> posts<span class="hide-s"> // updated {{ relativeTime(new Date(c.updatedAt).toISOString()) }}</span></span>
-        <input v-model="filter" class="rv-input filter" type="search" placeholder="Filter: tag -tag rating:s" aria-label="Filter the collection" />
-        <select v-model="sort" class="rv-select sort" aria-label="Sort">
-          <option value="added">Recently added</option>
-          <option value="added_asc">First added</option>
-          <option value="id">Newest posts</option>
-          <option value="score">Score</option>
+        <span class="readout"><T v-if="list.length !== c.items.length" :m="tr('lists.collection.postsOf')" :p="{ count: c.items.length }"><template #n><b>{{ list.length }}</b></template></T><T v-else :m="tr('lists.readout.posts')" :p="{ count: list.length }"><template #n><b>{{ list.length }}</b></template></T><span class="hide-s"> // {{ t('lists.readout.updated', { time: relativeTime(new Date(c.updatedAt).toISOString()) }) }}</span></span>
+        <input v-model="filter" class="rv-input filter" type="search" :placeholder="t('lists.collection.filter')" :aria-label="t('lists.collection.filterLabel')" />
+        <select v-model="sort" class="rv-select sort" :aria-label="t('common.sort')">
+          <option value="added">{{ t('lists.sort.added') }}</option>
+          <option value="added_asc">{{ t('lists.sort.firstAdded') }}</option>
+          <option value="id">{{ t('lists.sort.newestPosts') }}</option>
+          <option value="score">{{ t('lists.sort.score') }}</option>
         </select>
         <span class="grow"></span>
-        <button class="rv-btn rv-btn--sm rv-btn--primary" type="button" :disabled="!list.length" @click="read"><Icon name="play" />Read</button>
-        <button class="rv-icon-btn" type="button" title="Edit the collection…" @click="editing = true"><Icon name="edit" /></button>
-        <button class="rv-icon-btn" type="button" title="Delete the collection" @click="removeCollection"><Icon name="trash" /></button>
-        <button class="rv-icon-btn" type="button" title="Add these posts to another collection or set…" :disabled="!list.length" @click="ui.addToSet = { posts: list, title: c.name }"><Icon name="collection" /></button>
-        <button v-if="DOWNLOADS" class="rv-icon-btn" type="button" title="Save these posts…" :disabled="!list.length" @click="bulk = true"><Icon name="download" /></button>
+        <button class="rv-btn rv-btn--sm rv-btn--primary" type="button" :disabled="!list.length" @click="read"><Icon name="play" />{{ t('lists.head.read') }}</button>
+        <button class="rv-icon-btn" type="button" :title="t('lists.collection.edit')" @click="editing = true"><Icon name="edit" /></button>
+        <button class="rv-icon-btn" type="button" :title="t('lists.collection.delete')" @click="removeCollection"><Icon name="trash" /></button>
+        <button class="rv-icon-btn" type="button" :title="t('lists.collection.addTo')" :disabled="!list.length" @click="ui.addToSet = { posts: list, title: c.name }"><Icon name="collection" /></button>
+        <button v-if="DOWNLOADS" class="rv-icon-btn" type="button" :title="t('lists.collection.saveAll')" :disabled="!list.length" @click="bulk = true"><Icon name="download" /></button>
         <GridTools />
         <PageMore />
       </div>
@@ -135,16 +138,16 @@ const selectActions: SelectAction[] = [
         :end-note="false"
         :menu-extra="menuExtra"
         :select-actions="selectActions"
-        :empty-label="filter ? 'No match' : 'Empty collection'"
-        :empty-message="filter ? 'No post of this collection matches the filter.' : 'Add posts from their menu (right-click or long press › Add to collection…), or all the posts of a page with its collection button.'"
+        :empty-label="filter ? t('lists.collection.noMatch') : t('lists.collection.empty')"
+        :empty-message="filter ? t('lists.collection.noMatchMessage') : t('lists.collection.emptyMessage')"
         @open="nav.openPost"
       />
       <BulkSaveDialog v-if="bulk" :posts="list" :title="c.name" @close="bulk = false" />
       <CollectionEditDialog v-if="editing" :collection="c" @close="editing = false" @saved="editing = false" />
     </template>
     <div v-else class="state">
-      <StatePanel label="Collection // not found" message="This collection is not in this browser (deleted, or kept for another site).">
-        <template #actions><RouterLink class="rv-btn rv-btn--primary" :to="{ path: '/sets', query: { tab: 'collections' } }">All collections</RouterLink></template>
+      <StatePanel :label="t('lists.collection.notFound')" :message="t('lists.collection.notFoundMessage')">
+        <template #actions><RouterLink class="rv-btn rv-btn--primary" :to="{ path: '/sets', query: { tab: 'collections' } }">{{ t('lists.collection.all') }}</RouterLink></template>
       </StatePanel>
     </div>
   </div>

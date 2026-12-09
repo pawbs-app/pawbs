@@ -1,6 +1,7 @@
 /* The Calculator disguise (src/disguise.ts): an ordinary calculator that works. The code set with the
    disguise, typed and followed by "=", opens pawbs. Its own small chunk, no Vue, nothing of pawbs. */
 import type { DecoyContext } from '../disguise'
+import { dt } from '@/i18n/decoy'
 
 const CSS = `
 .dk-calc{--bg:#fff;--key:#f1efe8;--fn:#d3d1c7;--text:#2c2c2a;--muted:#888780;position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:16px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
@@ -33,7 +34,7 @@ export function mount(root: HTMLElement, ctx: DecoyContext) {
     b.type = 'button'
     b.textContent = k
     b.className = k === '=' ? 'eq' : OPS.has(k) ? 'op' : ['AC', '±', '%'].includes(k) ? 'fn' : ''
-    b.setAttribute('aria-label', { '÷': 'divide', '×': 'times', '−': 'minus', '+': 'plus', '±': 'plus or minus', '⌫': 'delete', AC: 'clear' }[k] ?? k)
+    b.setAttribute('aria-label', { '÷': dt('decoy.calculator.divide'), '×': dt('decoy.calculator.times'), '−': dt('decoy.calculator.minus'), '+': dt('decoy.calculator.plus'), '±': dt('decoy.calculator.plusMinus'), '⌫': dt('decoy.calculator.delete'), AC: dt('decoy.calculator.clear') }[k] ?? k)
     b.onclick = () => press(k)
     keysEl.append(b)
   }
@@ -46,7 +47,7 @@ export function mount(root: HTMLElement, ctx: DecoyContext) {
   // The digits typed since the last operator, clear or "=": what "=" tries as the code.
   let typed = ''
 
-  const fmt = (n: number) => (Number.isFinite(n) ? String(parseFloat(n.toPrecision(12))) : 'Error')
+  const fmt = (n: number) => (Number.isFinite(n) ? String(parseFloat(n.toPrecision(12))) : dt('decoy.calculator.error'))
   const apply = (a: number, b: number, o: string) => (o === '+' ? a + b : o === '−' ? a - b : o === '×' ? a * b : b === 0 ? NaN : a / b)
   const render = () => {
     valEl.textContent = cur

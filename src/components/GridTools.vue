@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { useSettings, type Layout } from '@/stores/settings'
 import { phone } from '@/composables/phone'
 import { useLayout } from '@/composables/layout'
+import { t } from '@/i18n'
 const settings = useSettings()
 const layout = useLayout()
 // A phone held upright sets its own size, over a range that suits its width (PostGrid).
@@ -12,19 +13,19 @@ const size = computed({
   get: () => (phone.value ? settings.s.thumbSizePhone : settings.s.thumbSize),
   set: (v: number) => (phone.value ? (settings.s.thumbSizePhone = v) : (settings.s.thumbSize = v)),
 })
-const layouts: { value: Layout; label: string; icon: string; title: string }[] = [
-  { value: 'justified', label: 'Rows', icon: 'rows', title: 'Rows: every picture keeps its shape' },
-  { value: 'masonry', label: 'Columns', icon: 'columns', title: 'Columns: stacked by height' },
-  { value: 'grid', label: 'Grid', icon: 'grid', title: 'Grid: equal squares' },
-  { value: 'feed', label: 'Feed', icon: 'feed', title: 'Feed: one post a screen, videos playing as they come' },
-]
+const layouts = computed<{ value: Layout; label: string; icon: string; title: string }[]>(() => [
+  { value: 'justified', label: t('grid.layout.rows'), icon: 'rows', title: t('grid.layout.rowsTitle') },
+  { value: 'masonry', label: t('grid.layout.columns'), icon: 'columns', title: t('grid.layout.columnsTitle') },
+  { value: 'grid', label: t('grid.layout.grid'), icon: 'grid', title: t('grid.layout.gridTitle') },
+  { value: 'feed', label: t('grid.layout.feed'), icon: 'feed', title: t('grid.layout.feedTitle') },
+])
 </script>
 
 <template>
   <div class="gtools">
-    <Segmented v-model="layout" :options="layouts" label="Layout" />
-    <label v-if="layout !== 'feed'" class="size" title="Thumbnail size">
-      <input v-model.number="size" class="rv-slider" type="range" :min="phone ? 90 : 120" :max="phone ? 360 : 420" step="10" aria-label="Thumbnail size" />
+    <Segmented v-model="layout" :options="layouts" :label="t('grid.layout.label')" />
+    <label v-if="layout !== 'feed'" class="size" :title="t('grid.size')">
+      <input v-model.number="size" class="rv-slider" type="range" :min="phone ? 90 : 120" :max="phone ? 360 : 420" step="10" :aria-label="t('grid.size')" />
       <span class="tabular">{{ size }}</span>
     </label>
   </div>

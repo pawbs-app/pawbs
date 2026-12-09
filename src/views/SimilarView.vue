@@ -18,6 +18,7 @@ import { useGallery } from '@/stores/gallery'
 import { useSettings } from '@/stores/settings'
 import { useSites } from '@/stores/sites'
 import { useViewerNav } from '@/composables/viewerNav'
+import { t, tr, T } from '@/i18n'
 
 /** From this likeness up, usually the same picture (another size, a fix, a re-upload). */
 const CLOSE = 85
@@ -45,7 +46,7 @@ watch(
     if (!id) {
       results.value = []
       feed.value = null
-      error.value = 'Not found on the site'
+      error.value = t('pages.similar.notFound')
       return
     }
     const at = route.path
@@ -84,18 +85,18 @@ useRefresh(() => void again.value++)
 <template>
   <div class="page">
     <div class="page-head">
-      <h1 v-decode="`// Similar to #${sourceId}`" class="ellipsis grow"></h1>
+      <h1 v-decode="'// ' + t('pages.similar.title', { id: sourceId })" class="ellipsis grow"></h1>
       <span v-if="results.length" class="readout hide-s">
-        <b>{{ results.length }}</b> found // <b>{{ close }}</b> close <span class="faint">(≥ {{ CLOSE }} %)</span> // best <b>{{ best }} %</b>
+        <T :m="tr('pages.similar.found')" :p="{ count: results.length }"><template #n><b>{{ results.length }}</b></template></T> // <T :m="tr('pages.similar.close')" :p="{ count: close }"><template #n><b>{{ close }}</b></template></T> <span class="faint">{{ t('pages.similar.closeFrom', { n: CLOSE }) }}</span> // <T :m="tr('pages.similar.best')"><template #pct><b>{{ t('pages.similar.percent', { n: best }) }}</b></template></T>
       </span>
-      <button v-new-tab="`/post/${sourceId}`" class="rv-btn rv-btn--sm" type="button" title="Open the post these are compared with" @click="nav.openPost(sourceId)"><Icon name="eye" />#{{ sourceId }}</button>
+      <button v-new-tab="`/post/${sourceId}`" class="rv-btn rv-btn--sm" type="button" :title="t('pages.similar.openSource')" @click="nav.openPost(sourceId)"><Icon name="eye" />#{{ sourceId }}</button>
       <GridTools />
       <PageMore />
     </div>
-    <p v-if="results.length" class="rv-hint note">Closest first. {{ CLOSE }} % and above is usually the same picture (another size, a correction, a re-upload); lower are look-alikes.</p>
-    <div v-if="error" class="state"><StatePanel label="Similar pictures // not available" :message="error" alert><template #actions><button class="rv-btn" type="button" @click="again++">Retry</button></template></StatePanel></div>
-    <div v-else-if="loading" class="state"><StatePanel label="Comparing pictures" loading /></div>
-    <div v-else-if="!results.length" class="state"><StatePanel label="Nothing similar" message="The site found no other post with a picture close to this one." /></div>
+    <p v-if="results.length" class="rv-hint note">{{ t('pages.similar.note', { n: CLOSE }) }}</p>
+    <div v-if="error" class="state"><StatePanel :label="t('pages.similar.unavailable')" :message="error" alert><template #actions><button class="rv-btn" type="button" @click="again++">{{ t('common.retry') }}</button></template></StatePanel></div>
+    <div v-else-if="loading" class="state"><StatePanel :label="t('pages.similar.comparing')" loading /></div>
+    <div v-else-if="!results.length" class="state"><StatePanel :label="t('pages.similar.none')" :message="t('pages.similar.noneMessage')" /></div>
     <PostGrid
       v-else-if="feed"
       :posts="feed.posts.value"
@@ -104,7 +105,7 @@ useRefresh(() => void again.value++)
       :error="feed.error.value"
       :href-for="nav.hrefFor"
       :end-note="false"
-      empty-label="Nothing similar"
+      :empty-label="t('pages.similar.none')"
       @open="nav.openPost"
       @more="feed.loadMore($event)"
       @retry="feed.loadMore()"

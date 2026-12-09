@@ -3,6 +3,7 @@
    set with the disguise is given. Back in the background for half a minute, it opens on the decoy
    again. Arriving from Settings › Privacy › Disguise, it offers to install itself. */
 import { DEFAULT_COLOR, disguise, isSecret, KIND_INFO, normalizeSecret, type DisguiseKind } from './services/disguise'
+import { dt, loadDecoyText } from '@/i18n/decoy'
 
 export interface DecoyContext {
   name: string
@@ -23,7 +24,8 @@ window.addEventListener('beforeinstallprompt', (e) => {
 
 const d = disguise
 if (!d) location.replace('/')
-else void start(d.kind, d.name)
+// The decoy's words in the device's language first (i18n/decoy: none of pawbs's).
+else void loadDecoyText().then(() => start(d.kind, d.name))
 
 async function start(kind: DisguiseKind, name: string) {
   const color = `#${/^[0-9a-f]{6}$/.test(new URLSearchParams(location.search).get('color') ?? '') ? new URLSearchParams(location.search).get('color') : DEFAULT_COLOR[kind]}`
@@ -121,7 +123,7 @@ function showInstall() {
     'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:10;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#2c2c2a;color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.25)'
   const text = document.createElement('span')
   text.style.flex = '1'
-  text.textContent = offer ? `Install ${document.title} on this device` : 'Tap Share, then Add to Home Screen'
+  text.textContent = offer ? dt('decoy.install.offer', { name: document.title }) : dt('decoy.install.ios')
   const close = () => {
     bar.remove()
     try {
@@ -142,12 +144,12 @@ function showInstall() {
   if (offer) {
     const o = offer
     bar.append(
-      btn('Install', true, () => {
+      btn(dt('decoy.install.install'), true, () => {
         close()
         void o.prompt().catch(() => {})
       }),
     )
   }
-  bar.append(btn(offer ? 'Not now' : 'OK', false, close))
+  bar.append(btn(offer ? dt('decoy.install.notNow') : dt('decoy.install.ok'), false, close))
   document.body.append(bar)
 }

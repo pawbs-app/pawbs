@@ -3,6 +3,7 @@
    13:57). Set to the code given with the disguise (1234 makes 12:34) and started, it opens pawbs
    instead. Its own small chunk, no Vue, nothing of pawbs. */
 import type { DecoyContext } from '../disguise'
+import { dt } from '@/i18n/decoy'
 
 const CSS = `
 .dk-timer{--bg:#fff;--track:#e6f1fb;--chip:#f1efe8;--text:#2c2c2a;--muted:#888780;position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;background:var(--bg);color:var(--text);font:16px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
@@ -38,9 +39,9 @@ export function mount(root: HTMLElement, ctx: DecoyContext) {
   el.style.setProperty('--accent', ctx.color)
   el.innerHTML = `<h1></h1>
     <div class="dial"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${R}" fill="none" stroke="var(--track)" stroke-width="5"/><circle class="arc" cx="50" cy="50" r="${R}" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round"/></svg>
-      <div class="time"><span class="digits" aria-hidden="true"></span><input class="entry" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Time, minutes and seconds"/></div></div>
+      <div class="time"><span class="digits" aria-hidden="true"></span><input class="entry" inputmode="numeric" maxlength="4" autocomplete="off"/></div></div>
     <div class="chips"></div>
-    <div class="ctl"><button class="reset" type="button" aria-label="Reset">${RESET}</button><button class="go" type="button" aria-label="Start">${PLAY}</button></div>`
+    <div class="ctl"><button class="reset" type="button">${RESET}</button><button class="go" type="button">${PLAY}</button></div>`
   ;(el.querySelector('h1') as HTMLElement).textContent = ctx.name
   const time = el.querySelector('.time') as HTMLElement
   const digits = el.querySelector('.digits') as HTMLElement
@@ -49,6 +50,10 @@ export function mount(root: HTMLElement, ctx: DecoyContext) {
   const go = el.querySelector('.go') as HTMLButtonElement
   const reset = el.querySelector('.reset') as HTMLButtonElement
   const chips = el.querySelector('.chips') as HTMLElement
+  // (Set as attributes, not written into the markup above: a message may hold any character.)
+  entry.setAttribute('aria-label', dt('decoy.timer.time'))
+  reset.setAttribute('aria-label', dt('decoy.timer.reset'))
+  go.setAttribute('aria-label', dt('decoy.timer.start'))
   root.append(style, el)
 
   const C = 2 * Math.PI * R
@@ -75,7 +80,7 @@ export function mount(root: HTMLElement, ctx: DecoyContext) {
   for (const m of [1, 5, 10]) {
     const b = document.createElement('button')
     b.type = 'button'
-    b.textContent = `${m} min`
+    b.textContent = dt('decoy.timer.minutes', { n: m })
     b.onclick = () => setTo(m * 60)
     chips.append(b)
   }
@@ -90,9 +95,9 @@ export function mount(root: HTMLElement, ctx: DecoyContext) {
   // Done typing (Enter, a tap elsewhere, Start): the time typed, its seconds past 59 carried over
   // (12:90 is 13:30); nothing typed keeps the time it had.
   entry.onblur = () => {
-    const t = typed
+    const was = typed
     typed = null
-    if (t) setTo(Number(t.slice(0, -2) || 0) * 60 + Number(t.slice(-2)))
+    if (was) setTo(Number(was.slice(0, -2) || 0) * 60 + Number(was.slice(-2)))
     else show()
   }
   entry.onkeydown = (e) => {
@@ -102,9 +107,10 @@ export function mount(root: HTMLElement, ctx: DecoyContext) {
   /* The button's icon, changed only when it changes: pressing Start first commits a field being
      edited (setTo, stop), and an icon redrawn under the finger would lose the click. */
   function face(label: 'Start' | 'Pause') {
-    if (go.getAttribute('aria-label') === label) return
+    const text = label === 'Start' ? dt('decoy.timer.start') : dt('decoy.timer.pause')
+    if (go.getAttribute('aria-label') === text) return
     go.innerHTML = label === 'Start' ? PLAY : PAUSE
-    go.setAttribute('aria-label', label)
+    go.setAttribute('aria-label', text)
   }
   function stop() {
     if (tick) clearInterval(tick)

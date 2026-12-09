@@ -15,6 +15,7 @@
    read into memory until unlockStorage gets the keys. */
 import { ref, watch, type Ref } from 'vue'
 import { VAULT_KEY, isVaultMeta, seal, slotName, unseal, type VaultKeys, type VaultMeta } from '@/services/vault'
+import { t } from '@/i18n'
 
 const PREFIX = 'ngg:'
 const DB_NAME = 'nggallery'
@@ -23,7 +24,7 @@ const STORE = 'kv'
     marker saying this browser's data now lives in IndexedDB. */
 const MARKER = '@storage'
 const LOCAL_ONLY = new Set(['media-hosts', MARKER])
-const QUOTA_MESSAGE = 'Browser storage is full: clear the history or export and remove favourites (Settings › Data)'
+const quotaMessage = () => t('shell.storage.full')
 
 type Listener = (msg: string) => void
 let onQuota: Listener = () => {}
@@ -38,11 +39,12 @@ let db: IDBDatabase | null = null
 /** 'unavailable': the data is in IndexedDB but it could not be opened this time (nothing is saved). */
 let backend: 'indexeddb' | 'localstorage' | 'unavailable' = 'localstorage'
 export const storageBackend = () => backend
-let problem: string | null = null
+/** (Its message, read when shown: start-up runs before the language is known.) */
+let problem: 'shell.storage.lockRecord' | 'shell.storage.notOpened' | 'shell.storage.blocked' | null = null
 /** Nothing this tab does is kept: the browser refuses site data here, or the saved data did not open. */
 export const nothingKept = () => backend === 'unavailable'
 /** Why stored data could not be loaded at start-up, to tell the person (null when all is well). */
-export const storageProblem = () => problem
+export const storageProblem = () => (problem ? t(problem) : null)
 
 // ---------- encryption ----------
 /** Set when the store is encrypted; `keys` while it is unlocked. */
@@ -89,7 +91,7 @@ type Op = [string, Stored | null]
 async function toOps(batch: [string, string | null][]): Promise<Op[]> {
   if (!vault) return batch
   const keys = vault.keys
-  if (!keys) throw new Error('pawbs is locked: nothing can be saved.')
+  if (!keys) throw new Error(t('shell.storage.locked'))
   const ops: Op[] = []
   for (const [k, v] of batch) {
     const slot = await slotFor(keys, k)
@@ -266,7 +268,7 @@ export async function initStorage(): Promise<void> {
       db = d
       mem = new Map()
       backend = 'unavailable'
-      problem = 'Your encrypted data cannot be opened by this version of pawbs: its lock record is damaged or comes from a newer version. Nothing is saved meanwhile; try reloading or updating pawbs.'
+      problem = 'shell.storage.lockRecord'
       started = true
       return
     }
@@ -295,7 +297,7 @@ export async function initStorage(): Promise<void> {
       // starting from the stale (emptied) localStorage and writing over the real data later.
       mem = new Map()
       backend = 'unavailable'
-      problem = 'Your saved data could not be opened yet: pawbs keeps trying and reloads once it opens. Nothing is saved until then.'
+      problem = 'shell.storage.notOpened'
       reopenLater()
     } else if (localWritable()) {
       mem = readLocal()
@@ -305,7 +307,7 @@ export async function initStorage(): Promise<void> {
       // pawbs still runs, and says that nothing will be kept rather than seeming to save.
       mem = new Map()
       backend = 'unavailable'
-      problem = 'Nothing will be kept: this browser does not let pawbs store data on this address. Allow site data (cookies and site data) for it, then reload.'
+      problem = 'shell.storage.blocked'
     }
   }
   // Changes other tabs announced while this one was loading.
@@ -350,9 +352,9 @@ export async function unlockStorage(keys: VaultKeys): Promise<number> {
 /** Everything stored, rewritten in one transaction (so a failure leaves the store as it was): sealed
     with `next` (encryption on, or a new data key), or plain (null: encryption off). */
 async function rewriteAll(next: { meta: VaultMeta; keys: VaultKeys } | null): Promise<void> {
-  if (backend !== 'indexeddb') throw new Error('Encryption needs IndexedDB, which this browser does not offer here.')
+  if (backend !== 'indexeddb') throw new Error(t('shell.storage.needsIndexedDb'))
   // (Rewriting everything clears the store first: values that did not open would go with it.)
-  if (damaged.size) throw new Error('Some stored values could not be opened: replace them first (the notice at the bottom).')
+  if (damaged.size) throw new Error(t('shell.storage.damagedFirst'))
   await persistNow()
   const before = vault
   // From now on new changes are written the new way; they queue behind the rewrite below.
@@ -377,7 +379,7 @@ async function rewriteAll(next: { meta: VaultMeta; keys: VaultKeys } | null): Pr
   } catch (e) {
     vault = before
     slots.clear()
-    if (isQuota(e)) onQuota(QUOTA_MESSAGE)
+    if (isQuota(e)) onQuota(quotaMessage())
     throw e
   }
   vaultChannel?.postMessage({ t: 'changed' })
@@ -388,7 +390,7 @@ export const encryptStorage = (meta: VaultMeta, keys: VaultKeys) => rewriteAll({
 export const decryptStorage = () => rewriteAll(null)
 /** Store a changed list of ways to unlock (the data itself is not rewritten). */
 export async function saveVaultMeta(meta: VaultMeta): Promise<void> {
-  if (!vault?.keys) throw new Error('pawbs is locked.')
+  if (!vault?.keys) throw new Error(t('shell.storage.lockedShort'))
   vault.meta = meta
   const run = committing.then(async () => {
     db ??= await openDb()
@@ -442,7 +444,7 @@ async function commitWithRetry(batch: [string, string | null][]) {
       db = await openDb()
       await commit(db, ops)
     } catch (e2) {
-      if (!isQuota(e2)) onQuota('Could not save to this browser’s storage: your last changes may be lost.')
+      if (!isQuota(e2)) onQuota(t('shell.storage.notSaved'))
       throw e2
     }
   }
@@ -468,22 +470,22 @@ async function commitEach(batch: [string, string | null][]): Promise<string[]> {
 /** What the keys left out hold, in words (the start of the quota message). */
 function whatOf(keys: string[]): string {
   const names: [RegExp, string][] = [
-    [/^fav/, 'favourites'],
-    [/^(viewed|seen)/, 'history'],
-    [/^collections/, 'collections'],
-    [/^follows/, 'follows'],
-    [/^(pool|set)-/, 'saved pools and sets'],
-    [/^blacklist/, 'blacklist'],
-    [/^settings/, 'settings'],
+    [/^fav/, t('shell.stored.favourites')],
+    [/^(viewed|seen)/, t('shell.stored.history')],
+    [/^collections/, t('shell.stored.collections')],
+    [/^follows/, t('shell.stored.follows')],
+    [/^(pool|set)-/, t('shell.stored.poolsSets')],
+    [/^blacklist/, t('shell.stored.blacklist')],
+    [/^settings/, t('shell.stored.settings')],
   ]
-  const found = [...new Set(keys.map((k) => names.find(([re]) => re.test(k))?.[1] ?? 'other data'))]
+  const found = [...new Set(keys.map((k) => names.find(([re]) => re.test(k))?.[1] ?? t('shell.stored.other')))]
   return found.slice(0, 3).join(', ')
 }
 /** Send the changed keys to IndexedDB (one transaction). Resolves once everything sent is on disk;
     rejects if it could not be saved. */
 function commitDirty(): Promise<void> {
   commitQueued = false
-  if (backend === 'unavailable') return Promise.reject(new Error('Storage is not available: reload pawbs.'))
+  if (backend === 'unavailable') return Promise.reject(new Error(t('shell.storage.unavailable')))
   if (backend !== 'indexeddb') return committing
   // Keys left out when storage was full: tried again with this save, as they are now.
   for (const k of unsaved) if (!dirty.has(k)) dirty.set(k, mem.get(k) ?? null)
@@ -502,7 +504,7 @@ function commitDirty(): Promise<void> {
         // (Said at most once a minute: every later save tries these again.)
         if (performance.now() - quotaToldAt > 60_000) {
           quotaToldAt = performance.now()
-          onQuota(`Not saved, browser storage is full (${whatOf(left)}): clear the history, or export and remove favourites (Settings › Data)`)
+          onQuota(t('shell.storage.fullOf', { what: whatOf(left) }))
         }
         throw e
       }
@@ -576,7 +578,7 @@ export function writeJson(key: string, value: unknown): boolean {
     try {
       localStorage.setItem(PREFIX + key, raw)
     } catch (e) {
-      if (isQuota(e)) onQuota(QUOTA_MESSAGE)
+      if (isQuota(e)) onQuota(quotaMessage())
       return false
     }
   } else if (backend === 'indexeddb') queue(key, raw)

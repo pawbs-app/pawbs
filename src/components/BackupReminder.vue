@@ -14,6 +14,7 @@ import { useFollows } from '@/stores/follows'
 import { useCollections } from '@/stores/collections'
 import { useUi } from '@/stores/ui'
 import { asksPerson, keepData, kept } from '@/services/keepData'
+import { t } from '@/i18n'
 
 const backup = useBackup()
 const sites = useSites()
@@ -32,11 +33,11 @@ function backUp() {
     return
   }
   backup.savePlain()
-  ui.toast('Backup saved', { tone: 'ok' })
+  ui.toast(t('pages.backup.saved'), { tone: 'ok' })
 }
 async function keep() {
   const ok = await keepData()
-  ui.toast(ok ? 'The browser will keep pawbs’ data' : 'The browser did not promise to keep it: a backup keeps it safe', ok ? { tone: 'ok' } : {})
+  ui.toast(ok ? t('pages.backup.kept') : t('pages.backup.notKept'), ok ? { tone: 'ok' } : {})
 }
 </script>
 
@@ -44,15 +45,14 @@ async function keep() {
   <div v-if="shown" class="rv-notice rv-brackets backup-reminder" role="status">
     <Icon name="warning" />
     <div class="rv-notice-body">
-      <div class="rv-label">Only in this browser</div>
+      <div class="rv-label">{{ t('pages.backup.title') }}</div>
       <p>
-        Your favourites, follows and settings are kept in this browser alone, which can clear them: when space runs low, when it is set to delete site data on close, or, in Safari,
-        for sites not installed. A backup file keeps them safe.
+        {{ t('pages.backup.text') }}
       </p>
       <div class="row">
-        <button class="rv-btn rv-btn--sm rv-btn--primary" type="button" @click="backUp"><Icon name="download" />Back up now</button>
-        <button v-if="kept === false && asksPerson()" class="rv-btn rv-btn--sm" type="button" @click="keep">Ask to keep it</button>
-        <button class="rv-btn rv-btn--sm" type="button" @click="backup.snoozed = Date.now()">Not now</button>
+        <button class="rv-btn rv-btn--sm rv-btn--primary" type="button" @click="backUp"><Icon name="download" />{{ t('pages.backup.backUp') }}</button>
+        <button v-if="kept === false && asksPerson()" class="rv-btn rv-btn--sm" type="button" @click="keep">{{ t('pages.backup.askKeep') }}</button>
+        <button class="rv-btn rv-btn--sm" type="button" @click="backup.snoozed = Date.now()">{{ t('common.notNow') }}</button>
       </div>
     </div>
   </div>

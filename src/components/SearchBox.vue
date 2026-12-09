@@ -5,7 +5,7 @@
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import Icon from './Icon.vue'
 import { autocompleteTags, searchPools } from '@/api/endpoints'
-import { CATEGORY_LABEL } from '@/api/types'
+import { CATEGORY_LABEL, poolCategoryLabel } from '@/api/types'
 import { META_BY_KEY, METATAGS } from '@/query/metatags'
 import { prettyTag } from '@/query/syntax'
 import { useTagCache } from '@/stores/tagcache'
@@ -18,10 +18,11 @@ import { useRouter } from 'vue-router'
 import { pastedTarget } from '@/utils/pasted'
 import { useClickOutside } from '@/composables/dom'
 import { Priority } from '@/api/client'
+import { t } from '@/i18n'
 
 const props = withDefaults(
   defineProps<{ modelValue: string; placeholder?: string; size?: 'bar' | 'large'; assistant?: boolean; assistantOpen?: boolean }>(),
-  { placeholder: 'Search tags', size: 'bar', assistant: true },
+  { size: 'bar', assistant: true },
 )
 const emit = defineEmits<{ 'update:modelValue': [string]; submit: [string]; assistant: []; focus: []; blur: [] }>()
 
@@ -104,10 +105,10 @@ function emptySuggestions(): Suggestion[] {
   const out: Suggestion[] = []
   // Followed searches (and their names), then the recent ones.
   for (const f of follows.shown.filter((x) => follows.kindOf(x) === 'search').slice(0, 6))
-    out.push({ kind: 'saved', insert: f.tag, whole: true, label: f.name ?? f.tag, from: f.name ? f.tag : undefined, group: 'Following' })
+    out.push({ kind: 'saved', insert: f.tag, whole: true, label: f.name ?? f.tag, from: f.name ? f.tag : undefined, group: t('search.box.groupFollowing') })
   for (const r of searches.recent.slice(0, 8)) {
     if (out.some((o) => o.insert === r.q)) continue
-    out.push({ kind: 'recent', insert: r.q, whole: true, label: r.q, group: 'Recent' })
+    out.push({ kind: 'recent', insert: r.q, whole: true, label: r.q, group: t('search.box.groupRecent') })
   }
   return out
 }
@@ -142,7 +143,7 @@ async function update() {
         .map((v) => ({ kind: 'meta-value', insert: `${prefix}${key}:${v.value}`, label: `${key}:${v.value}`, from: v.label, cat: meta.label }))
       if ((key === 'fav' || key === 'voted' || key === 'upvote' || key === 'downvote' || key === 'user') && sites.active?.username) {
         const me = sites.active.username
-        if (me.toLowerCase().startsWith(val)) local.unshift({ kind: 'meta-value', insert: `${prefix}${key}:${me}`, label: `${key}:${me}`, from: 'Your account', cat: meta.label })
+        if (me.toLowerCase().startsWith(val)) local.unshift({ kind: 'meta-value', insert: `${prefix}${key}:${me}`, label: `${key}:${me}`, from: t('search.box.yourAccount'), cat: meta.label })
       }
       items.value = local
       if (!local.length && !val) items.value = [{ kind: 'meta-value', insert: `${prefix}${key}:`, label: meta.example, from: meta.hint, cat: meta.label, keepOpen: true }]
@@ -153,7 +154,7 @@ async function update() {
           ctrl = new AbortController()
           try {
             const pools = await searchPools({ name: val, order: 'post_count', limit: 8, signal: ctrl.signal })
-            items.value = pools.map((p) => ({ kind: 'pool', insert: `${prefix}pool:${p.id}`, label: prettyTag(p.name), from: `#${p.id}`, count: p.postCount, cat: p.category }))
+            items.value = pools.map((p) => ({ kind: 'pool', insert: `${prefix}pool:${p.id}`, label: prettyTag(p.name), from: `#${p.id}`, count: p.postCount, cat: poolCategoryLabel(p.category) }))
             active.value = items.value.length ? 0 : -1
             open.value = focused.value && items.value.length > 0
           } catch {
@@ -168,7 +169,7 @@ async function update() {
   // Filter keys first (cheap, local), then tags from the site.
   const keys: Suggestion[] = METATAGS.filter((m) => m.key.startsWith(body.toLowerCase()) && body.length >= 2)
     .slice(0, 3)
-    .map((m) => ({ kind: 'meta-key', insert: `${prefix}${m.key}:`, label: `${m.key}:`, from: m.hint, cat: 'Filter', keepOpen: true }))
+    .map((m) => ({ kind: 'meta-key', insert: `${prefix}${m.key}:`, label: `${m.key}:`, from: m.hint, cat: t('search.box.filter'), keepOpen: true }))
   items.value = keys
   active.value = keys.length ? 0 : -1
   open.value = focused.value && keys.length > 0
@@ -181,17 +182,17 @@ async function update() {
       tagcache.remember(tags.map((t) => ({ name: t.name, category: t.category, postCount: t.postCount })))
       const seen = new Set<string>()
       const tagItems: Suggestion[] = []
-      for (const t of tags) {
-        if (seen.has(t.name)) continue
-        seen.add(t.name)
+      for (const tag of tags) {
+        if (seen.has(tag.name)) continue
+        seen.add(tag.name)
         tagItems.push({
           kind: 'tag',
-          insert: `${prefix}${t.name}`,
-          label: t.name,
-          count: t.postCount,
-          cat: CATEGORY_LABEL[t.category] ?? 'General',
-          catId: t.category,
-          from: t.antecedent ? `${t.antecedent} →` : undefined,
+          insert: `${prefix}${tag.name}`,
+          label: tag.name,
+          count: tag.postCount,
+          cat: CATEGORY_LABEL[tag.category] ?? t('search.category.general'),
+          catId: tag.category,
+          from: tag.antecedent ? `${tag.antecedent} →` : undefined,
         })
       }
       // Still the same word? (the person may have typed on)
@@ -410,9 +411,9 @@ function onPaste(e: ClipboardEvent) {
       autocomplete="off"
       autocapitalize="off"
       spellcheck="false"
-      :placeholder="placeholder"
+      :placeholder="placeholder ?? t('search.box.label')"
       role="combobox"
-      aria-label="Search tags"
+      :aria-label="t('search.box.label')"
       aria-autocomplete="list"
       :aria-expanded="open"
       :aria-controls="open ? listId : undefined"
@@ -429,7 +430,7 @@ function onPaste(e: ClipboardEvent) {
     />
     </div>
     <span v-if="loading" class="spin" aria-hidden="true"></span>
-    <button v-if="text" class="tool" type="button" title="Clear" @mousedown.prevent @click="text = ''; input?.focus()">
+    <button v-if="text" class="tool" type="button" :title="t('common.clear')" @mousedown.prevent @click="text = ''; input?.focus()">
       <Icon name="close" :size="12" />
     </button>
     <button
@@ -437,14 +438,14 @@ function onPaste(e: ClipboardEvent) {
       class="tool assist"
       :class="{ 'is-active': assistantOpen }"
       type="button"
-      title="Query assistant (Q)"
+      :title="t('search.box.assistantTitle')"
       @mousedown.prevent
       @click="emit('assistant')"
     >
       <Icon name="sliders" />
-      <span v-if="size === 'large'" class="assist-label">Assistant</span>
+      <span v-if="size === 'large'" class="assist-label">{{ t('search.box.assistant') }}</span>
     </button>
-    <div v-if="open" :id="listId" class="suggest" role="listbox" aria-label="Suggestions" :style="shift ? { left: -shift + 'px' } : undefined">
+    <div v-if="open" :id="listId" class="suggest" role="listbox" :aria-label="t('search.box.suggestions')" :style="shift ? { left: -shift + 'px' } : undefined">
       <template v-for="(s, i) in items" :key="s.kind + s.insert + i">
         <div v-if="s.group && (i === 0 || items[i - 1].group !== s.group)" class="group" role="presentation">{{ s.group }}</div>
         <button
@@ -459,7 +460,7 @@ function onPaste(e: ClipboardEvent) {
           @click="accept(s)"
           @mousemove="active = i"
         >
-          <span class="cat">{{ s.kind === 'recent' ? 'Recent' : s.kind === 'saved' ? 'Saved' : s.cat }}</span>
+          <span class="cat">{{ s.kind === 'recent' ? t('search.box.recent') : s.kind === 'saved' ? t('search.box.saved') : s.cat }}</span>
           <span class="n" :class="s.catId !== undefined ? 'cat-' + s.catId : ''">
             <span v-if="s.from && s.kind === 'tag'" class="from">{{ s.from }} </span>
             <template v-if="s.kind === 'tag' || s.kind === 'meta-key' || s.kind === 'meta-value'">

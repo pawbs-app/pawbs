@@ -10,6 +10,7 @@ import { getPool, searchPosts } from '@/api/endpoints'
 import { Priority } from '@/api/client'
 import { prettyTag } from '@/query/syntax'
 import { useSettings } from '@/stores/settings'
+import { t } from '@/i18n'
 
 const props = defineProps<{ post: Post; /** The pool whose gallery this already is: left out. */ inPool?: number | null }>()
 const emit = defineEmits<{
@@ -92,11 +93,11 @@ const open = (id: number | null) =>
 
 <template>
   <span v-if="pool && at >= 0" class="pool-nav">
-    <button class="pn-step" type="button" :disabled="prev == null" :aria-label="`Page ${at} of the pool`" @click.stop="open(prev)"><Icon name="chevron-left" :size="12" /></button>
-    <button class="pn-name" type="button" :title="`Open the pool: ${prettyTag(pool.name)}`" @click.stop="emit('navigate', `/pools/${pool.id}`)">
+    <button class="pn-step" type="button" :disabled="prev == null" :aria-label="t('viewer.poolNav.page', { page: at })" @click.stop="open(prev)"><Icon name="chevron-left" :size="12" /></button>
+    <button class="pn-name" type="button" :title="t('viewer.poolNav.open', { name: prettyTag(pool.name) })" @click.stop="emit('navigate', `/pools/${pool.id}`)">
       <Icon name="pool" :size="10" /><span class="name">{{ prettyTag(pool.name) }}</span><span class="tabular">{{ at + 1 }}/{{ pool.postIds.length }}</span>
     </button>
-    <button class="pn-step" type="button" :disabled="next == null" :aria-label="`Page ${at + 2} of the pool`" @click.stop="open(next)"><Icon name="chevron-right" :size="12" /></button>
+    <button class="pn-step" type="button" :disabled="next == null" :aria-label="t('viewer.poolNav.page', { page: at + 2 })" @click.stop="open(next)"><Icon name="chevron-right" :size="12" /></button>
   </span>
 </template>
 

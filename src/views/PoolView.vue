@@ -16,7 +16,7 @@ import { usePoolProgress } from '@/stores/poolProgress'
 import type { Post } from '@/api/types'
 import { cachedFeed, createFeed, withoutFlash, type Feed } from '@/services/feed'
 import { getPool, searchPosts } from '@/api/endpoints'
-import type { Pool } from '@/api/types'
+import { poolCategoryLabel, type Pool } from '@/api/types'
 import { useGallery } from '@/stores/gallery'
 import { useSites } from '@/stores/sites'
 import { useSettings } from '@/stores/settings'
@@ -26,6 +26,7 @@ import { useViewerNav } from '@/composables/viewerNav'
 import { prettyTag } from '@/query/syntax'
 import { renderDText } from '@/utils/dtext'
 import { relativeTime } from '@/utils/format'
+import { t, tr, T } from '@/i18n/lists'
 
 const route = useRoute()
 const router = useRouter()
@@ -75,7 +76,7 @@ watch(
       const p = await getPool(pid)
       // Left meanwhile (another pool, back to a list): this answer is for a page no longer shown.
       if (route.path !== at) return
-      if (!p) throw new Error('This pool does not exist.')
+      if (!p) throw new Error(t('lists.pool.notFound'))
       pool.value = p
       library.markSeen(p) // a saved pool: its pages so far now count as seen
       currentKey = `pool:${sites.scope}:${p.id}:${p.updatedAt}:${block}`
@@ -102,13 +103,13 @@ function onDescClick(e: MouseEvent) {
 function toggleSave() {
   if (!pool.value) return
   const on = library.toggle(pool.value)
-  ui.toast(on ? 'Saved to the pool library' : 'Removed from the pool library', { tone: on ? 'ok' : undefined })
+  ui.toast(on ? t('lists.pool.saved') : t('lists.pool.removed'), { tone: on ? 'ok' : undefined })
 }
 // ---------- reading: from the start, or where it was left ----------
-const readers = [
-  { value: 'grid', label: 'Pages', icon: 'grid', title: 'Pages as a grid' },
-  { value: 'scroll', label: 'Scroll', icon: 'rows', title: 'Pages one under the other, to scroll' },
-]
+const readers = computed(() => [
+  { value: 'grid', label: t('lists.pool.reader.pages'), icon: 'grid', title: t('lists.pool.reader.pagesTitle') },
+  { value: 'scroll', label: t('lists.pool.reader.scroll'), icon: 'rows', title: t('lists.pool.reader.scrollTitle') },
+])
 const strip = ref<InstanceType<typeof PoolStrip> | null>(null)
 /** Page number of a post in this pool (1 = first). */
 const pageIndex = computed(() => new Map((pool.value?.postIds ?? []).map((id, i) => [id, i + 1])))
@@ -174,40 +175,40 @@ useRefresh(() => feed.value?.reload())
 
 <template>
   <div class="page">
-    <div v-if="error" class="state"><StatePanel label="Pool // not available" :message="error" alert><template #actions><button class="rv-btn" type="button" @click="again++">Retry</button></template></StatePanel></div>
+    <div v-if="error" class="state"><StatePanel :label="t('lists.pool.unavailable')" :message="error" alert><template #actions><button class="rv-btn" type="button" @click="again++">{{ t('common.retry') }}</button></template></StatePanel></div>
     <template v-else-if="pool">
       <div class="page-head">
-        <RouterLink to="/pools" class="rv-icon-btn" title="All pools"><Icon name="arrow-left" /></RouterLink>
+        <RouterLink to="/pools" class="rv-icon-btn" :title="t('lists.pool.all')"><Icon name="arrow-left" /></RouterLink>
         <h1 v-decode="'// ' + prettyTag(pool.name)" class="ellipsis grow" :class="{ 'wide-title': pool.name.length > 12 }"></h1>
-        <span class="readout hide-s">{{ pool.category }} // <b>{{ pool.postCount }}</b> posts // updated {{ relativeTime(pool.updatedAt) }}</span>
-        <button v-if="left" class="rv-btn rv-btn--sm rv-btn--primary" type="button" :title="`Continue where you left off: page ${left} of ${pool.postCount}`" @click="readFrom(left)">
-          <Icon name="play" />Continue<span class="hide-s">&nbsp;· p.&nbsp;{{ left }}</span>
+        <span class="readout hide-s">{{ poolCategoryLabel(pool.category) }} // <T :m="tr('lists.readout.posts')" :p="{ count: pool.postCount }"><template #n><b>{{ pool.postCount }}</b></template></T> // {{ t('lists.readout.updated', { time: relativeTime(pool.updatedAt) }) }}</span>
+        <button v-if="left" class="rv-btn rv-btn--sm rv-btn--primary" type="button" :title="t('lists.pool.continueTitle', { page: left, total: pool.postCount })" @click="readFrom(left)">
+          <Icon name="play" />{{ t('lists.pool.continue') }}<span class="hide-s">&nbsp;· {{ t('lists.pool.pageShort', { page: left }) }}</span>
         </button>
-        <button class="rv-btn rv-btn--sm" :class="{ 'rv-btn--primary': !left }" type="button" :disabled="!feed?.posts.value.length" :title="left ? 'Read from the first page' : 'Read'" @click="read">
-          <Icon :name="left ? 'retry' : 'play'" /><span v-if="left" class="hide-s">From the start</span><template v-else>Read</template>
+        <button class="rv-btn rv-btn--sm" :class="{ 'rv-btn--primary': !left }" type="button" :disabled="!feed?.posts.value.length" :title="left ? t('lists.pool.readFromStart') : t('lists.head.read')" @click="read">
+          <Icon :name="left ? 'retry' : 'play'" /><span v-if="left" class="hide-s">{{ t('lists.pool.fromStart') }}</span><template v-else>{{ t('lists.head.read') }}</template>
         </button>
-        <Segmented v-model="settings.s.poolReader" :options="readers" label="Reading" />
+        <Segmented v-model="settings.s.poolReader" :options="readers" :label="t('lists.pool.reader.label')" />
         <button data-keep
           class="rv-icon-btn"
           :class="{ 'is-active': library.isSaved(pool.id) }"
           type="button"
           :aria-pressed="library.isSaved(pool.id)"
-          :title="library.isSaved(pool.id) ? 'Remove from the pool library' : 'Save to the pool library'"
+          :title="library.isSaved(pool.id) ? t('lists.pool.unsave') : t('lists.pool.save')"
           @click="toggleSave"
         >
           <Icon :name="library.isSaved(pool.id) ? 'bookmark-on' : 'bookmark'" />
         </button>
-        <button class="rv-icon-btn" type="button" title="Add the loaded pages to a collection…" :disabled="!feed?.posts.value.length" @click="ui.addToSet = { posts: feed!.posts.value, title: pool.name }">
+        <button class="rv-icon-btn" type="button" :title="t('lists.pool.addLoaded')" :disabled="!feed?.posts.value.length" @click="ui.addToSet = { posts: feed!.posts.value, title: pool.name }">
           <Icon name="collection" />
         </button>
-        <button v-if="DOWNLOADS" class="rv-icon-btn" type="button" title="Save the loaded posts…" :disabled="!feed?.posts.value.length" @click="bulk = true"><Icon name="download" /></button>
-        <a v-if="sites.active" class="rv-icon-btn" :href="`${sites.active.url}/pools/${pool.id}`" target="_blank" rel="noopener noreferrer" :title="`Open on ${sites.active.name}`"><Icon name="external" /></a>
+        <button v-if="DOWNLOADS" class="rv-icon-btn" type="button" :title="t('lists.head.saveLoaded')" :disabled="!feed?.posts.value.length" @click="bulk = true"><Icon name="download" /></button>
+        <a v-if="sites.active" class="rv-icon-btn" :href="`${sites.active.url}/pools/${pool.id}`" target="_blank" rel="noopener noreferrer" :title="t('lists.open.onSite', { site: sites.active.name })"><Icon name="external" /></a>
         <GridTools v-if="settings.s.poolReader !== 'scroll'" />
         <PageMore />
       </div>
       <div v-if="pool.description" class="dtext pdesc" @click="onDescClick" v-html="description"></div>
       <p v-if="feed && feed.done.value && feed.posts.value.length < pool.postCount" class="rv-hint note">
-        {{ pool.postCount - feed.posts.value.length }} of its pages are not shown: hidden from guests or by this site, or filtered out (Flash).
+        {{ t('lists.pool.hidden', { count: pool.postCount - feed.posts.value.length }) }}
       </p>
       <PoolStrip
         v-if="feed && settings.s.poolReader === 'scroll'"
@@ -230,14 +231,14 @@ useRefresh(() => feed.value?.reload())
         :done="feed.done.value"
         :error="feed.error.value"
         :href-for="nav.hrefFor"
-        empty-label="Empty pool"
+        :empty-label="t('lists.pool.empty')"
         @open="nav.openPost"
         @more="feed.loadMore($event)"
         @retry="feed.loadMore()"
       />
       <BulkSaveDialog v-if="bulk && feed" :posts="feed.posts.value" :title="pool.name" @close="bulk = false" />
     </template>
-    <div v-else class="state"><StatePanel label="Loading pool" loading /></div>
+    <div v-else class="state"><StatePanel :label="t('lists.pool.loading')" loading /></div>
   </div>
 </template>
 

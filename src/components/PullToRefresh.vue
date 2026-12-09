@@ -7,6 +7,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import Icon from './Icon.vue'
 import { currentRefresh, type RefreshHandler } from '@/services/refresh'
 import { freshAnswers } from '@/api/client'
+import { t } from '@/i18n'
 
 const THRESHOLD = 64 // px the tab travels before a release reloads
 const MAX = 96
@@ -133,10 +134,10 @@ onBeforeUnmount(() => {
     :class="{ ready: pull >= THRESHOLD, back: state === 'back' }"
     :style="{ transform: `translate(-50%, ${pull - 44}px)`, opacity: Math.min(1, pull / 32) }"
     role="status"
-    aria-label="Pull to reload"
+    :aria-label="t('shell.pull.pull')"
   >
     <Icon name="arrow-down" class="arrow" />
-    <span class="lbl">{{ pull >= THRESHOLD ? 'Release to reload' : 'Pull to reload' }}</span>
+    <span class="lbl">{{ pull >= THRESHOLD ? t('shell.pull.release') : t('shell.pull.pull') }}</span>
   </div>
 </template>
 

@@ -1,6 +1,7 @@
 /* How generous preloading can be: the browser's own hints (data saver, connection type) plus the
    load times this session actually measured. */
 import type { PreloadMode } from '@/stores/settings'
+import { t } from '@/i18n'
 
 interface NetConnection {
   saveData?: boolean
@@ -101,8 +102,8 @@ export function describeConnection(): string {
   const c = connection()
   const parts: string[] = []
   if (c?.effectiveType) parts.push(c.effectiveType.toUpperCase())
-  if (c?.saveData) parts.push('data saver on')
+  if (c?.saveData) parts.push(t('shell.net.dataSaver'))
   const m = medianLoad()
-  if (m != null) parts.push(m < 1000 ? `≈${Math.round(m)} ms per image` : `≈${(m / 1000).toFixed(1)} s per image`)
-  return parts.join(' · ') || 'No connection hints from this browser'
+  if (m != null) parts.push(m < 1000 ? t('shell.net.msPerImage', { ms: Math.round(m) }) : t('shell.net.sPerImage', { s: (m / 1000).toFixed(1) }))
+  return parts.join(' · ') || t('shell.net.none')
 }

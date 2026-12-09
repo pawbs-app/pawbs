@@ -18,6 +18,7 @@ import { dropFeedCache } from '@/services/feed'
 import { BETA } from '@/features'
 import { lockNow, vaultOn } from '@/services/lock'
 import { useBlacklist } from '@/stores/blacklist'
+import { t } from '@/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -32,12 +33,12 @@ const brandPaw = ref<InstanceType<typeof PawMark> | null>(null)
 const blacklist = useBlacklist()
 const settingsTitle = computed(() =>
   ui.held
-    ? 'Settings · held for a check: the app may not be up to date'
+    ? t('shell.title.settingsHeld')
     : blacklist.conflict
-      ? 'Settings · your account’s blacklist differs from pawbs’s'
+      ? t('shell.title.settingsBlacklist')
       : installPrompt.suggest.value
-        ? 'Settings · pawbs can be installed as an app'
-        : 'Settings',
+        ? t('shell.title.settingsInstall')
+        : t('common.settings'),
 )
 // The "/" shortcut is for a keyboard and mouse; a touch screen's field is a phone's narrowest part
 // of the bar (beside the site's name): one word.
@@ -69,15 +70,15 @@ watch(
 )
 
 const links = computed(() => [
-  { to: '/', label: 'Home', icon: 'home', name: 'home' },
-  { to: '/popular', label: 'Popular', icon: 'trend', name: 'popular' },
+  { to: '/', label: t('shell.nav.home'), icon: 'home', name: 'home' },
+  { to: '/popular', label: t('shell.nav.popular'), icon: 'trend', name: 'popular' },
   sites.hasAccount && sites.active
-    ? { to: { path: '/posts', query: { q: `fav:${sites.active.username}` } }, label: 'Favourites', icon: 'bookmark', name: 'account-favorites' }
-    : { to: '/favorites', label: 'Favourites', icon: 'bookmark', name: 'favorites', count: favorites.count || undefined },
-  { to: '/following', label: 'Following', icon: 'eye', name: 'following', fresh: inbox.total.value || undefined },
-  { to: '/pools', label: 'Pools', icon: 'pool', name: 'pools' },
-  { to: '/sets', label: 'Sets', icon: 'sets', name: 'sets' },
-  { to: '/history', label: 'History', icon: 'clock', name: 'history' },
+    ? { to: { path: '/posts', query: { q: `fav:${sites.active.username}` } }, label: t('shell.nav.favorites'), icon: 'bookmark', name: 'account-favorites' }
+    : { to: '/favorites', label: t('shell.nav.favorites'), icon: 'bookmark', name: 'favorites', count: favorites.count || undefined },
+  { to: '/following', label: t('shell.nav.following'), icon: 'eye', name: 'following', fresh: inbox.total.value || undefined },
+  { to: '/pools', label: t('shell.nav.pools'), icon: 'pool', name: 'pools' },
+  { to: '/sets', label: t('shell.nav.sets'), icon: 'sets', name: 'sets' },
+  { to: '/history', label: t('shell.nav.history'), icon: 'clock', name: 'history' },
 ])
 
 function isOn(name: string): boolean {
@@ -101,8 +102,8 @@ function submit(q: string) {
 const accountDot = (s: { username?: string; apiKey?: string }) => (s.username && s.apiKey ? 'rv-dot--ok' : '')
 const siteLabel = computed(() => {
   const s = sites.active
-  if (!s) return 'No site: add one'
-  return `Site: ${s.name}, ${sites.hasAccount ? `signed in as ${s.username}` : 'as a guest'}`
+  if (!s) return t('shell.title.noSiteAdd')
+  return sites.hasAccount ? t('shell.title.siteSignedIn', { site: s.name, user: s.username }) : t('shell.title.siteGuest', { site: s.name })
 })
 
 function pickSite(id: string) {
@@ -134,19 +135,19 @@ defineExpose({ focusSearch: () => search.value?.focus() })
 
 <template>
   <header class="rv-titlebar tbar">
-    <RouterLink :replace="qaStep" to="/" class="brand" :class="{ 'has-back': canBack }" data-press="on" title="pawbs // Home" aria-label="pawbs, Home" @click="brandPaw?.squeeze()"><PawMark ref="brandPaw" /></RouterLink>
-    <button v-if="canBack" class="rv-icon-btn back" type="button" title="Back" aria-label="Back" @click="router.back()"><Icon name="arrow-left" /></button>
+    <RouterLink :replace="qaStep" to="/" class="brand" :class="{ 'has-back': canBack }" data-press="on" :title="t('shell.title.brand')" :aria-label="t('shell.title.brandLabel')" @click="brandPaw?.squeeze()"><PawMark ref="brandPaw" /></RouterLink>
+    <button v-if="canBack" class="rv-icon-btn back" type="button" :title="t('common.back')" :aria-label="t('common.back')" @click="router.back()"><Icon name="arrow-left" /></button>
     <!-- The beta channel's mark (features.BETA): this is beta.pawbs.app, not the main site. -->
-    <RouterLink v-if="BETA" :replace="qaStep" to="/settings/about" class="dev beta" title="Beta: changes are tried here before pawbs.app">beta</RouterLink>
+    <RouterLink v-if="BETA" :replace="qaStep" to="/settings/about" class="dev beta" :title="t('shell.title.betaTitle')">{{ t('shell.title.beta') }}</RouterLink>
 
-    <nav class="links" aria-label="Sections">
+    <nav class="links" :aria-label="t('common.sections')">
       <RouterLink :replace="qaStep" v-for="l in links" :key="l.label" :to="l.to" class="lnk" data-press="on" :class="{ on: isOn(l.name) }">
         {{ l.label }}
         <span v-if="l.fresh" class="fresh tabular">{{ l.fresh >= 100 ? '99+' : l.fresh }}</span>
       </RouterLink>
     </nav>
     <div class="navmenu-wrap">
-      <button ref="navBtn" class="rv-icon-btn navbtn" :class="{ 'is-active': navOpen }" type="button" title="Sections" aria-haspopup="true" :aria-expanded="navOpen" @click="navOpen = !navOpen" @keydown.esc="navOpen = false">
+      <button ref="navBtn" class="rv-icon-btn navbtn" :class="{ 'is-active': navOpen }" type="button" :title="t('common.sections')" aria-haspopup="true" :aria-expanded="navOpen" @click="navOpen = !navOpen" @keydown.esc="navOpen = false">
         <Icon name="menu" />
         <span v-if="inbox.total.value" class="dotmark"></span>
       </button>
@@ -168,14 +169,14 @@ defineExpose({ focusSearch: () => search.value?.focus() })
         ref="search"
         v-model="ui.searchText"
         :assistant-open="ui.assistantOpen"
-        :placeholder="finePointer ? 'Search tags  ( / )' : 'Search'"
+        :placeholder="finePointer ? t('shell.title.searchKeys') : t('shell.title.search')"
         @submit="submit"
         @assistant="ui.assistantOpen ? closeAssistant() : openAssistant()"
       />
     </div>
 
-    <span v-if="!ui.online" class="offline readout" role="status" title="Offline: what this browser keeps still opens; searches and pictures wait for the connection">
-      <span class="rv-dot rv-dot--warn"></span><span class="off-word">Offline</span>
+    <span v-if="!ui.online" class="offline readout" role="status" :title="t('shell.title.offlineTitle')">
+      <span class="rv-dot rv-dot--warn"></span><span class="off-word">{{ t('shell.title.offline') }}</span>
     </span>
     <div class="site-wrap">
       <button
@@ -191,25 +192,25 @@ defineExpose({ focusSearch: () => search.value?.focus() })
         @keydown.esc="siteOpen = false"
       >
         <span class="rv-dot" :class="sites.active ? accountDot(sites.active) : 'rv-dot--off'"></span>
-        <span class="sname ellipsis">{{ sites.active?.name ?? 'No site' }}</span>
+        <span class="sname ellipsis">{{ sites.active?.name ?? t('shell.title.noSite') }}</span>
         <Icon name="chevron" class="chev" />
       </button>
       <div v-if="siteOpen" ref="siteMenu" class="rv-menu rv-menu--pick drop right" @keydown.esc.stop="closeMenus(siteBtn)">
         <div v-for="s in sites.sites" :key="s.id" class="row" :class="{ 'is-on': s.id === sites.active?.id }">
           <button class="row-main" type="button" :aria-current="s.id === sites.active?.id || undefined" @click="pickSite(s.id)">
-            <span class="rv-dot" :class="accountDot(s)" :title="s.username && s.apiKey ? 'Signed in' : 'Guest'"></span>
+            <span class="rv-dot" :class="accountDot(s)" :title="s.username && s.apiKey ? t('shell.sites.signedIn') : t('shell.sites.guest')"></span>
             <span class="row-text">
               <span>{{ s.name }}</span>
-              <span class="row-sub">{{ s.url.replace(/^https?:\/\//, '') }}{{ s.username ? ' · ' + s.username : ' · guest' }}</span>
+              <span class="row-sub">{{ s.url.replace(/^https?:\/\//, '') }}{{ s.username ? ' · ' + s.username : ' · ' + t('shell.sites.guestName') }}</span>
             </span>
           </button>
-          <RouterLink :replace="qaStep" class="rv-icon-btn" :to="'/settings/sites'" title="Edit" @click="siteOpen = false"><Icon name="edit" /></RouterLink>
+          <RouterLink :replace="qaStep" class="rv-icon-btn" :to="'/settings/sites'" :title="t('common.edit')" @click="siteOpen = false"><Icon name="edit" /></RouterLink>
         </div>
-        <RouterLink :replace="qaStep" to="/settings/sites" class="row-action" @click="siteOpen = false"><Icon name="plus" />Add or edit sites…</RouterLink>
+        <RouterLink :replace="qaStep" to="/settings/sites" class="row-action" @click="siteOpen = false"><Icon name="plus" />{{ t('shell.sites.editMenu') }}</RouterLink>
       </div>
     </div>
     <!-- Encryption on (Settings › Privacy): lock every tab now. -->
-    <button v-if="vaultOn" class="rv-icon-btn lock-btn" type="button" title="Lock pawbs (H)" aria-label="Lock pawbs" @click="lockNow"><Icon name="lock" /></button>
+    <button v-if="vaultOn" class="rv-icon-btn lock-btn" type="button" :title="t('shell.lock.nowKey')" :aria-label="t('shell.lock.now')" @click="lockNow"><Icon name="lock" /></button>
     <RouterLink :replace="qaStep"
       to="/settings"
       class="rv-icon-btn settings-btn"
@@ -223,7 +224,7 @@ defineExpose({ focusSearch: () => search.value?.focus() })
     </RouterLink>
   </header>
   <!-- The phone: the sites as a sheet rather than a small menu. -->
-  <Sheet :open="siteSheet" title="Site" @close="siteSheet = false"><SiteRows @done="siteSheet = false" /></Sheet>
+  <Sheet :open="siteSheet" :title="t('shell.sites.site')" @close="siteSheet = false"><SiteRows @done="siteSheet = false" /></Sheet>
 </template>
 
 <style scoped>

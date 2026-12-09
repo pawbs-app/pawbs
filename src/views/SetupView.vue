@@ -13,6 +13,7 @@ import { checkRelay } from '@/services/transfer'
 import AgeCheck from '@/components/AgeCheck.vue'
 import { openOut } from '@/services/openOut'
 import { keyPages } from '@/utils/apiKeys'
+import { t, tr, T } from '@/i18n/setup'
 
 const route = useRoute()
 const router = useRouter()
@@ -153,30 +154,31 @@ async function connect(): Promise<boolean> {
   error.value = ''
   const u = normalizeSiteUrl(url.value)
   if (!u) {
-    error.value = 'Enter the address of the site, for example https://site.example'
+    error.value = t('setup.step.noAddress')
     return false
   }
   // An account is a user name and its API key: with one alone, the site would be saved as a guest
   // after a check that looked passed.
   if (withAccount.value && (!username.value.trim() || !apiKey.value.trim())) {
-    error.value = 'Enter both the user name and the API key, or turn “Use an account” off to browse as a guest'
+    error.value = t('setup.step.noKey')
     return false
   }
   busy.value = true
   steps.value = [
-    { label: 'Reaching the site', state: 'now' },
-    ...(withAccount.value && username.value ? [{ label: 'Checking the account', state: 'todo' as const }] : []),
-    { label: 'Saving', state: 'todo' },
+    { label: t('setup.step.reaching'), state: 'now' },
+    ...(withAccount.value && username.value ? [{ label: t('setup.step.account'), state: 'todo' as const }] : []),
+    { label: t('setup.step.saving'), state: 'todo' },
   ]
   try {
     const r = await probeSite(u)
-    steps.value[0] = { label: `Reaching the site · ${r.ms} ms`, state: 'done' }
+    steps.value[0] = { label: t('setup.step.reached', { ms: r.ms }), state: 'done' }
     let i = 1
     let account: UserInfo | null = null
     if (withAccount.value && username.value) {
       steps.value[i].state = 'now'
       const user = await verifyAccount(u, username.value.trim(), apiKey.value.trim())
-      steps.value[i] = { label: `Checking the account · ${user?.name ?? username.value}${user?.level ? ' · ' + user.level : ''}`, state: 'done' }
+      const name = user?.name ?? username.value
+      steps.value[i] = { label: user?.level ? t('setup.step.accountLevel', { name, level: user.level }) : t('setup.step.accountDone', { name }), state: 'done' }
       account = user
       i++
     }
@@ -203,14 +205,14 @@ async function connect(): Promise<boolean> {
   }
 }
 const marks = { done: 'OK', now: '>>', todo: '..', fail: '!!' }
-const siteLinks = [
-  { href: '/features', label: 'Features' },
-  { href: '/install', label: 'Install' },
-  { href: '/faq', label: 'FAQ' },
+const siteLinks = computed(() => [
+  { href: '/features', label: t('setup.links.features') },
+  { href: '/install', label: t('setup.links.install') },
+  { href: '/faq', label: t('setup.links.faq') },
   { href: '/e926', label: 'e926' },
-  { href: '/about', label: 'About' },
-  { href: '/privacy', label: 'Privacy' },
-]
+  { href: '/about', label: t('setup.links.about') },
+  { href: '/privacy', label: t('setup.links.privacy') },
+])
 </script>
 
 <template>
@@ -218,24 +220,24 @@ const siteLinks = [
     <div ref="boxEl" class="box rv-brackets">
       <!-- On a first visit the page's heading is the one of the text under this screen (index.html). -->
       <component :is="sites.sites.length ? 'h1' : 'div'" class="name"><PawMark framed tap class="mark" />pawbs</component>
-      <p class="lede">A fast, private viewer for e621&nbsp;and&nbsp;e926</p>
+      <p class="lede">{{ t('setup.intro.lede') }}</p>
 
       <!-- The form or the age question, swapped at once: the box glides to the new size and the new
            part's text decodes (see "The box between its form and its question"). -->
       <AgeCheck v-if="confirming" key="age" :site="ageSite" :other="custom" :busy="opening" back @confirm="ageConfirmed" @sfw="ageSfw" @back="confirming = false" />
       <form v-else key="form" class="form" @submit.prevent="submit">
         <div class="rv-field">
-          <span id="setup-site-label" class="rv-label">Site</span>
+          <span id="setup-site-label" class="rv-label">{{ t('setup.site.label') }}</span>
           <!-- The three choices, or the address field in their place (swapped at once). -->
           <div class="site-pick">
               <div v-if="!custom" key="pick" class="rv-seg picks" role="radiogroup" aria-labelledby="setup-site-label" aria-describedby="setup-site-hint">
                 <button v-for="b in boards" :key="b.host" type="button" role="radio" :aria-checked="choice === b.host" :class="{ 'is-on': choice === b.host }" :title="b.host" @click="choice = b.host">
-                  {{ b.label }} <span v-if="b.sfw" class="sfw">SFW</span><span v-else-if="b.adult" class="sfw adult">18+</span>
+                  {{ b.label }} <span v-if="b.sfw" class="sfw">{{ t('setup.site.sfw') }}</span><span v-else-if="b.adult" class="sfw adult">{{ t('setup.site.adult') }}</span>
                 </button>
-                <button ref="customBtn" type="button" title="Another board with the same API" @click="openCustom">Custom</button>
+                <button ref="customBtn" type="button" :title="t('setup.site.customTitle')" @click="openCustom">{{ t('setup.site.custom') }}</button>
               </div>
               <div v-else key="custom" class="custom">
-                <button class="back" type="button" title="Back to e621 and e926" aria-label="Back to e621 and e926" @click="closeCustom"><Icon name="arrow-left" /></button>
+                <button class="back" type="button" :title="t('setup.site.back')" :aria-label="t('setup.site.back')" @click="closeCustom"><Icon name="arrow-left" /></button>
                 <input
                   ref="customInput"
                   v-model="customUrl"
@@ -254,28 +256,30 @@ const siteLinks = [
           </div>
         </div>
         <p id="setup-site-hint" class="rv-hint site-hint">
-          <template v-if="custom">Any board with the same API (<span class="nowrap">/posts.json</span>). Requests go straight from this browser to it.</template>
-          <template v-else>Requests go straight from this browser to the site.</template>
+          <T v-if="custom" :m="tr('setup.site.customHint')"><template #path><span class="nowrap">/posts.json</span></template></T>
+          <template v-else>{{ t('setup.site.hint') }}</template>
         </p>
         <label class="rv-setting acct">
-          <span>Use an account</span>
+          <span>{{ t('setup.account.use') }}</span>
           <input v-model="withAccount" class="rv-switch" type="checkbox" />
         </label>
         <div v-if="withAccount" class="grid2">
           <label class="rv-field">
-            <span class="rv-label">User name</span>
+            <span class="rv-label">{{ t('setup.account.user') }}</span>
             <input v-model="username" class="rv-input" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" />
           </label>
           <label class="rv-field">
-            <span class="rv-label">API key</span>
+            <span class="rv-label">{{ t('setup.account.key') }}</span>
             <input v-model="apiKey" class="rv-input" type="password" autocomplete="off" spellcheck="false" />
           </label>
           <!-- Kept as short as the rest of the box: the details are on the security page. -->
           <p v-if="keys" class="rv-hint wide key-hint">
-            Not your password: an API key. <a :href="keys.create" target="_blank" rel="noopener">Create one on {{ keys.site }}</a>, name it “pawbs”, keep an expiry, and paste it here. It
-            stays in this browser and goes only to {{ keys.site }}. <a href="/security" target="_blank" rel="noopener">Is it safe?</a>
+            <T :m="tr('setup.account.keyHint')" :p="{ site: keys.site }">
+              <template #create><a :href="keys.create" target="_blank" rel="noopener">{{ t('setup.account.createOn', { site: keys.site }) }}</a></template>
+              <template #safe><a href="/security" target="_blank" rel="noopener">{{ t('setup.account.safe') }}</a></template>
+            </T>
           </p>
-          <p v-else class="rv-hint wide">Use an API key from your account settings on the site, not your password. It is kept in this browser’s storage and sent only to the site, in an Authorization header.</p>
+          <p v-else class="rv-hint wide">{{ t('setup.account.keyHintOther') }}</p>
         </div>
 
         <ul v-if="steps.length" class="rv-steps" aria-live="polite">
@@ -286,16 +290,17 @@ const siteLinks = [
         <p v-if="error" class="rv-hint bad rv-selectable" role="alert">{{ error }}</p>
 
         <p class="rv-hint terms">
-          By using pawbs, you accept
-          <template v-if="terms"><a :href="terms.href" target="_blank" rel="noopener">{{ terms.site }}’s terms of&nbsp;use</a>.</template>
-          <template v-else>the terms of use of the site you&nbsp;browse.</template>
+          <T v-if="terms" :m="tr('setup.terms.accept')">
+            <template #terms><a :href="terms.href" target="_blank" rel="noopener">{{ t('setup.terms.siteTerms', { site: terms.site }) }}</a></template>
+          </T>
+          <template v-else>{{ t('setup.terms.other') }}</template>
         </p>
 
         <div class="actions">
-          <RouterLink v-if="sites.sites.length" class="rv-btn" to="/">Cancel</RouterLink>
-          <RouterLink v-else-if="canReceive" class="rv-btn" to="/receive" title="Set up this device with the data of another one"><Icon name="camera" />From another device</RouterLink>
+          <RouterLink v-if="sites.sites.length" class="rv-btn" to="/">{{ t('common.cancel') }}</RouterLink>
+          <RouterLink v-else-if="canReceive" class="rv-btn" to="/receive" :title="t('setup.actions.fromOtherTitle')"><Icon name="camera" />{{ t('setup.actions.fromOther') }}</RouterLink>
           <span class="rv-spacer"></span>
-          <button class="rv-btn rv-btn--primary" type="submit" :disabled="busy || !url"><Icon name="check" />{{ busy ? 'Connecting…' : 'Browse' }}</button>
+          <button class="rv-btn rv-btn--primary" type="submit" :disabled="busy || !url"><Icon name="check" />{{ busy ? t('setup.actions.connecting') : t('setup.actions.browse') }}</button>
         </div>
       </form>
 
@@ -303,14 +308,14 @@ const siteLinks = [
            question shows: the box holds the question alone then. -->
       <template v-if="!confirming">
       <ul class="facts">
-        <li>Tag search with autocomplete and a query assistant</li>
-        <li>Favourites, pools, sets, and followed tags and searches with new-post counts</li>
-        <li>Installable, offline, no&nbsp;tracking</li>
+        <li>{{ t('setup.facts.search') }}</li>
+        <li>{{ t('setup.facts.lists') }}</li>
+        <li>{{ t('setup.facts.app') }}</li>
       </ul>
       <div class="foot">
-        <p class="indep">pawbs is an independent project, not affiliated with e621 or e926.</p>
+        <p class="indep">{{ t('setup.facts.independent') }}</p>
         <!-- The static pages (site/pages.mjs), in a new tab: the installed app stays where it is. -->
-        <nav class="more" aria-label="About pawbs"><a v-for="l in siteLinks" :key="l.href" :href="l.href" target="_blank" rel="noopener">{{ l.label }}</a></nav>
+        <nav class="more" :aria-label="t('setup.links.label')"><a v-for="l in siteLinks" :key="l.href" :href="l.href" target="_blank" rel="noopener">{{ l.label }}</a></nav>
       </div>
       </template>
     </div>

@@ -10,6 +10,7 @@ import Icon from './Icon.vue'
 import { phone } from '@/composables/phone'
 import { useLayout } from '@/composables/layout'
 import { useSettings, type Layout } from '@/stores/settings'
+import { t } from '@/i18n'
 
 const props = defineProps<{ title?: string }>()
 const settings = useSettings()
@@ -51,18 +52,18 @@ const size = computed({
   get: () => (phone.value ? settings.s.thumbSizePhone : settings.s.thumbSize),
   set: (v: number) => (phone.value ? (settings.s.thumbSizePhone = v) : (settings.s.thumbSize = v)),
 })
-const layouts: { value: Layout; label: string; icon: string }[] = [
-  { value: 'justified', label: 'Rows', icon: 'rows' },
-  { value: 'masonry', label: 'Columns', icon: 'columns' },
-  { value: 'grid', label: 'Squares', icon: 'grid' },
-  { value: 'feed', label: 'Feed', icon: 'feed' },
-]
+const layouts = computed<{ value: Layout; label: string; icon: string }[]>(() => [
+  { value: 'justified', label: t('grid.layout.rows'), icon: 'rows' },
+  { value: 'masonry', label: t('grid.layout.columns'), icon: 'columns' },
+  { value: 'grid', label: t('grid.more.squares'), icon: 'grid' },
+  { value: 'feed', label: t('grid.layout.feed'), icon: 'feed' },
+])
 </script>
 
 <template>
   <span ref="root" class="page-more">
-    <button v-if="phone" class="rv-icon-btn" type="button" title="More actions" aria-label="More actions" aria-haspopup="dialog" :aria-expanded="open" @click="show"><Icon name="more" /></button>
-    <Sheet :open="open" :title="props.title ?? 'Actions'" @close="open = false">
+    <button v-if="phone" class="rv-icon-btn" type="button" :title="t('grid.more.label')" :aria-label="t('grid.more.label')" aria-haspopup="dialog" :aria-expanded="open" @click="show"><Icon name="more" /></button>
+    <Sheet :open="open" :title="props.title ?? t('grid.more.actions')" @close="open = false">
       <button v-for="(r, i) in rows" :key="i" class="sheet-row" :class="{ 'is-on': r.on }" type="button" :disabled="r.disabled" @click="press(r)">
         <!-- (The button's own icon, copied from this page's markup.) -->
         <span class="ico" aria-hidden="true" v-html="r.icon"></span>
@@ -71,15 +72,15 @@ const layouts: { value: Layout; label: string; icon: string }[] = [
       </button>
       <template v-if="hasGrid">
         <div v-if="rows.length" class="sheet-sep"></div>
-        <div class="sheet-label rv-label">Layout</div>
-        <div class="layouts" role="radiogroup" aria-label="Layout">
+        <div class="sheet-label rv-label">{{ t('grid.layout.label') }}</div>
+        <div class="layouts" role="radiogroup" :aria-label="t('grid.layout.label')">
           <button v-for="l in layouts" :key="l.value" class="lay" :class="{ 'is-on': layout === l.value }" type="button" role="radio" :aria-checked="layout === l.value" @click="layout = l.value">
             <Icon :name="l.icon" :size="18" /><span>{{ l.label }}</span>
           </button>
         </div>
         <label v-if="layout !== 'feed'" class="size">
-          <span class="rv-label">Size</span>
-          <input v-model.number="size" class="rv-slider" type="range" :min="phone ? 90 : 120" :max="phone ? 360 : 420" step="10" aria-label="Thumbnail size" />
+          <span class="rv-label">{{ t('grid.more.size') }}</span>
+          <input v-model.number="size" class="rv-slider" type="range" :min="phone ? 90 : 120" :max="phone ? 360 : 420" step="10" :aria-label="t('grid.size')" />
           <span class="tabular">{{ size }}</span>
         </label>
       </template>

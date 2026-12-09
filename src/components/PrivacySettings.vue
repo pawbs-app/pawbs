@@ -36,6 +36,7 @@ import { lockNow, refreshVaultOn } from '@/services/lock'
 import { installedWindow, setTraceless, traceless } from '@/services/traceless'
 import { disguise } from '@/services/disguise'
 import { useRoute } from 'vue-router'
+import { t } from '@/i18n/settings'
 
 const settings = useSettings()
 const S = settings.s
@@ -53,22 +54,22 @@ const passkeys = computed(() => methods.value.filter((m) => m.type === 'passkey'
 const recovery = computed(() => methods.value.find((m) => m.type === 'recovery'))
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 
-const idleChoices = [
-  { v: 1, label: '1 minute' },
-  { v: 5, label: '5 minutes' },
-  { v: 15, label: '15 minutes' },
-  { v: 30, label: '30 minutes' },
-  { v: 60, label: '1 hour' },
-  { v: 240, label: '4 hours' },
-  { v: 0, label: 'Never' },
-]
-const hiddenChoices = [
-  { v: 0, label: 'At once' },
-  { v: 1, label: 'After 1 minute' },
-  { v: 5, label: 'After 5 minutes' },
-  { v: 15, label: 'After 15 minutes' },
-  { v: -1, label: 'Never' },
-]
+const idleChoices = computed(() => [
+  { v: 1, label: t('privacy.autoLock.minutes', { count: 1 }) },
+  { v: 5, label: t('privacy.autoLock.minutes', { count: 5 }) },
+  { v: 15, label: t('privacy.autoLock.minutes', { count: 15 }) },
+  { v: 30, label: t('privacy.autoLock.minutes', { count: 30 }) },
+  { v: 60, label: t('privacy.autoLock.hours', { count: 1 }) },
+  { v: 240, label: t('privacy.autoLock.hours', { count: 4 }) },
+  { v: 0, label: t('privacy.autoLock.never') },
+])
+const hiddenChoices = computed(() => [
+  { v: 0, label: t('privacy.autoLock.atOnce') },
+  { v: 1, label: t('privacy.autoLock.after', { count: 1 }) },
+  { v: 5, label: t('privacy.autoLock.after', { count: 5 }) },
+  { v: 15, label: t('privacy.autoLock.after', { count: 15 }) },
+  { v: -1, label: t('privacy.autoLock.never') },
+])
 
 // ---------- the flows ----------
 type Kind = 'setup' | 'add-passkey' | 'password' | 'recovery' | 'remove' | 'off'
@@ -136,16 +137,16 @@ function failed(f: Flow, e: unknown) {
   f.busy = false
   const name = (e as Error)?.name
   if (e instanceof WrongSecretError || e instanceof PasskeyUnsupportedError) f.error = e.message
-  else if (name === 'NotAllowedError' || name === 'AbortError') f.error = 'The passkey was not used.'
-  else if (name === 'InvalidStateError') f.error = 'This authenticator already holds a passkey for pawbs.'
+  else if (name === 'NotAllowedError' || name === 'AbortError') f.error = t('lock.unlock.passkeyNotUsed')
+  else if (name === 'InvalidStateError') f.error = t('privacy.flow.passkeyExists')
   else f.error = (e as Error)?.message || String(e)
 }
 
 const pwProblem = computed(() => {
   const f = flow.value
   if (!f || f.step !== 'password') return ''
-  if (f.password && f.password.length < 8) return 'At least 8 characters.'
-  if (f.repeat && f.repeat !== f.password) return 'The two passwords differ.'
+  if (f.password && f.password.length < 8) return t('privacy.flow.tooShort')
+  if (f.repeat && f.repeat !== f.password) return t('privacy.flow.differ')
   return ''
 })
 
@@ -198,7 +199,7 @@ async function savePassword() {
       f.step = 'code'
       return
     }
-    await withSaved(f, [...methods.value.filter((x) => x.type !== 'password'), method], passwords.value.length ? 'Password changed' : 'Password set')
+    await withSaved(f, [...methods.value.filter((x) => x.type !== 'password'), method], passwords.value.length ? t('privacy.done.passwordChanged') : t('privacy.done.passwordSet'))
   } catch (e) {
     failed(f, e)
   }
@@ -218,7 +219,7 @@ async function makePasskey() {
       f.step = 'code'
       return
     }
-    await withSaved(f, [...methods.value, method], `Passkey “${method.name}” added`)
+    await withSaved(f, [...methods.value, method], t('privacy.done.passkeyAdded', { name: method.name }))
   } catch (e) {
     failed(f, e)
   }
@@ -238,25 +239,25 @@ async function confirmCode() {
       meta.value = m
       S.coverHidden = f.cover
       refreshVaultOn()
-      ui.toast('Encryption is on: pawbs now opens on its lock screen', { tone: 'ok', ms: 6000 })
+      ui.toast(t('privacy.done.on'), { tone: 'ok', ms: 6000 })
       f.busy = false
       close()
       return
     }
-    await withSaved(f, [...methods.value.filter((x) => x.type !== 'recovery'), rec], 'New recovery code saved: the old one no longer works')
+    await withSaved(f, [...methods.value.filter((x) => x.type !== 'recovery'), rec], t('privacy.done.newCode'))
   } catch (e) {
     failed(f, e)
   }
 }
 
 async function removeTarget(f: Flow) {
-  const t = f.target
-  if (!t) return
+  const target = f.target
+  if (!target) return
   f.busy = true
   await withSaved(
     f,
-    methods.value.filter((x) => x.id !== t.id),
-    t.type === 'passkey' ? `Passkey “${t.name}” removed` : 'Password removed',
+    methods.value.filter((x) => x.id !== target.id),
+    target.type === 'passkey' ? t('privacy.done.passkeyRemoved', { name: target.name }) : t('privacy.done.passwordRemoved'),
   )
 }
 
@@ -269,7 +270,7 @@ async function turnOff() {
     await decryptStorage()
     meta.value = null
     refreshVaultOn()
-    ui.toast('Encryption is off', { tone: 'ok' })
+    ui.toast(t('privacy.done.off'), { tone: 'ok' })
     f.busy = false
     close()
   } catch (e) {
@@ -280,13 +281,26 @@ async function turnOff() {
 /** A way can go while another one (not counting the recovery code) is left. */
 const canRemove = (m: VaultMethod) => methods.value.filter((x) => x.type !== 'recovery' && x.id !== m.id).length > 0
 
+/** The dialog's title for each flow (read when shown: the language may change). */
 const titles: Record<Kind, string> = {
-  setup: 'Turn on encryption',
-  'add-passkey': 'Add a passkey',
-  password: 'Password',
-  recovery: 'New recovery code',
-  remove: 'Remove',
-  off: 'Turn off encryption',
+  get setup() {
+    return t('privacy.flow.titleSetup')
+  },
+  get 'add-passkey'() {
+    return t('privacy.flow.titleAddPasskey')
+  },
+  get password() {
+    return t('common.password')
+  },
+  get recovery() {
+    return t('privacy.flow.titleRecovery')
+  },
+  get remove() {
+    return t('privacy.flow.titleRemove')
+  },
+  get off() {
+    return t('privacy.flow.titleOff')
+  },
 }
 const codeCopied = ref(false)
 async function copyCode() {
@@ -301,7 +315,7 @@ async function copyCode() {
 }
 function saveCode() {
   if (!flow.value) return
-  const text = `pawbs recovery code\n\n${flow.value.code}\n\nIt unlocks the encrypted data of pawbs at ${location.host}, made on ${new Date().toLocaleDateString()}.\nKeep it somewhere safe and private. A newer code replaces it.\n`
+  const text = `${t('privacy.codeFile.title')}\n\n${flow.value.code}\n\n${t('privacy.codeFile.unlocks', { host: location.host, date: new Date().toLocaleDateString() })}\n${t('privacy.codeFile.keep')}\n`
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
   a.download = 'pawbs-recovery-code.txt'
@@ -320,54 +334,54 @@ function switchVerify(to: Flow['verifyWith']) {
 
 <template>
   <section class="block">
-    <h2 class="rv-heading rv-label">Encryption</h2>
+    <h2 class="rv-heading rv-label">{{ t('privacy.encryption.heading') }}</h2>
     <template v-if="!on">
-      <p class="rv-hint">Encrypt everything pawbs keeps on this device: favourites, history, follows, searches, settings and sign-ins. pawbs then opens on a lock screen, unlocked with a passkey or a password, and locks itself after a while.</p>
-      <p class="rv-hint faint">Not covered: the browser’s own cache of pictures and its history of visited addresses (a private window, or the browser clearing them when it closes, covers those).</p>
+      <p class="rv-hint">{{ t('privacy.encryption.intro') }}</p>
+      <p class="rv-hint faint">{{ t('privacy.encryption.notCovered') }}</p>
       <div class="row sp wrap">
-        <button class="rv-btn rv-btn--primary" type="button" :disabled="!available" @click="begin('setup')"><Icon name="lock" />Turn on encryption…</button>
+        <button class="rv-btn rv-btn--primary" type="button" :disabled="!available" @click="begin('setup')"><Icon name="lock" />{{ t('privacy.encryption.turnOn') }}</button>
       </div>
-      <p v-if="!available" class="rv-hint sp">Not available here: encryption needs a secure page (HTTPS) and the browser’s database (IndexedDB).</p>
+      <p v-if="!available" class="rv-hint sp">{{ t('privacy.encryption.unavailable') }}</p>
     </template>
     <template v-else>
-      <p class="rv-hint">On since {{ day(meta!.since) }}. What pawbs keeps on this device is encrypted, and opens with one of these:</p>
+      <p class="rv-hint">{{ t('privacy.encryption.onSince', { date: day(meta!.since) }) }}</p>
       <ul class="ways">
         <li v-for="m in passkeys" :key="m.id">
           <PawPrint class="way-icon" />
-          <span class="way-name">{{ m.type === 'passkey' ? m.name : '' }} <span class="faint">passkey, added {{ day(m.added) }}</span></span>
-          <button class="rv-btn rv-btn--sm" type="button" :disabled="!canRemove(m)" :title="canRemove(m) ? '' : 'The only way to unlock (besides the recovery code)'" @click="begin('remove', m)">Remove</button>
+          <span class="way-name">{{ m.type === 'passkey' ? m.name : '' }} <span class="faint">{{ t('privacy.encryption.passkeyAdded', { date: day(m.added) }) }}</span></span>
+          <button class="rv-btn rv-btn--sm" type="button" :disabled="!canRemove(m)" :title="canRemove(m) ? '' : t('privacy.encryption.onlyWay')" @click="begin('remove', m)">{{ t('common.remove') }}</button>
         </li>
         <li v-for="m in passwords" :key="m.id">
           <Icon name="key" class="way-icon" />
-          <span class="way-name">Password <span class="faint">set {{ day(m.added) }}</span></span>
-          <button class="rv-btn rv-btn--sm" type="button" @click="begin('password')">Change…</button>
-          <button class="rv-btn rv-btn--sm" type="button" :disabled="!canRemove(m)" @click="begin('remove', m)">Remove</button>
+          <span class="way-name">{{ t('common.password') }} <span class="faint">{{ t('privacy.encryption.passwordSet', { date: day(m.added) }) }}</span></span>
+          <button class="rv-btn rv-btn--sm" type="button" @click="begin('password')">{{ t('privacy.encryption.change') }}</button>
+          <button class="rv-btn rv-btn--sm" type="button" :disabled="!canRemove(m)" @click="begin('remove', m)">{{ t('common.remove') }}</button>
         </li>
         <li v-if="recovery">
           <Icon name="retry" class="way-icon" />
-          <span class="way-name">Recovery code <span class="faint">made {{ day(recovery.added) }}</span></span>
-          <button class="rv-btn rv-btn--sm" type="button" @click="begin('recovery')">Make a new one…</button>
+          <span class="way-name">{{ t('lock.unlock.recoveryCode') }} <span class="faint">{{ t('privacy.encryption.codeMade', { date: day(recovery.added) }) }}</span></span>
+          <button class="rv-btn rv-btn--sm" type="button" @click="begin('recovery')">{{ t('privacy.encryption.newCode') }}</button>
         </li>
       </ul>
       <div class="row sp wrap">
-        <button class="rv-btn rv-btn--sm" type="button" @click="lockNow"><Icon name="lock" />Lock now <span class="faint">H</span></button>
-        <button v-if="canPasskey" class="rv-btn rv-btn--sm" type="button" @click="begin('add-passkey')"><Icon name="plus" />Add a passkey…</button>
-        <button v-if="!passwords.length" class="rv-btn rv-btn--sm" type="button" @click="begin('password')"><Icon name="plus" />Set a password…</button>
-        <button class="rv-btn rv-btn--sm rv-btn--danger" type="button" @click="begin('off')">Turn off encryption…</button>
+        <button class="rv-btn rv-btn--sm" type="button" @click="lockNow"><Icon name="lock" />{{ t('privacy.encryption.lockNow') }} <span class="faint">H</span></button>
+        <button v-if="canPasskey" class="rv-btn rv-btn--sm" type="button" @click="begin('add-passkey')"><Icon name="plus" />{{ t('privacy.encryption.addPasskey') }}</button>
+        <button v-if="!passwords.length" class="rv-btn rv-btn--sm" type="button" @click="begin('password')"><Icon name="plus" />{{ t('privacy.encryption.setPassword') }}</button>
+        <button class="rv-btn rv-btn--sm rv-btn--danger" type="button" @click="begin('off')">{{ t('privacy.encryption.turnOff') }}</button>
       </div>
     </template>
   </section>
 
   <section v-if="on" class="block">
-    <h2 class="rv-heading rv-label">Auto-lock</h2>
+    <h2 class="rv-heading rv-label">{{ t('privacy.autoLock.heading') }}</h2>
     <label class="rv-setting">
-      <span>Lock after a time without use <span class="faint">(a playing video or slideshow counts as use)</span></span>
+      <span>{{ t('privacy.autoLock.idle') }} <span class="faint">{{ t('privacy.autoLock.idleHint') }}</span></span>
       <select v-model.number="S.lockIdle" class="rv-select w160">
         <option v-for="c in idleChoices" :key="c.v" :value="c.v">{{ c.label }}</option>
       </select>
     </label>
     <label class="rv-setting">
-      <span>Lock while pawbs is in the background <span class="faint">(another app or tab, a locked screen)</span></span>
+      <span>{{ t('privacy.autoLock.hidden') }} <span class="faint">{{ t('privacy.autoLock.hiddenHint') }}</span></span>
       <select v-model.number="S.lockHidden" class="rv-select w160">
         <option v-for="c in hiddenChoices" :key="c.v" :value="c.v">{{ c.label }}</option>
       </select>
@@ -375,37 +389,37 @@ function switchVerify(to: Flow['verifyWith']) {
   </section>
 
   <section class="block">
-    <h2 class="rv-heading rv-label">Private session</h2>
+    <h2 class="rv-heading rv-label">{{ t('privacy.session.title') }}</h2>
     <label class="rv-setting">
-      <span>Private session <span class="faint">(nothing added to the history, the posts seen or the recent searches until turned off)</span></span>
+      <span>{{ t('privacy.session.title') }} <span class="faint">{{ t('privacy.session.hint') }}</span></span>
       <input v-model="S.pauseHistory" class="rv-switch" type="checkbox" />
     </label>
   </section>
 
   <section class="block">
-    <h2 class="rv-heading rv-label">Browser history</h2>
+    <h2 class="rv-heading rv-label">{{ t('privacy.history.heading') }}</h2>
     <label class="rv-setting">
-      <span>Leave no trace in the browser’s history <span class="faint">(the address stays {{ siteAddress }} and the tab’s title {{ disguise ? disguise.name : 'pawbs' }}, whatever is open: no searches, tags or posts in the history or the address bar’s suggestions; Back still works. {{ disguise ? 'A disguise is always this way' : installedWindow ? 'On by default in the installed app; pawbs reloads to switch' : 'In this browser, on this device; the installed app has it on by default. pawbs reloads to switch' }})</span></span>
+      <span>{{ t('privacy.history.traceless') }} <span class="faint">{{ t('privacy.history.tracelessHint', { address: siteAddress, title: disguise ? disguise.name : 'pawbs', more: disguise ? t('privacy.history.inDisguise') : installedWindow ? t('privacy.history.inApp') : t('privacy.history.inBrowser') }) }}</span></span>
       <input class="rv-switch" type="checkbox" :checked="traceless" :disabled="!!disguise" @change="setTraceless(($event.target as HTMLInputElement).checked, route.fullPath)" />
     </label>
-    <p v-if="traceless" class="rv-hint">Your keyboard may still learn words typed in pawbs (Android lets apps opt out, not web pages); a phone keyboard’s incognito mode, or picking tags from the suggestions, avoids that.</p>
+    <p v-if="traceless" class="rv-hint">{{ t('privacy.history.keyboard') }}</p>
   </section>
 
   <section class="block">
-    <h2 class="rv-heading rv-label">In the background</h2>
+    <h2 class="rv-heading rv-label">{{ t('privacy.background.heading') }}</h2>
     <label class="rv-setting">
-      <span>Hide pawbs in the app switcher <span class="faint">(its content is covered while pawbs is in the background; the system decides when it takes its preview, so this does its best)</span></span>
+      <span>{{ t('privacy.background.cover') }} <span class="faint">{{ t('privacy.background.coverHint') }}</span></span>
       <input v-model="S.coverHidden" class="rv-switch" type="checkbox" />
     </label>
   </section>
 
-  <Dialog v-if="flow" :title="flow.kind === 'remove' && flow.target ? `Remove // ${flow.target.type === 'passkey' ? flow.target.name : 'password'}` : titles[flow.kind]" :dismissable="!flow.busy" @close="close">
+  <Dialog v-if="flow" :title="flow.kind === 'remove' && flow.target ? (flow.target.type === 'passkey' ? t('privacy.flow.removePasskey', { name: flow.target.name }) : t('privacy.flow.removePassword')) : titles[flow.kind]" :dismissable="!flow.busy" @close="close">
     <!-- A current way to unlock first. -->
     <template v-if="flow.step === 'verify'">
-      <p>{{ flow.kind === 'remove' ? 'To remove it, confirm with a way to unlock pawbs.' : 'First, confirm with a way to unlock pawbs.' }}</p>
+      <p>{{ flow.kind === 'remove' ? t('privacy.flow.verifyRemove') : t('privacy.flow.verify') }}</p>
       <button v-if="flow.verifyWith === 'passkey'" class="paw-btn sp" type="button" :disabled="flow.busy" @click="verify">
         <PawPrint class="print" :reading="flow.busy" />
-        <span class="rv-label">{{ flow.busy ? 'Waiting for the passkey…' : 'Use a passkey' }}</span>
+        <span class="rv-label">{{ flow.busy ? t('lock.unlock.waitingPasskey') : t('privacy.flow.usePasskey') }}</span>
       </button>
       <form v-else class="row sp" @submit.prevent="verify">
         <input
@@ -415,44 +429,44 @@ function switchVerify(to: Flow['verifyWith']) {
           :class="{ mono: flow.verifyWith === 'recovery' }"
           :type="flow.verifyWith === 'password' ? 'password' : 'text'"
           :autocomplete="flow.verifyWith === 'password' ? 'current-password' : 'off'"
-          :placeholder="flow.verifyWith === 'password' ? 'Password' : 'Recovery code'"
+          :placeholder="flow.verifyWith === 'password' ? t('common.password') : t('lock.unlock.recoveryCode')"
           spellcheck="false"
           autofocus
           :disabled="flow.busy"
         />
-        <button class="rv-btn rv-btn--primary" type="submit" :disabled="flow.busy || !flow.secret">{{ flow.busy ? 'Checking…' : 'Confirm' }}</button>
+        <button class="rv-btn rv-btn--primary" type="submit" :disabled="flow.busy || !flow.secret">{{ flow.busy ? t('privacy.flow.checking') : t('privacy.flow.confirm') }}</button>
       </form>
       <div class="row sp wrap">
-        <button v-if="flow.verifyWith !== 'passkey' && passkeys.length" class="link-btn" type="button" @click="switchVerify('passkey')">Use a passkey</button>
-        <button v-if="flow.verifyWith !== 'password' && passwords.length" class="link-btn" type="button" @click="switchVerify('password')">Use the password</button>
-        <button v-if="flow.verifyWith !== 'recovery' && recovery" class="link-btn" type="button" @click="switchVerify('recovery')">Use the recovery code</button>
+        <button v-if="flow.verifyWith !== 'passkey' && passkeys.length" class="link-btn" type="button" @click="switchVerify('passkey')">{{ t('privacy.flow.usePasskey') }}</button>
+        <button v-if="flow.verifyWith !== 'password' && passwords.length" class="link-btn" type="button" @click="switchVerify('password')">{{ t('lock.unlock.usePassword') }}</button>
+        <button v-if="flow.verifyWith !== 'recovery' && recovery" class="link-btn" type="button" @click="switchVerify('recovery')">{{ t('lock.unlock.useRecovery') }}</button>
       </div>
     </template>
 
     <!-- Setup: how to unlock. -->
     <template v-else-if="flow.step === 'choose'">
-      <p>How should pawbs be unlocked? A recovery code is made too, for when that is lost.</p>
+      <p>{{ t('privacy.flow.how') }}</p>
       <div class="choices sp">
         <button class="choice" type="button" @click="flow.step = 'passkey'">
           <PawPrint class="choice-icon" />
-          <span><span class="rv-label">Passkey</span><span class="faint">Fingerprint, face or PIN, from this device, a phone or a security key. Needs a browser and passkey that support encryption (PRF): pawbs checks.</span></span>
+          <span><span class="rv-label">{{ t('privacy.flow.passkey') }}</span><span class="faint">{{ t('privacy.flow.passkeyHint') }}</span></span>
         </button>
         <button class="choice" type="button" @click="flow.step = 'password'">
           <Icon name="key" class="choice-icon" />
-          <span><span class="rv-label">Password</span><span class="faint">Works in every browser. Unlocking takes about a second.</span></span>
+          <span><span class="rv-label">{{ t('common.password') }}</span><span class="faint">{{ t('privacy.flow.passwordHint') }}</span></span>
         </button>
       </div>
     </template>
 
     <template v-else-if="flow.step === 'password'">
-      <p v-if="flow.kind === 'setup'">Choose a password: there is no way to find it again, only the recovery code.</p>
+      <p v-if="flow.kind === 'setup'">{{ t('privacy.flow.choosePassword') }}</p>
       <form class="pw" @submit.prevent="savePassword">
         <label class="rv-field sp">
-          <span class="rv-label">{{ passwords.length && flow.kind !== 'setup' ? 'New password' : 'Password' }}</span>
+          <span class="rv-label">{{ passwords.length && flow.kind !== 'setup' ? t('privacy.flow.newPassword') : t('common.password') }}</span>
           <input v-model="flow.password" class="rv-input" type="password" autocomplete="new-password" spellcheck="false" autofocus :disabled="flow.busy" />
         </label>
         <label class="rv-field sp">
-          <span class="rv-label">Password again</span>
+          <span class="rv-label">{{ t('privacy.flow.passwordAgain') }}</span>
           <input v-model="flow.repeat" class="rv-input" type="password" autocomplete="new-password" spellcheck="false" :disabled="flow.busy" />
         </label>
         <p v-if="pwProblem" class="rv-hint bad sp">{{ pwProblem }}</p>
@@ -461,9 +475,9 @@ function switchVerify(to: Flow['verifyWith']) {
     </template>
 
     <template v-else-if="flow.step === 'passkey'">
-      <p>Your browser now asks where to keep the passkey (this device, a phone, a password manager, a security key), then for a fingerprint, face or PIN. Some ask twice.</p>
+      <p>{{ t('privacy.flow.passkeyHow') }}</p>
       <label class="rv-field sp">
-        <span class="rv-label">Name</span>
+        <span class="rv-label">{{ t('common.name') }}</span>
         <input v-model="flow.name" class="rv-input" type="text" maxlength="40" spellcheck="false" :disabled="flow.busy" />
       </label>
       <div class="center sp">
@@ -472,39 +486,39 @@ function switchVerify(to: Flow['verifyWith']) {
     </template>
 
     <template v-else-if="flow.step === 'code'">
-      <p>Your recovery code. It unlocks pawbs when {{ flow.kind === 'setup' ? 'the password or passkey' : 'every other way' }} is lost: keep it somewhere safe and private (a password manager, on paper). It is shown only now.</p>
+      <p>{{ flow.kind === 'setup' ? t('privacy.flow.codeSetup') : t('privacy.flow.codeNew') }}</p>
       <p class="code rv-selectable sp">{{ flow.code }}</p>
       <div class="row sp wrap">
-        <button class="rv-btn rv-btn--sm" type="button" @click="copyCode"><Icon :name="codeCopied ? 'check' : 'copy'" />{{ codeCopied ? 'Copied' : 'Copy' }}</button>
-        <button class="rv-btn rv-btn--sm" type="button" @click="saveCode"><Icon name="download" />Save as a file</button>
+        <button class="rv-btn rv-btn--sm" type="button" @click="copyCode"><Icon :name="codeCopied ? 'check' : 'copy'" />{{ codeCopied ? t('privacy.flow.copied') : t('privacy.flow.copy') }}</button>
+        <button class="rv-btn rv-btn--sm" type="button" @click="saveCode"><Icon name="download" />{{ t('privacy.flow.saveFile') }}</button>
       </div>
       <label class="rv-setting sp">
-        <span>I’ve kept it somewhere safe</span>
+        <span>{{ t('privacy.flow.kept') }}</span>
         <input v-model="flow.saved" class="rv-switch" type="checkbox" :disabled="flow.busy" />
       </label>
       <label v-if="flow.kind === 'setup'" class="rv-setting">
-        <span>Also hide pawbs in the app switcher</span>
+        <span>{{ t('privacy.flow.alsoCover') }}</span>
         <input v-model="flow.cover" class="rv-switch" type="checkbox" :disabled="flow.busy" />
       </label>
     </template>
 
     <template v-else-if="flow.step === 'confirm'">
-      <p>Everything pawbs keeps on this device is stored readable again, and pawbs no longer locks.<template v-if="passkeys.length"> The passkeys stay in their authenticators: remove them there if you like.</template></p>
+      <p>{{ t('privacy.flow.offConfirm') }}<template v-if="passkeys.length">{{ ' ' }}{{ t('privacy.flow.offPasskeys') }}</template></p>
     </template>
 
     <p v-if="flow.error" class="rv-hint bad sp" role="alert">{{ flow.error }}</p>
 
     <template #footer>
       <span class="rv-spacer"></span>
-      <button class="rv-btn" type="button" :disabled="flow.busy" @click="close">Cancel</button>
+      <button class="rv-btn" type="button" :disabled="flow.busy" @click="close">{{ t('common.cancel') }}</button>
       <button v-if="flow.step === 'password'" class="rv-btn rv-btn--primary" type="button" :disabled="flow.busy || !!pwProblem || flow.password.length < 8 || flow.password !== flow.repeat" @click="savePassword">
-        {{ flow.busy ? 'Working…' : flow.kind === 'setup' ? 'Next' : 'Save' }}
+        {{ flow.busy ? t('privacy.flow.working') : flow.kind === 'setup' ? t('privacy.flow.next') : t('common.save') }}
       </button>
-      <button v-else-if="flow.step === 'passkey'" class="rv-btn rv-btn--primary" type="button" :disabled="flow.busy" @click="makePasskey">{{ flow.busy ? 'Waiting for the passkey…' : 'Create the passkey' }}</button>
+      <button v-else-if="flow.step === 'passkey'" class="rv-btn rv-btn--primary" type="button" :disabled="flow.busy" @click="makePasskey">{{ flow.busy ? t('lock.unlock.waitingPasskey') : t('privacy.flow.createPasskey') }}</button>
       <button v-else-if="flow.step === 'code'" class="rv-btn rv-btn--primary" type="button" :disabled="flow.busy || !flow.saved" @click="confirmCode">
-        {{ flow.busy ? 'Encrypting…' : flow.kind === 'setup' ? 'Turn on encryption' : 'Use the new code' }}
+        {{ flow.busy ? t('privacy.flow.encrypting') : flow.kind === 'setup' ? t('privacy.flow.turnOn') : t('privacy.flow.useNewCode') }}
       </button>
-      <button v-else-if="flow.step === 'confirm'" class="rv-btn rv-btn--danger-primary" type="button" :disabled="flow.busy" @click="turnOff">{{ flow.busy ? 'Decrypting…' : 'Turn off encryption' }}</button>
+      <button v-else-if="flow.step === 'confirm'" class="rv-btn rv-btn--danger-primary" type="button" :disabled="flow.busy" @click="turnOff">{{ flow.busy ? t('privacy.flow.decrypting') : t('privacy.flow.turnOff') }}</button>
     </template>
   </Dialog>
 </template>

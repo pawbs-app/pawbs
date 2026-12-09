@@ -9,6 +9,7 @@ import type { ArtistInfo } from '@/api/types'
 import { useSites } from '@/stores/sites'
 import { prettyTag } from '@/query/syntax'
 import { renderDText } from '@/utils/dtext'
+import { t } from '@/i18n'
 
 const props = withDefaults(defineProps<{ name: string; compact?: boolean }>(), { compact: false })
 const emit = defineEmits<{ navigate: [route: string] }>()
@@ -66,29 +67,29 @@ function onNotesClick(e: MouseEvent) {
 
 <template>
   <div class="artist" :class="{ compact }">
-    <p v-if="state === 'loading'" class="rv-hint">Looking up the artist…</p>
-    <p v-else-if="state === 'none'" class="rv-hint">No artist entry on the site for {{ prettyTag(name) }}.</p>
+    <p v-if="state === 'loading'" class="rv-hint">{{ t('viewer.artist.loading') }}</p>
+    <p v-else-if="state === 'none'" class="rv-hint">{{ t('viewer.artist.none', { name: prettyTag(name) }) }}</p>
     <p v-else-if="state === 'error'" class="rv-hint bad">{{ error }}</p>
     <template v-else-if="artist">
-      <p v-if="artist.otherNames.length" class="aka rv-hint">Also known as {{ artist.otherNames.map(prettyTag).join(', ') }}</p>
+      <p v-if="artist.otherNames.length" class="aka rv-hint">{{ t('viewer.artist.aka', { names: artist.otherNames.map(prettyTag).join(', ') }) }}</p>
       <ul v-if="active.length" class="links">
         <li v-for="u in active" :key="u.url">
           <a :href="u.url" target="_blank" rel="noopener noreferrer nofollow" :title="u.url"><Icon name="external" :size="10" />{{ label(u.url) }}</a>
         </li>
       </ul>
-      <p v-else class="rv-hint">No current links.</p>
+      <p v-else class="rv-hint">{{ t('viewer.artist.noLinks') }}</p>
       <template v-if="old.length">
-        <button class="rv-small-btn" type="button" @click="showOld = !showOld">{{ showOld ? 'Hide' : 'Show' }} {{ old.length }} old link{{ old.length === 1 ? '' : 's' }}</button>
+        <button class="rv-small-btn" type="button" @click="showOld = !showOld">{{ showOld ? t('viewer.artist.hideOld', { count: old.length }) : t('viewer.artist.showOld', { count: old.length }) }}</button>
         <ul v-if="showOld" class="links old">
           <li v-for="u in old" :key="u.url">
-            <a :href="u.url" target="_blank" rel="noopener noreferrer nofollow" :title="`${u.url} (no longer active)`"><Icon name="external" :size="10" />{{ label(u.url) }}</a>
+            <a :href="u.url" target="_blank" rel="noopener noreferrer nofollow" :title="t('viewer.artist.oldLink', { url: u.url })"><Icon name="external" :size="10" />{{ label(u.url) }}</a>
           </li>
         </ul>
       </template>
       <template v-if="notes">
         <!-- Above a search, the notes wait behind a button: the results come first. -->
         <div v-if="!compact || notesOpen" class="dtext notes" :class="{ clamp: !compact && !notesOpen }" @click="onNotesClick" v-html="notes"></div>
-        <button class="rv-small-btn" type="button" @click="notesOpen = !notesOpen">{{ notesOpen ? (compact ? 'Hide the notes' : 'Less') : compact ? 'Artist’s notes' : 'More' }}</button>
+        <button class="rv-small-btn" type="button" @click="notesOpen = !notesOpen">{{ notesOpen ? (compact ? t('viewer.artist.hideNotes') : t('viewer.text.less')) : compact ? t('viewer.artist.notes') : t('viewer.text.more') }}</button>
       </template>
     </template>
   </div>

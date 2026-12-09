@@ -8,6 +8,7 @@ import { useFollows } from '@/stores/follows'
 import { useSites } from '@/stores/sites'
 import { useUi } from '@/stores/ui'
 import { restoreToAccount, unfollowDropped } from '@/services/followSync'
+import { t } from '@/i18n'
 
 const follows = useFollows()
 const sites = useSites()
@@ -16,13 +17,12 @@ const dropped = computed(() => follows.list.filter((f) => f.removedOnAccount))
 const busy = ref(false)
 const open = ref(false)
 const confirming = ref(false)
-const n = (k: number) => `${k} followed tag${k === 1 ? '' : 's'}`
 
 async function addBack() {
   busy.value = true
   try {
     const k = await restoreToAccount()
-    ui.toast(`${n(k)} added back to the account`, { tone: 'ok' })
+    ui.toast(t('pages.dropped.addedBack', { count: k }), { tone: 'ok' })
   } catch (e) {
     ui.toast((e as Error).message, { tone: 'bad' })
   } finally {
@@ -32,7 +32,7 @@ async function addBack() {
 function unfollowHere() {
   const k = unfollowDropped()
   confirming.value = false
-  ui.toast(`${n(k)} unfollowed`, { tone: 'ok' })
+  ui.toast(t('pages.dropped.unfollowed', { count: k }), { tone: 'ok' })
 }
 </script>
 
@@ -40,23 +40,22 @@ function unfollowHere() {
   <div v-if="follows.sync.on && dropped.length" class="rv-notice rv-brackets" role="status">
     <Icon name="warning" />
     <div class="rv-notice-body">
-      <div class="rv-label">No longer on the account</div>
+      <div class="rv-label">{{ t('pages.dropped.title') }}</div>
       <p class="rv-selectable">
-        {{ n(dropped.length) }} synced with your {{ sites.active?.name }} account {{ dropped.length === 1 ? 'is' : 'are' }} no longer on it (removed on the site?). Syncing removes nothing by
-        itself: {{ dropped.length === 1 ? 'it is' : 'they are' }} still followed here.
+        {{ t('pages.dropped.text', { count: dropped.length, site: sites.active?.name ?? '' }) }}
       </p>
       <p v-if="open" class="tags rv-selectable">
         <code v-for="f in dropped" :key="f.tag">{{ f.tag }}</code>
       </p>
       <div v-if="!confirming" class="row wrap">
-        <button class="rv-btn rv-btn--sm" type="button" :disabled="busy" @click="addBack"><Icon name="plus" />{{ busy ? 'Adding…' : 'Add them back to the account' }}</button>
-        <button class="rv-btn rv-btn--sm" type="button" :disabled="busy" @click="confirming = true">Unfollow them here too…</button>
-        <button class="link-btn" type="button" @click="open = !open">{{ open ? 'Hide' : 'Which?' }}</button>
+        <button class="rv-btn rv-btn--sm" type="button" :disabled="busy" @click="addBack"><Icon name="plus" />{{ busy ? t('pages.dropped.adding') : t('pages.dropped.addBack') }}</button>
+        <button class="rv-btn rv-btn--sm" type="button" :disabled="busy" @click="confirming = true">{{ t('pages.dropped.unfollowAsk') }}</button>
+        <button class="link-btn" type="button" @click="open = !open">{{ open ? t('pages.dropped.hide') : t('pages.dropped.which') }}</button>
       </div>
       <div v-else class="row wrap">
-        <span>Unfollow {{ n(dropped.length) }} here?</span>
-        <button class="rv-btn rv-btn--sm rv-btn--danger-primary" type="button" @click="unfollowHere">Unfollow</button>
-        <button class="rv-btn rv-btn--sm" type="button" @click="confirming = false">Cancel</button>
+        <span>{{ t('pages.dropped.confirm', { count: dropped.length }) }}</span>
+        <button class="rv-btn rv-btn--sm rv-btn--danger-primary" type="button" @click="unfollowHere">{{ t('pages.dropped.unfollow') }}</button>
+        <button class="rv-btn rv-btn--sm" type="button" @click="confirming = false">{{ t('common.cancel') }}</button>
       </div>
     </div>
   </div>

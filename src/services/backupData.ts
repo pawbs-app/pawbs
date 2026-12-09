@@ -2,6 +2,7 @@
    back. Restoring replaces: each key of the data is written, and every stored key the data does not
    have is removed, in the same batch (a few of this browser's own are kept, KEPT_HERE). */
 import { allKeys, flush, freezeStorage, persistNow, readJson, removeKey, storageBackend, writeJson } from '@/stores/persist'
+import { t } from '@/i18n'
 
 export function collectData(): Record<string, unknown> {
   flush()
@@ -14,7 +15,7 @@ export function collectData(): Record<string, unknown> {
     rejects when it could not be stored. The page must reload afterwards: from here on nothing else is
     written, so that what its stores still hold cannot land over the new data. */
 export async function writeData(data: Record<string, unknown>): Promise<void> {
-  if (storageBackend() === 'unavailable') throw new Error('Storage is not available: reload pawbs.')
+  if (storageBackend() === 'unavailable') throw new Error(t('shell.storage.unavailable'))
   // Changes still waiting first: written after, they would replace what is stored here.
   flush()
   // What these keys hold now, to put back if the new data cannot be stored: the page then stays, and
@@ -33,7 +34,7 @@ export async function writeData(data: Record<string, unknown>): Promise<void> {
     written.add(k)
     if (!writeJson(k, v)) {
       undo()
-      throw new Error('This browser could not store the data.')
+      throw new Error(t('shell.backup.notStored'))
     }
   }
   // A replace, as the dialogs say: what the data does not have goes. Overlaid, a collection made

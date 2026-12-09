@@ -10,6 +10,7 @@ import Icon from './Icon.vue'
 import { clearAll, unlockStorage, vaultMeta } from '@/stores/persist'
 import { deriveKeys, hasMethod, openWithPasskey, openWithPassword, openWithRecoveryCode, PasskeyUnsupportedError, WrongSecretError, type VaultKeys } from '@/services/vault'
 import { onKeysFromOtherTab, shareKeys } from '@/services/lock'
+import { t } from '@/i18n'
 
 const emit = defineEmits<{ unlocked: [bad: number] }>()
 const meta = vaultMeta()
@@ -45,8 +46,8 @@ async function withMaster(get: () => Promise<Uint8Array<ArrayBuffer>>, kind: 'pa
     busy.value = ''
     const name = (e as Error)?.name
     if (e instanceof WrongSecretError || e instanceof PasskeyUnsupportedError) error.value = e.message
-    else if (name === 'NotAllowedError' || name === 'AbortError') error.value = 'The passkey was not used.'
-    else error.value = 'pawbs could not be unlocked: ' + ((e as Error)?.message || String(e))
+    else if (name === 'NotAllowedError' || name === 'AbortError') error.value = t('lock.unlock.passkeyNotUsed')
+    else error.value = t('lock.screen.failed', { error: (e as Error)?.message || String(e) })
     if (kind === 'secret') void nextTick(() => (recovering.value ? codeInput : pwInput).value?.select())
   }
 }
@@ -69,7 +70,12 @@ function toggleRecovery() {
   void nextTick(() => (recovering.value ? codeInput : pwInput).value?.focus())
 }
 
-const methods = computed(() => [hasPasskey && 'a passkey', hasPassword && 'the password', hasRecovery && 'the recovery code'].filter(Boolean).join(', '))
+const methods = computed(() => {
+  const ways = [hasPasskey && t('lock.screen.wayPasskey'), hasPassword && t('lock.screen.wayPassword'), hasRecovery && t('lock.screen.wayRecovery')].filter((w): w is string => !!w)
+  if (ways.length === 3) return t('lock.screen.ways3', { a: ways[0], b: ways[1], c: ways[2] })
+  if (ways.length === 2) return t('lock.screen.ways2', { a: ways[0], b: ways[1] })
+  return ways[0] ?? ''
+})
 let stop: (() => void) | undefined
 onMounted(() => {
   stop = onKeysFromOtherTab((k) => void open(k))
@@ -83,37 +89,37 @@ onBeforeUnmount(() => stop?.())
   <main class="lock">
     <div class="box rv-brackets">
       <div class="name"><PawMark framed class="mark" />pawbs</div>
-      <p class="rv-label lock-state"><Icon name="lock" />Locked</p>
+      <p class="rv-label lock-state"><Icon name="lock" />{{ t('lock.screen.locked') }}</p>
 
       <template v-if="!erasing">
         <button v-if="hasPasskey" ref="pawBtn" class="paw-btn" type="button" :disabled="!!busy" @click="unlockPasskey">
           <PawPrint class="print" :reading="busy === 'passkey'" />
-          <span class="rv-label">{{ busy === 'passkey' ? 'Waiting for the passkey…' : 'Unlock with a passkey' }}</span>
+          <span class="rv-label">{{ busy === 'passkey' ? t('lock.unlock.waitingPasskey') : t('lock.screen.unlockPasskey') }}</span>
         </button>
-        <div v-if="hasPasskey && (hasPassword || hasRecovery)" class="or"><span>or</span></div>
+        <div v-if="hasPasskey && (hasPassword || hasRecovery)" class="or"><span>{{ t('lock.screen.or') }}</span></div>
 
         <form v-if="hasPassword && !recovering" class="row" @submit.prevent="unlockPassword">
-          <input ref="pwInput" v-model="password" class="rv-input grow" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" :disabled="!!busy" />
-          <button class="rv-btn rv-btn--primary" type="submit" :disabled="!!busy || !password">{{ busy === 'secret' ? 'Unlocking…' : 'Unlock' }}</button>
+          <input ref="pwInput" v-model="password" class="rv-input grow" type="password" autocomplete="current-password" :placeholder="t('common.password')" :aria-label="t('common.password')" :disabled="!!busy" />
+          <button class="rv-btn rv-btn--primary" type="submit" :disabled="!!busy || !password">{{ busy === 'secret' ? t('lock.screen.unlocking') : t('lock.screen.unlock') }}</button>
         </form>
         <form v-if="recovering" class="row" @submit.prevent="unlockCode">
-          <input ref="codeInput" v-model="code" class="rv-input grow mono" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" aria-label="Recovery code" :disabled="!!busy" />
-          <button class="rv-btn rv-btn--primary" type="submit" :disabled="!!busy || !code.trim()">{{ busy === 'secret' ? 'Unlocking…' : 'Unlock' }}</button>
+          <input ref="codeInput" v-model="code" class="rv-input grow mono" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" :aria-label="t('lock.unlock.recoveryCode')" :disabled="!!busy" />
+          <button class="rv-btn rv-btn--primary" type="submit" :disabled="!!busy || !code.trim()">{{ busy === 'secret' ? t('lock.screen.unlocking') : t('lock.screen.unlock') }}</button>
         </form>
 
         <p v-if="error" class="rv-hint bad" role="alert">{{ error }}</p>
 
         <div class="links">
-          <button v-if="hasRecovery && (hasPassword || hasPasskey)" class="link-btn" type="button" @click="toggleRecovery">{{ recovering ? (hasPassword ? 'Use the password' : 'Hide the recovery code') : 'Use the recovery code' }}</button>
-          <button class="link-btn" type="button" @click="erasing = true">Can’t unlock?</button>
+          <button v-if="hasRecovery && (hasPassword || hasPasskey)" class="link-btn" type="button" @click="toggleRecovery">{{ recovering ? (hasPassword ? t('lock.unlock.usePassword') : t('lock.screen.hideRecovery')) : t('lock.unlock.useRecovery') }}</button>
+          <button class="link-btn" type="button" @click="erasing = true">{{ t('lock.screen.cantUnlock') }}</button>
         </div>
       </template>
 
       <template v-else>
-        <p class="rv-hint">pawbs opens with {{ methods }}. Without any of them, the data on this device cannot be opened by anyone: the only way on is to erase it (favourites, history, follows, settings, sign-ins) and start over.</p>
+        <p class="rv-hint">{{ t('lock.screen.eraseHint', { methods }) }}</p>
         <div class="row">
-          <button class="rv-btn rv-btn--danger" type="button" @click="erase"><Icon name="trash" />Erase and start over</button>
-          <button class="rv-btn" type="button" @click="erasing = false">Back</button>
+          <button class="rv-btn rv-btn--danger" type="button" @click="erase"><Icon name="trash" />{{ t('lock.screen.erase') }}</button>
+          <button class="rv-btn" type="button" @click="erasing = false">{{ t('common.back') }}</button>
         </div>
       </template>
     </div>

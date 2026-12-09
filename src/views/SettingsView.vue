@@ -51,6 +51,7 @@ import { canVibrate } from '@/services/haptics'
 import { canTurn } from '@/services/screenTurn'
 import { checkQuery } from '@/query/syntax'
 import { useInstall } from '@/composables/install'
+import { t, tr, T } from '@/i18n/settings'
 
 const route = useRoute()
 const router = useRouter()
@@ -72,12 +73,12 @@ const hiddenShown = ref(60)
 const confirmUnhideAll = ref(false)
 function unhideOne(h: HiddenPost) {
   hidden.unhide([h.i])
-  ui.toast(`#${h.i} shows again`, { action: { label: 'Undo', run: () => hidden.restore([h]) } })
+  ui.toast(t('settings.hidden.shown', { id: h.i }), { action: { label: t('common.undo'), run: () => hidden.restore([h]) } })
 }
 function unhideAll() {
   hidden.clear()
   confirmUnhideAll.value = false
-  ui.toast('Every hidden post shows again')
+  ui.toast(t('settings.hidden.allShown'))
 }
 const tagcache = useTagCache()
 const ui = useUi()
@@ -115,30 +116,30 @@ const { draft: filterDraft, commit: commitFilter } = draftOf(
 )
 
 // The static pages (site/pages.mjs), linked from About.
-const siteLinks = [
-  { href: '/features', label: 'Features' },
-  { href: '/install', label: 'Install' },
-  { href: '/faq', label: 'FAQ' },
-  { href: '/privacy', label: 'Privacy' },
-  { href: '/security', label: 'Security' },
-]
-const allSections = [
-  { key: 'sites', label: 'Sites & account', icon: 'user', sub: 'The sites you browse, signing in' },
-  { key: 'browsing', label: 'Browsing', icon: 'grid', sub: 'The grid, and what every search adds' },
-  { key: 'viewer', label: 'Gallery', icon: 'play', sub: 'Pictures and videos, full screen' },
-  { key: 'preloading', label: 'Preloading', icon: 'speed', sub: 'What loads ahead of you' },
-  { key: 'blacklist', label: 'Blacklist', icon: 'eye-off', sub: 'Tags kept out of sight, posts hidden' },
-  { key: 'saving', label: 'Saving', icon: 'download', sub: 'File names, and how files are saved' },
-  { key: 'privacy', label: 'Privacy', icon: 'lock', sub: 'Encryption, passkeys, auto-lock' },
-  { key: 'data', label: 'Data', icon: 'folder', sub: 'Storage, backup, moving to another device' },
-  { key: 'about', label: 'About', icon: 'info', sub: 'Version, help and the project' },
-]
-const sections = allSections.filter((s) => s.key !== 'saving' || DOWNLOADS)
-const section = computed(() => (sections.some((s) => s.key === route.params.section) ? (route.params.section as string) : 'sites'))
+const siteLinks = computed(() => [
+  { href: '/features', label: t('settings.about.features') },
+  { href: '/install', label: t('settings.about.installPage') },
+  { href: '/faq', label: t('settings.about.faq') },
+  { href: '/privacy', label: t('settings.about.privacy') },
+  { href: '/security', label: t('settings.about.security') },
+])
+const allSections = computed(() => [
+  { key: 'sites', label: t('settings.section.sites'), icon: 'user', sub: t('settings.section.sitesSub') },
+  { key: 'browsing', label: t('settings.section.browsing'), icon: 'grid', sub: t('settings.section.browsingSub') },
+  { key: 'viewer', label: t('settings.section.viewer'), icon: 'play', sub: t('settings.section.viewerSub') },
+  { key: 'preloading', label: t('settings.section.preloading'), icon: 'speed', sub: t('settings.section.preloadingSub') },
+  { key: 'blacklist', label: t('settings.section.blacklist'), icon: 'eye-off', sub: t('settings.section.blacklistSub') },
+  { key: 'saving', label: t('settings.section.saving'), icon: 'download', sub: t('settings.section.savingSub') },
+  { key: 'privacy', label: t('settings.section.privacy'), icon: 'lock', sub: t('settings.section.privacySub') },
+  { key: 'data', label: t('settings.section.data'), icon: 'folder', sub: t('settings.section.dataSub') },
+  { key: 'about', label: t('settings.section.about'), icon: 'info', sub: t('settings.section.aboutSub') },
+])
+const sections = computed(() => allSections.value.filter((s) => s.key !== 'saving' || DOWNLOADS))
+const section = computed(() => (sections.value.some((s) => s.key === route.params.section) ? (route.params.section as string) : 'sites'))
 /* The phone: Settings opens on its sections as a list (as a phone's own settings do), each one a page
    of its own with the title bar's back arrow, instead of a strip of tabs scrolled sideways. */
-const listed = computed(() => phone.value && !sections.some((s) => s.key === route.params.section))
-const sectionLabel = computed(() => sections.find((s) => s.key === section.value)?.label ?? '')
+const listed = computed(() => phone.value && !sections.value.some((s) => s.key === route.params.section))
+const sectionLabel = computed(() => sections.value.find((s) => s.key === section.value)?.label ?? '')
 
 // About › Key test: development builds only (the component is left out of the app otherwise).
 const KeyTest = import.meta.env.DEV ? defineAsyncComponent(() => import('@/components/KeyTest.vue')) : null
@@ -181,10 +182,10 @@ async function testSite() {
   try {
     const u = normalizeSiteUrl(e.url)
     const r = await probeSite(u)
-    let text = `Reached · ${r.ms} ms`
+    let text = t('settings.siteDialog.reached', { ms: r.ms })
     if (e.username && e.apiKey) {
       const user = await verifyAccount(u, e.username.trim(), e.apiKey.trim())
-      text += ` · account ${user?.name ?? e.username} accepted`
+      text = t('settings.siteDialog.reachedAccount', { ms: r.ms, name: user?.name ?? e.username })
     }
     testState.value = { ok: true, text }
   } catch (err) {
@@ -197,7 +198,7 @@ function saveSite() {
   const e = editing.value
   if (!e?.url) return
   if (!normalizeSiteUrl(e.url)) {
-    testState.value = { ok: false, text: 'This is not a site address: enter one like https://site.example' }
+    testState.value = { ok: false, text: t('settings.siteDialog.notAddress') }
     return
   }
   // An account entered or changed: an account signing in, whose blacklist is compared with pawbs's
@@ -212,9 +213,9 @@ function saveSite() {
   const accountRemoved = !e.isNew && !!e.id && sites.update(e.id, { url: e.url, name: e.name || undefined, username: e.username?.trim() ?? '', apiKey: e.apiKey?.trim() ?? '' })
   dropFeedCache()
   editing.value = null
-  if (accountRemoved) ui.toast('Site saved, without its account: the address changed. Enter the account again if it belongs there.', { ms: 9000 })
-  else if (keptAccount) ui.toast(`${known!.name} was already saved: its account is kept`, { tone: 'ok' })
-  else ui.toast('Site saved', { tone: 'ok' })
+  if (accountRemoved) ui.toast(t('settings.siteDialog.savedNoAccount'), { ms: 9000 })
+  else if (keptAccount) ui.toast(t('settings.siteDialog.alreadySaved', { site: known!.name }), { tone: 'ok' })
+  else ui.toast(t('settings.siteDialog.saved'), { tone: 'ok' })
   if (signedIn && !accountRemoved) {
     const at = normalizeSiteUrl(e.url)
     window.setTimeout(() => {
@@ -233,18 +234,18 @@ function removeSite() {
 }
 
 // ---------- preloading ----------
-const preloadModes: { key: PreloadMode; title: string; text: string }[] = [
-  { key: 'off', title: 'Off', text: 'Only what is on screen · least data · a wait at each post' },
-  { key: 'light', title: 'Light', text: 'The next post · little extra data · good on mobile data' },
-  { key: 'balanced', title: 'Balanced', text: 'Three ahead, one behind, the next video’s start · instant stepping on most connections' },
-  { key: 'aggressive', title: 'Aggressive', text: 'Six ahead, two behind · instant even when stepping fast · most data' },
-]
-const gridPreloadModes: { key: PreloadMode; title: string; text: string }[] = [
-  { key: 'off', title: 'Off', text: 'Thumbnails load as they come near, the next results when the end is close · least data' },
-  { key: 'light', title: 'Light', text: 'The next screen of thumbnails · little extra data' },
-  { key: 'balanced', title: 'Balanced', text: 'Three screens of thumbnails ahead, results about a page ahead · smooth at a normal pace' },
-  { key: 'aggressive', title: 'Aggressive', text: 'Six screens ahead, results about two pages ahead · uninterrupted even when scrolling fast · most data' },
-]
+const preloadModes = computed<{ key: PreloadMode; title: string; text: string }[]>(() => [
+  { key: 'off', title: t('settings.preload.off.title'), text: t('settings.preload.off.text') },
+  { key: 'light', title: t('settings.preload.light.title'), text: t('settings.preload.light.text') },
+  { key: 'balanced', title: t('settings.preload.balanced.title'), text: t('settings.preload.balanced.text') },
+  { key: 'aggressive', title: t('settings.preload.aggressive.title'), text: t('settings.preload.aggressive.text') },
+])
+const gridPreloadModes = computed<{ key: PreloadMode; title: string; text: string }[]>(() => [
+  { key: 'off', title: t('settings.preload.off.title'), text: t('settings.gridPreload.off.text') },
+  { key: 'light', title: t('settings.preload.light.title'), text: t('settings.gridPreload.light.text') },
+  { key: 'balanced', title: t('settings.preload.balanced.title'), text: t('settings.gridPreload.balanced.text') },
+  { key: 'aggressive', title: t('settings.preload.aggressive.title'), text: t('settings.gridPreload.aggressive.text') },
+])
 
 // The grid's layout: this device's (a phone held upright has its own, composables/layout).
 const layout = useLayout()
@@ -256,7 +257,7 @@ watch(
   () => (sites.hasAccount ? '' : (sites.active?.url ?? '')),
   (url) => {
     guestDefault.value = null
-    if (url) void siteGuestBlacklist(url).then((t) => (guestDefault.value = t))
+    if (url) void siteGuestBlacklist(url).then((text) => (guestDefault.value = text))
   },
   { immediate: true },
 )
@@ -265,7 +266,7 @@ function addGuestDefault() {
   if (!guestDefault.value) return
   const before = blacklist.text
   blacklist.text = mergeBlacklists(blacklist.text, guestDefault.value)
-  ui.toast('The site’s default rules added', { tone: 'ok', action: { label: 'Undo', run: () => (blacklist.text = before) } })
+  ui.toast(t('settings.blacklist.guestAdded'), { tone: 'ok', action: { label: t('common.undo'), run: () => (blacklist.text = before) } })
 }
 const blacklistRules = computed(() => blacklist.rules.length)
 const blacklistIssues = computed(() =>
@@ -296,7 +297,7 @@ const sample = computed(() =>
 )
 function resetCors() {
   forgetCors()
-  ui.toast('Saving will test each file host again')
+  ui.toast(t('settings.saving.tested'))
 }
 
 /** Where the site being edited, and the one in use, make and list API keys (e621 and e926). */
@@ -310,7 +311,7 @@ void readKept()
 /** Settings › Data › Kept: asks the browser (Firefox asks the person). */
 async function askKeep() {
   const ok = await keepData()
-  ui.toast(ok ? 'The browser will keep pawbs’ data' : 'The browser did not promise to keep it: a backup keeps it safe', ok ? { tone: 'ok' } : {})
+  ui.toast(ok ? t('settings.data.keepYes') : t('settings.data.keepNo'), ok ? { tone: 'ok' } : {})
 }
 const limited = storageBackend() === 'localstorage'
 /* Backups: one JSON file. Plain: { app, version, exportedAt, data }. Encrypted: the same header and
@@ -337,8 +338,8 @@ watch(
 const exportProblem = computed(() => {
   const e = exporting.value
   if (!e?.encrypt) return ''
-  if (e.password.length < 8) return 'Use at least 8 characters'
-  if (e.confirm !== e.password) return 'The two passwords differ'
+  if (e.password.length < 8) return t('settings.export.tooShort')
+  if (e.confirm !== e.password) return t('settings.export.differ')
   return ''
 })
 async function runExport() {
@@ -359,7 +360,7 @@ async function runExport() {
     saveJson({ ...head, encrypted }, `pawbs-backup-${day}.encrypted.json`)
     backupState.last = Date.now()
     exporting.value = null
-    ui.toast('Encrypted backup saved', { tone: 'ok' })
+    ui.toast(t('settings.export.saved'), { tone: 'ok' })
   } catch (err) {
     e.error = (err as Error).message
     e.busy = false
@@ -376,20 +377,20 @@ async function importAll(e: Event) {
   if (!file) return
   try {
     // (Before reading it: a file of gigabytes would take the tab's memory.)
-    if (file.size > 64 * 1024 * 1024) throw new Error('This file is too large to be a pawbs backup.')
+    if (file.size > 64 * 1024 * 1024) throw new Error(t('settings.restore.tooLarge'))
     const json = JSON.parse(await file.text())
-    if (json?.app !== 'NgGallery') throw new Error('This is not a pawbs backup.')
+    if (json?.app !== 'NgGallery') throw new Error(t('settings.restore.notBackup'))
     const day = typeof json.exportedAt === 'string' ? json.exportedAt.slice(0, 10) : ''
     if (isEncryptedBackup(json.encrypted)) {
-      if (!canEncrypt) throw new Error('This page cannot decrypt (it needs HTTPS).')
+      if (!canEncrypt) throw new Error(t('settings.restore.noHttps'))
       restoring.value = { name: file.name, day, file: json.encrypted, password: '', busy: false, error: '' }
       return
     }
-    if (!json.data || typeof json.data !== 'object' || Array.isArray(json.data)) throw new Error('This is not a pawbs backup.')
+    if (!json.data || typeof json.data !== 'object' || Array.isArray(json.data)) throw new Error(t('settings.restore.notBackup'))
     const data = json.data as Record<string, unknown>
     confirmRestore.value = { name: file.name, day, data, counts: summarize(data), busy: false }
   } catch (err) {
-    ui.toast(err instanceof SyntaxError ? 'This is not a pawbs backup.' : (err as Error).message, { tone: 'bad' })
+    ui.toast(err instanceof SyntaxError ? t('settings.restore.notBackup') : (err as Error).message, { tone: 'bad' })
   } finally {
     if (fileInput.value) fileInput.value.value = ''
   }
@@ -401,12 +402,12 @@ async function runRestore() {
   r.error = ''
   try {
     const data = await decryptBackup(r.file, r.password)
-    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('This backup is empty.')
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error(t('settings.restore.empty'))
     // Opened: what it holds is shown, as for a plain backup, and replaces nothing before a yes.
     confirmRestore.value = { name: r.name, day: r.day, data: data as Record<string, unknown>, counts: summarize(data as Record<string, unknown>), busy: false }
     restoring.value = null
   } catch (err) {
-    r.error = err instanceof WrongPasswordError ? 'Wrong password, or the file was changed after it was saved.' : (err as Error).message
+    r.error = err instanceof WrongPasswordError ? t('settings.decrypt.wrong') : (err as Error).message
     r.busy = false
   }
 }
@@ -418,12 +419,12 @@ async function runPlainRestore() {
     await restore(r.data)
   } catch {
     r.busy = false
-    ui.toast('This browser could not store the backup', { tone: 'bad' })
+    ui.toast(t('settings.restore.cannotStore'), { tone: 'bad' })
   }
 }
 async function restore(data: Record<string, unknown>) {
   await writeData(data)
-  ui.toast('Backup restored: reloading', { tone: 'ok' })
+  ui.toast(t('settings.restore.done'), { tone: 'ok' })
   setTimeout(() => location.reload(), 600)
 }
 /* Transfers to another device go through this server's relay (deploy/sync.js). A static host
@@ -465,9 +466,9 @@ onBeforeUnmount(() => {
 /** Clears the viewing history, with a way back (as on the History page). */
 function clearHistory() {
   const keep = [...history.items]
-  if (!keep.length) return void ui.toast('The viewing history is already empty')
+  if (!keep.length) return void ui.toast(t('settings.cleanUp.historyEmpty'))
   history.clear()
-  ui.toast('Viewing history cleared', { action: { label: 'Undo', run: () => (history.items = keep) } })
+  ui.toast(t('settings.cleanUp.historyCleared'), { action: { label: t('common.undo'), run: () => (history.items = keep) } })
 }
 const confirmWipe = ref(false)
 async function wipe() {
@@ -478,38 +479,38 @@ function clearTagCache() {
   for (const k of allKeys()) if (k.startsWith('tags:')) removeKey(k)
   tagcache.clear() // or the copy in memory would be written back at its next save
   bytes.value = storageBytes()
-  ui.toast('Tag categories will be looked up again')
+  ui.toast(t('settings.cleanUp.tagsCleared'))
 }
 function resetSettings() {
   const before = { ...settings.s }
   settings.reset()
-  ui.toast('Settings back to their defaults', { action: { label: 'Undo', run: () => (settings.s = before) } })
+  ui.toast(t('settings.cleanUp.settingsReset'), { action: { label: t('common.undo'), run: () => (settings.s = before) } })
 }
 void DEFAULT_SETTINGS
 </script>
 
 <template>
   <div v-if="listed" class="sec-list">
-    <div class="page-head"><h1>// Settings</h1></div>
+    <div class="page-head"><h1>// {{ t('common.settings') }}</h1></div>
     <HeldNotice class="held-notice" />
     <BlacklistNotice class="held-notice" />
     <InstallNotice v-if="installPrompt.suggest.value" class="held-notice" />
     <RouterLink v-for="s in sections" :key="s.key" :to="`/settings/${s.key}`" class="sec-row">
       <Icon :name="s.icon" :size="18" />
       <span class="grow"><span class="name">{{ s.label }}</span><span class="sub">{{ s.sub }}</span></span>
-      <span v-if="s.key === 'blacklist' && blacklist.conflict" class="rv-dot rv-dot--warn" title="Your account’s blacklist differs"></span>
+      <span v-if="s.key === 'blacklist' && blacklist.conflict" class="rv-dot rv-dot--warn" :title="t('settings.section.conflict')"></span>
       <Icon name="chevron-right" :size="14" />
     </RouterLink>
   </div>
   <div v-else class="settings">
     <div v-if="phone" class="page-head sec-head"><h1>// {{ sectionLabel }}</h1></div>
     <nav ref="nav" class="rv-nav">
-      <div class="head"><span class="rv-label">Settings</span></div>
+      <div class="head"><span class="rv-label">{{ t('common.settings') }}</span></div>
       <button v-for="s in sections" :key="s.key" type="button" :class="{ 'is-on': section === s.key }" @click="go(s.key)">
-        {{ s.label }}<span v-if="s.key === 'blacklist' && blacklist.conflict" class="rv-dot rv-dot--warn nav-dot" title="Your account’s blacklist differs"></span>
+        {{ s.label }}<span v-if="s.key === 'blacklist' && blacklist.conflict" class="rv-dot rv-dot--warn nav-dot" :title="t('settings.section.conflict')"></span>
       </button>
       <span class="grow"></span>
-      <div class="status"><span class="rv-dot" :class="sites.hasAccount ? 'rv-dot--ok' : ''"></span>{{ sites.active?.name ?? 'No site' }}</div>
+      <div class="status"><span class="rv-dot" :class="sites.hasAccount ? 'rv-dot--ok' : ''"></span>{{ sites.active?.name ?? t('settings.section.noSite') }}</div>
     </nav>
 
     <div class="content">
@@ -522,312 +523,313 @@ void DEFAULT_SETTINGS
       <template v-if="section === 'sites'">
         <section class="block">
           <div class="block-head">
-            <h2 class="rv-heading rv-label">Sites</h2>
-            <button class="rv-btn rv-btn--sm" type="button" @click="newSite"><Icon name="plus" />Add site</button>
+            <h2 class="rv-heading rv-label">{{ t('settings.sites.title') }}</h2>
+            <button class="rv-btn rv-btn--sm" type="button" @click="newSite"><Icon name="plus" />{{ t('settings.sites.addSite') }}</button>
           </div>
           <div class="rows">
             <div v-for="s in sites.sites" :key="s.id" class="r">
-              <button class="main" type="button" :title="s.id === sites.active?.id ? 'In use' : 'Use this site'" @click="sites.select(s.id); dropFeedCache()">
+              <button class="main" type="button" :title="s.id === sites.active?.id ? t('settings.sites.inUse') : t('settings.sites.use')" @click="sites.select(s.id); dropFeedCache()">
                 <span class="rv-dot" :class="s.id === sites.active?.id ? 'rv-dot--ok' : 'rv-dot--off'"></span>
                 <span class="grow">
                   <span class="caps">{{ s.name }}</span>
-                  <span class="sub"> · {{ s.url }} · {{ s.username ? s.username : 'guest' }}</span>
+                  <span class="sub"> · {{ s.url }} · {{ s.username ? s.username : t('settings.sites.guest') }}</span>
                 </span>
               </button>
-              <button class="rv-icon-btn" type="button" title="Edit" @click="editSite(s)"><Icon name="edit" /></button>
-              <button class="rv-icon-btn" type="button" title="Remove" @click="confirmRemove = s"><Icon name="trash" /></button>
+              <button class="rv-icon-btn" type="button" :title="t('common.edit')" @click="editSite(s)"><Icon name="edit" /></button>
+              <button class="rv-icon-btn" type="button" :title="t('common.remove')" @click="confirmRemove = s"><Icon name="trash" /></button>
             </div>
           </div>
-          <p class="rv-hint sp">Favourites, follows, history and searches are kept per site; e621 and e926 share theirs (recent searches aside).</p>
+          <p class="rv-hint sp">{{ t('settings.sites.shared') }}</p>
         </section>
 
         <section class="block">
-          <h2 class="rv-heading rv-label">Account on {{ sites.active?.name }}</h2>
+          <h2 class="rv-heading rv-label">{{ t('settings.account.title', { site: sites.active?.name ?? '' }) }}</h2>
           <template v-if="sites.hasAccount">
             <label class="rv-setting">
-              <span>Also save favourites to the account <span class="faint">(adds and removes them on the site too)</span></span>
+              <span>{{ t('settings.account.syncFavorites') }} <span class="faint">{{ t('settings.account.syncFavoritesHint') }}</span></span>
               <input v-model="S.syncRemoteFavorites" class="rv-switch" type="checkbox" />
             </label>
             <label class="rv-setting">
-              <span>Send the account with every request <span class="faint">(shows your votes and hidden posts; one extra round trip per new search)</span></span>
+              <span>{{ t('settings.account.sendAlways') }} <span class="faint">{{ t('settings.account.sendAlwaysHint') }}</span></span>
               <input v-model="S.sendAccountAlways" class="rv-switch" type="checkbox" />
             </label>
             <label class="rv-setting">
-              <span>Vote up what you save to favourites <span class="faint">(on the account; a vote is never taken back by it)</span></span>
+              <span>{{ t('settings.account.upvote') }} <span class="faint">{{ t('settings.account.upvoteHint') }}</span></span>
               <input v-model="S.upvoteOnFavorite" class="rv-switch" type="checkbox" />
             </label>
             <div class="row sp">
-              <RouterLink class="rv-btn rv-btn--sm" to="/settings/blacklist"><Icon name="eye-off" />Blacklist with the account…</RouterLink>
-              <RouterLink class="rv-btn rv-btn--sm" to="/favorites"><Icon name="bookmark" />Import favourites…</RouterLink>
+              <RouterLink class="rv-btn rv-btn--sm" to="/settings/blacklist"><Icon name="eye-off" />{{ t('settings.account.blacklist') }}</RouterLink>
+              <RouterLink class="rv-btn rv-btn--sm" to="/favorites"><Icon name="bookmark" />{{ t('settings.account.importFavorites') }}</RouterLink>
             </div>
             <!-- Revoking: the site lists its keys with when and where each was last used. -->
             <p v-if="activeKeys" class="rv-hint sp key-hint">
-              The account’s API keys, when each was last used, and Delete (which signs pawbs out at once):
-              <a class="link-btn" :href="activeKeys.list" target="_blank" rel="noopener">API keys on {{ activeKeys.site }}</a>.
+              <T :m="tr('settings.account.keys')">
+                <template #link><a class="link-btn" :href="activeKeys.list" target="_blank" rel="noopener">{{ t('settings.account.keysLink', { site: activeKeys.site }) }}</a></template>
+              </T>
             </p>
           </template>
-          <p v-else class="rv-hint">Browsing works as a guest. Add a user name and API key (Edit above) to vote, keep favourites in the account and use its blacklist.</p>
+          <p v-else class="rv-hint">{{ t('settings.account.guest') }}</p>
         </section>
       </template>
 
       <!-- Browsing -->
       <template v-else-if="section === 'browsing'">
         <section class="block">
-          <h2 class="rv-heading rv-label">Grid</h2>
+          <h2 class="rv-heading rv-label">{{ t('settings.browsing.title') }}</h2>
           <div class="rv-setting">
-            <span>Layout</span>
+            <span>{{ t('grid.layout.label') }}</span>
             <Segmented
               v-model="layout"
               :options="[
-                { value: 'justified', label: 'Rows' },
-                { value: 'masonry', label: 'Columns' },
-                { value: 'grid', label: 'Grid' },
+                { value: 'justified', label: t('grid.layout.rows') },
+                { value: 'masonry', label: t('grid.layout.columns') },
+                { value: 'grid', label: t('grid.layout.grid') },
               ]"
             />
           </div>
           <label class="rv-setting">
-            <span>Thumbnail size</span>
-            <span class="row"><input v-model.number="S.thumbSize" class="rv-slider w120" type="range" min="120" max="420" step="10" /><span class="val tabular">{{ S.thumbSize }} px</span></span>
+            <span>{{ t('grid.size') }}</span>
+            <span class="row"><input v-model.number="S.thumbSize" class="rv-slider w120" type="range" min="120" max="420" step="10" /><span class="val tabular">{{ t('settings.browsing.px', { n: S.thumbSize }) }}</span></span>
           </label>
           <div class="rv-setting" :class="{ 'is-disabled': layout !== 'grid' }">
-            <span>Grid squares show</span>
+            <span>{{ t('settings.browsing.gridFit') }}</span>
             <Segmented
               v-model="S.gridFit"
               :options="[
-                { value: 'contain', label: 'Whole picture' },
-                { value: 'cover', label: 'Filled' },
+                { value: 'contain', label: t('settings.browsing.gridFitContain') },
+                { value: 'cover', label: t('settings.browsing.gridFitCover') },
               ]"
             />
           </div>
           <label class="rv-setting">
-            <span>Score and favourites on thumbnails <span class="faint">(on hover; always shown on touch screens)</span></span>
+            <span>{{ t('settings.browsing.thumbStats') }} <span class="faint">{{ t('settings.browsing.thumbStatsHint') }}</span></span>
             <input v-model="S.showThumbStats" class="rv-switch" type="checkbox" />
           </label>
           <div class="rv-setting">
-            <span>Posts already seen <span class="faint">(opened in the gallery: in searches, Following, Popular and similar pictures; Hide leaves out those seen before the list was opened)</span></span>
+            <span>{{ t('settings.browsing.seen') }} <span class="faint">{{ t('settings.browsing.seenHint') }}</span></span>
             <Segmented
               v-model="S.seenPosts"
               :options="[
-                { value: 'show', label: 'Show' },
-                { value: 'dim', label: 'Dim' },
-                { value: 'hide', label: 'Hide' },
+                { value: 'show', label: t('settings.browsing.seenShow') },
+                { value: 'dim', label: t('settings.browsing.seenDim') },
+                { value: 'hide', label: t('settings.browsing.seenHide') },
               ]"
             />
           </div>
           <label class="rv-setting">
-            <span>Trending and rising tags on Home</span>
+            <span>{{ t('settings.browsing.homeTrends') }}</span>
             <input v-model="S.homeTrends" class="rv-switch" type="checkbox" />
           </label>
           <label v-if="canBadge" class="rv-setting">
-            <span>New posts of followed tags on the app’s icon <span class="faint">(the installed app; counted while it is open)</span></span>
+            <span>{{ t('settings.browsing.appBadge') }} <span class="faint">{{ t('settings.browsing.appBadgeHint') }}</span></span>
             <input v-model="S.appBadge" class="rv-switch" type="checkbox" />
           </label>
           <label class="rv-setting">
-            <span>Start loading a post when its thumbnail is hovered</span>
+            <span>{{ t('settings.browsing.hoverPreload') }}</span>
             <input v-model="S.hoverPreload" class="rv-switch" type="checkbox" />
           </label>
           <label class="rv-setting">
-            <span>Scrub videos by moving the mouse across their thumbnail <span class="faint">(left edge: start, right edge: end; the video loads while hovered)</span></span>
+            <span>{{ t('settings.browsing.hoverScrub') }} <span class="faint">{{ t('settings.browsing.hoverScrubHint') }}</span></span>
             <input v-model="S.hoverScrub" class="rv-switch" type="checkbox" />
           </label>
           <label v-if="canAppFullscreen" class="rv-setting">
-            <span>Full screen <span class="faint">(no system bar above the app, on this device only: for a bar the browser paints grey whatever the app asks. It starts at the first tap or key; Back and Esc still go back and close, and full screen returns at the next tap)</span></span>
+            <span>{{ t('settings.browsing.fullscreen') }} <span class="faint">{{ t('settings.browsing.fullscreenHint') }}</span></span>
             <input v-model="appFullscreen" class="rv-switch" type="checkbox" />
           </label>
           <label class="rv-setting">
-            <span>Interface effects <span class="faint">(boxes unfold, brackets lock on, pictures zoom out of their thumbnails, titles decode; nothing moves when the system asks for reduced motion)</span></span>
+            <span>{{ t('settings.browsing.fx') }} <span class="faint">{{ t('settings.browsing.fxHint') }}</span></span>
             <input v-model="S.fx" class="rv-switch" type="checkbox" />
           </label>
         </section>
         <section class="block">
-          <h2 class="rv-heading rv-label">Results</h2>
+          <h2 class="rv-heading rv-label">{{ t('settings.results.title') }}</h2>
           <label class="rv-setting">
-            <span>Posts per page <span class="faint">(searches sorted by date page by cursor and start with 40 for a quicker first screen)</span></span>
+            <span>{{ t('settings.results.pageSize') }} <span class="faint">{{ t('settings.results.pageSizeHint') }}</span></span>
             <select v-model.number="S.pageSize" class="rv-select w120">
               <option v-for="n in [40, 75, 100, 150, 200, 320]" :key="n" :value="n">{{ n }}</option>
             </select>
           </label>
           <label class="rv-setting">
-            <span>Block Flash <span class="faint">(browsers no longer play it; a search for type:swf still shows it)</span></span>
+            <span>{{ t('settings.results.blockFlash') }} <span class="faint">{{ t('settings.results.blockFlashHint') }}</span></span>
             <input v-model="S.blockFlash" class="rv-switch" type="checkbox" />
           </label>
           <label class="rv-field sp">
-            <span class="rv-label">Added to every search</span>
-            <input v-model="filterDraft" class="rv-input" type="text" placeholder="e.g. -comic -rating:e" spellcheck="false" autocomplete="off" @change="commitFilter" />
+            <span class="rv-label">{{ t('settings.results.filter') }}</span>
+            <input v-model="filterDraft" class="rv-input" type="text" :placeholder="t('settings.results.filterPlaceholder', { example: '-comic -rating:e' })" spellcheck="false" autocomplete="off" @change="commitFilter" />
           </label>
-          <p class="rv-hint">Terms here join every search and the Following stream. A sort in the search itself wins.</p>
+          <p class="rv-hint">{{ t('settings.results.filterHint') }}</p>
         </section>
       </template>
 
       <!-- Viewer -->
       <template v-else-if="section === 'viewer'">
         <section class="block">
-          <h2 class="rv-heading rv-label">Pictures</h2>
+          <h2 class="rv-heading rv-label">{{ t('settings.pictures.title') }}</h2>
           <div class="rv-setting">
-            <span>Image quality <span class="faint">(Auto: the sample when it is sharp enough for the screen, the original when not)</span></span>
+            <span>{{ t('settings.pictures.quality') }} <span class="faint">{{ t('settings.pictures.qualityHint') }}</span></span>
             <Segmented
               v-model="S.imageQuality"
               :options="[
-                { value: 'auto', label: 'Auto' },
-                { value: 'sample', label: 'Sample' },
-                { value: 'original', label: 'Original' },
+                { value: 'auto', label: t('settings.pictures.qualityAuto') },
+                { value: 'sample', label: t('settings.pictures.qualitySample') },
+                { value: 'original', label: t('settings.pictures.qualityOriginal') },
               ]"
             />
           </div>
           <label class="rv-setting">
-            <span>Show notes over pictures</span>
+            <span>{{ t('settings.pictures.notes') }}</span>
             <input v-model="S.showNotes" class="rv-switch" type="checkbox" />
           </label>
           <div class="rv-setting">
-            <span>Mouse wheel over the picture</span>
+            <span>{{ t('settings.pictures.wheel') }}</span>
             <Segmented
               v-model="S.wheelAction"
               :options="[
-                { value: 'none', label: 'Nothing', title: 'The wheel does nothing (it scrolls a zoomed picture)' },
-                { value: 'navigate', label: 'Next / prev', title: 'Down: next post, up: previous post' },
-                { value: 'zoom', label: 'Zoom', title: 'Zoom in and out around the pointer' },
+                { value: 'none', label: t('settings.pictures.wheelNone'), title: t('settings.pictures.wheelNoneTitle') },
+                { value: 'navigate', label: t('settings.pictures.wheelNavigate'), title: t('settings.pictures.wheelNavigateTitle') },
+                { value: 'zoom', label: t('settings.pictures.wheelZoom'), title: t('settings.pictures.wheelZoomTitle') },
               ]"
-              label="Mouse wheel over the picture"
+              :label="t('settings.pictures.wheel')"
             />
           </div>
           <label class="rv-setting">
-            <span>Hide the controls after</span>
+            <span>{{ t('settings.pictures.idle') }}</span>
             <select v-model.number="S.idleDelay" class="rv-select w120">
-              <option :value="1500">1.5 s</option>
-              <option :value="2500">2.5 s</option>
-              <option :value="4000">4 s</option>
-              <option :value="8000">8 s</option>
-              <option :value="600000">Never</option>
+              <option :value="1500">{{ t('settings.pictures.seconds', { n: 1.5 }) }}</option>
+              <option :value="2500">{{ t('settings.pictures.seconds', { n: 2.5 }) }}</option>
+              <option :value="4000">{{ t('settings.pictures.seconds', { n: 4 }) }}</option>
+              <option :value="8000">{{ t('settings.pictures.seconds', { n: 8 }) }}</option>
+              <option :value="600000">{{ t('settings.pictures.never') }}</option>
             </select>
           </label>
           <label class="rv-setting">
-            <span>Hide the mouse pointer with the controls <span class="faint">(everywhere in the gallery, its sides too)</span></span>
+            <span>{{ t('settings.pictures.hideCursor') }} <span class="faint">{{ t('settings.pictures.hideCursorHint') }}</span></span>
             <input v-model="S.hideCursor" class="rv-switch" type="checkbox" />
           </label>
           <label class="rv-setting">
-            <span>Share button in the bar on phones <span class="faint">(Share… stays in a post’s long-press menu)</span></span>
+            <span>{{ t('settings.pictures.share') }} <span class="faint">{{ t('settings.pictures.shareHint') }}</span></span>
             <input v-model="S.galleryShare" class="rv-switch" type="checkbox" />
           </label>
           <label class="rv-setting">
-            <span>Slideshow: each picture stays <span class="faint">(P in the gallery, or its slideshow button; a video plays to its end)</span></span>
+            <span>{{ t('settings.pictures.slideshow') }} <span class="faint">{{ t('settings.pictures.slideshowHint') }}</span></span>
             <select v-model.number="S.slideshowSeconds" class="rv-select w120">
-              <option :value="3">3 s</option>
-              <option :value="4">4 s</option>
-              <option :value="6">6 s</option>
-              <option :value="8">8 s</option>
-              <option :value="12">12 s</option>
-              <option :value="20">20 s</option>
-              <option :value="30">30 s</option>
+              <option :value="3">{{ t('settings.pictures.seconds', { n: 3 }) }}</option>
+              <option :value="4">{{ t('settings.pictures.seconds', { n: 4 }) }}</option>
+              <option :value="6">{{ t('settings.pictures.seconds', { n: 6 }) }}</option>
+              <option :value="8">{{ t('settings.pictures.seconds', { n: 8 }) }}</option>
+              <option :value="12">{{ t('settings.pictures.seconds', { n: 12 }) }}</option>
+              <option :value="20">{{ t('settings.pictures.seconds', { n: 20 }) }}</option>
+              <option :value="30">{{ t('settings.pictures.seconds', { n: 30 }) }}</option>
             </select>
           </label>
         </section>
         <section class="block">
-          <h2 class="rv-heading rv-label">Videos</h2>
+          <h2 class="rv-heading rv-label">{{ t('settings.videos.title') }}</h2>
           <div class="rv-setting">
-            <span>Quality <span class="faint">(Auto: the rendition closest to the window’s height)</span></span>
+            <span>{{ t('settings.videos.quality') }} <span class="faint">{{ t('settings.videos.qualityHint') }}</span></span>
             <Segmented
               v-model="S.videoQuality"
               :options="[
-                { value: 'auto', label: 'Auto' },
+                { value: 'auto', label: t('settings.videos.qualityAuto') },
                 { value: '480p', label: '480p' },
                 { value: '720p', label: '720p' },
-                { value: 'original', label: 'Original' },
+                { value: 'original', label: t('settings.videos.qualityOriginal') },
               ]"
             />
           </div>
           <label class="rv-setting">
-            <span>Play automatically</span>
+            <span>{{ t('settings.videos.autoplay') }}</span>
             <input v-model="S.autoplay" class="rv-switch" type="checkbox" />
           </label>
           <label class="rv-setting">
-            <span>Start muted</span>
+            <span>{{ t('settings.videos.muted') }}</span>
             <input v-model="S.startMuted" class="rv-switch" type="checkbox" />
           </label>
           <label class="rv-setting">
-            <span>Loop</span>
+            <span>{{ t('settings.videos.loop') }}</span>
             <input v-model="S.loopVideos" class="rv-switch" type="checkbox" />
           </label>
           <label class="rv-setting">
-            <span>A-B loop <span class="faint">(A, or its button: mark a start, then an end, and that part plays over; A again clears it)</span></span>
+            <span>{{ t('settings.videos.abLoop') }} <span class="faint">{{ t('settings.videos.abLoopHint') }}</span></span>
             <input v-model="S.abLoop" class="rv-switch" type="checkbox" />
           </label>
           <label class="rv-setting">
-            <span>Numpad 0 / Numpad . jump by <span class="faint">(Shift: six times as far)</span></span>
+            <span>{{ t('settings.videos.seekStep') }} <span class="faint">{{ t('settings.videos.seekStepHint') }}</span></span>
             <select v-model.number="S.seekStep" class="rv-select w120">
-              <option v-for="n in [1, 2, 3, 5, 10, 15, 30]" :key="n" :value="n">{{ n }} s</option>
+              <option v-for="n in [1, 2, 3, 5, 10, 15, 30]" :key="n" :value="n">{{ t('settings.pictures.seconds', { n }) }}</option>
             </select>
           </label>
           <label class="rv-setting">
-            <span>Cast button on videos <span class="faint">(the browser’s own, shown when a cast device is on the network)</span></span>
+            <span>{{ t('settings.videos.cast') }} <span class="faint">{{ t('settings.videos.castHint') }}</span></span>
             <input v-model="S.castButton" class="rv-switch" type="checkbox" />
           </label>
           <label v-if="canTurn" class="rv-setting">
-            <span>Turn the screen for videos in full screen <span class="faint">(a wide video turns the phone sideways, an upright one keeps it upright)</span></span>
+            <span>{{ t('settings.videos.turn') }} <span class="faint">{{ t('settings.videos.turnHint') }}</span></span>
             <input v-model="S.videoTurn" class="rv-switch" type="checkbox" />
           </label>
         </section>
         <section class="block">
-          <h2 class="rv-heading rv-label">Touch</h2>
+          <h2 class="rv-heading rv-label">{{ t('settings.touch.title') }}</h2>
           <div class="rv-setting">
-            <span>Double tap on a picture <span class="faint">(Nothing: a single tap answers at once; pinch still zooms)</span></span>
+            <span>{{ t('settings.touch.doubleTap') }} <span class="faint">{{ t('settings.touch.doubleTapHint') }}</span></span>
             <Segmented
               v-model="S.doubleTap"
               :options="[
-                { value: 'zoom', label: 'Zoom' },
-                { value: 'favorite', label: 'Save', title: 'Save to favourites (never removes one)' },
-                { value: 'vote', label: 'Vote up', title: 'Vote up, with an account (never takes a vote back)' },
-                { value: 'none', label: 'Nothing' },
+                { value: 'zoom', label: t('settings.touch.doubleTapZoom') },
+                { value: 'favorite', label: t('settings.touch.doubleTapSave'), title: t('settings.touch.doubleTapSaveTitle') },
+                { value: 'vote', label: t('settings.touch.doubleTapVote'), title: t('settings.touch.doubleTapVoteTitle') },
+                { value: 'none', label: t('settings.touch.doubleTapNone') },
               ]"
-              label="Double tap on a picture"
+              :label="t('settings.touch.doubleTap')"
             />
           </div>
           <div class="rv-setting">
-            <span>Double tap on a video</span>
+            <span>{{ t('settings.touch.doubleTapVideo') }}</span>
             <Segmented
               v-model="S.doubleTapVideo"
               :options="[
-                { value: 'seek', label: 'Seek and play', title: 'The sides seek back and forward, the middle plays or pauses' },
-                { value: 'same', label: 'As a picture' },
+                { value: 'seek', label: t('settings.touch.doubleTapVideoSeek'), title: t('settings.touch.doubleTapVideoSeekTitle') },
+                { value: 'same', label: t('settings.touch.doubleTapVideoSame') },
               ]"
-              label="Double tap on a video"
+              :label="t('settings.touch.doubleTapVideo')"
             />
           </div>
           <div class="rv-setting">
-            <span>Hand <span class="faint">(on phones, the gallery’s buttons and the feed’s sit on its side)</span></span>
+            <span>{{ t('settings.touch.hand') }} <span class="faint">{{ t('settings.touch.handHint') }}</span></span>
             <Segmented
               v-model="S.hand"
               :options="[
-                { value: 'left', label: 'Left' },
-                { value: 'right', label: 'Right' },
+                { value: 'left', label: t('settings.touch.handLeft') },
+                { value: 'right', label: t('settings.touch.handRight') },
               ]"
-              label="Hand"
+              :label="t('settings.touch.hand')"
             />
           </div>
           <label class="rv-setting">
-            <span>Swipe sideways to step <span class="faint">(off: Previous and Next in the bar)</span></span>
+            <span>{{ t('settings.touch.swipeStep') }} <span class="faint">{{ t('settings.touch.swipeStepHint') }}</span></span>
             <input v-model="S.swipeStep" class="rv-switch" type="checkbox" />
           </label>
           <label class="rv-setting">
-            <span>Swipe down to close</span>
+            <span>{{ t('settings.touch.swipeClose') }}</span>
             <input v-model="S.swipeClose" class="rv-switch" type="checkbox" />
           </label>
           <label class="rv-setting">
-            <span>Hold a video to play it at 2× <span class="faint">(until the finger lifts)</span></span>
+            <span>{{ t('settings.touch.holdFast') }} <span class="faint">{{ t('settings.touch.holdFastHint') }}</span></span>
             <input v-model="S.holdFast" class="rv-switch" type="checkbox" />
           </label>
           <div class="rv-setting">
-            <span>Long press on a picture</span>
+            <span>{{ t('settings.touch.longPress') }}</span>
             <Segmented
               v-model="S.longPress"
               :options="[
-                { value: 'menu', label: 'Post’s menu', title: 'Favourites, share, links, the original file, sets…' },
-                { value: 'browser', label: 'Browser’s menu', title: 'The browser’s own image menu' },
+                { value: 'menu', label: t('settings.touch.longPressMenu'), title: t('settings.touch.longPressMenuTitle') },
+                { value: 'browser', label: t('settings.touch.longPressBrowser'), title: t('settings.touch.longPressBrowserTitle') },
               ]"
-              label="Long press on a picture"
+              :label="t('settings.touch.longPress')"
             />
           </div>
           <label v-if="canVibrate" class="rv-setting">
-            <span>Vibrate <span class="faint">(briefly, when a double tap, a long press or a held video acts)</span></span>
+            <span>{{ t('settings.touch.vibrate') }} <span class="faint">{{ t('settings.touch.vibrateHint') }}</span></span>
             <input v-model="S.vibrate" class="rv-switch" type="checkbox" />
           </label>
         </section>
@@ -836,8 +838,8 @@ void DEFAULT_SETTINGS
       <!-- Preloading -->
       <template v-else-if="section === 'preloading'">
         <section class="block">
-          <h2 class="rv-heading rv-label">In the gallery</h2>
-          <p class="rv-hint">While you look at a post, the next ones are fetched and decoded so stepping is instant. The direction you browse in gets the lead; data saver and slow connections scale it down, and so do slow answers measured on the way.</p>
+          <h2 class="rv-heading rv-label">{{ t('settings.preload.title') }}</h2>
+          <p class="rv-hint">{{ t('settings.preload.hint') }}</p>
           <div class="cards">
             <label v-for="m in preloadModes" :key="m.key" class="rv-card" :class="{ 'is-on': S.preloadMode === m.key }">
               <input v-model="S.preloadMode" class="sr-only" type="radio" name="preload" :value="m.key" />
@@ -847,8 +849,8 @@ void DEFAULT_SETTINGS
           </div>
         </section>
         <section class="block">
-          <h2 class="rv-heading rv-label">While scrolling results</h2>
-          <p class="rv-hint">Once the thumbnails on screen have loaded, the ones of the next screens are fetched and decoded, and the next results asked for early, so they are there when you scroll down. The gallery’s preloading goes first; data saver and slow connections scale this down too.</p>
+          <h2 class="rv-heading rv-label">{{ t('settings.gridPreload.title') }}</h2>
+          <p class="rv-hint">{{ t('settings.gridPreload.hint') }}</p>
           <div class="cards">
             <label v-for="m in gridPreloadModes" :key="m.key" class="rv-card" :class="{ 'is-on': S.gridPreload === m.key }">
               <input v-model="S.gridPreload" class="sr-only" type="radio" name="grid-preload" :value="m.key" />
@@ -856,7 +858,7 @@ void DEFAULT_SETTINGS
               <span>{{ m.text }}</span>
             </label>
           </div>
-          <p class="readout sp">Connection // {{ describeConnection() }}</p>
+          <p class="readout sp">{{ t('settings.gridPreload.connection') }} // {{ describeConnection() }}</p>
         </section>
       </template>
 
@@ -864,49 +866,64 @@ void DEFAULT_SETTINGS
       <template v-else-if="section === 'blacklist'">
         <section class="block">
           <div class="block-head">
-            <h2 class="rv-heading rv-label">Blacklist</h2>
-            <label class="row caps"><input v-model="blacklist.enabled" class="rv-switch" type="checkbox" /> On</label>
+            <h2 class="rv-heading rv-label">{{ t('settings.blacklist.title') }}</h2>
+            <label class="row caps"><input v-model="blacklist.enabled" class="rv-switch" type="checkbox" /> {{ t('settings.blacklist.on') }}</label>
           </div>
-          <p class="rv-hint">One rule per line, in the search language. A post is hidden when every term of a line matches: <code>tag</code>, <code>-tag</code> (unless), <code>~a ~b</code> (any), <code>tag*</code>, <code>rating:e</code>, <code>type:swf</code>, <code>score:&lt;0</code>. Lines starting with # are notes.</p>
-          <textarea v-model="blacklistDraft" class="rv-input bl" spellcheck="false" aria-label="Blacklist rules, one per line" placeholder="gore&#10;rating:e -solo&#10;score:<-5" @change="commitBlacklist"></textarea>
-          <p class="readout"><b>{{ blacklistRules }}</b> rules</p>
+          <p class="rv-hint">
+            <T :m="tr('settings.blacklist.hint')">
+              <template #tag><code>tag</code></template>
+              <template #not><code>-tag</code></template>
+              <template #any><code>~a ~b</code></template>
+              <template #wild><code>tag*</code></template>
+              <template #rating><code>rating:e</code></template>
+              <template #type><code>type:swf</code></template>
+              <template #score><code>score:&lt;0</code></template>
+            </T>
+          </p>
+          <textarea v-model="blacklistDraft" class="rv-input bl" spellcheck="false" :aria-label="t('settings.blacklist.rulesLabel')" placeholder="gore&#10;rating:e -solo&#10;score:<-5" @change="commitBlacklist"></textarea>
+          <p class="readout">
+            <T :m="tr('settings.blacklist.rules')" :p="{ count: blacklistRules }"><template #n><b>{{ blacklistRules }}</b></template></T>
+          </p>
           <p v-for="(m, i) in blacklistIssues" :key="i" class="rv-hint bad">{{ m }}</p>
           <div class="rv-setting">
-            <span>Blacklisted posts</span>
+            <span>{{ t('settings.blacklist.mode') }}</span>
             <Segmented
               v-model="S.blacklistMode"
               :options="[
-                { value: 'hide', label: 'Hidden' },
-                { value: 'mask', label: 'Masked' },
+                { value: 'hide', label: t('settings.blacklist.modeHide') },
+                { value: 'mask', label: t('settings.blacklist.modeMask') },
               ]"
             />
           </div>
           <label v-if="S.blacklistMode === 'mask'" class="rv-setting">
-            <span>Skip them in the gallery <span class="faint">(the grid still shows them masked)</span></span>
+            <span>{{ t('settings.blacklist.skip') }} <span class="faint">{{ t('settings.blacklist.skipHint') }}</span></span>
             <input v-model="S.skipBlacklisted" class="rv-switch" type="checkbox" />
           </label>
           <label class="rv-setting">
-            <span>Show what you search for <span class="faint">(a line whose tags are all in the search is set aside on its results)</span></span>
+            <span>{{ t('settings.blacklist.searched') }} <span class="faint">{{ t('settings.blacklist.searchedHint') }}</span></span>
             <input v-model="S.blacklistSearched" class="rv-switch" type="checkbox" />
           </label>
           <div v-if="blacklist.off.size" class="row sp wrap">
-            <span class="rv-hint">{{ blacklist.off.size }} {{ blacklist.off.size === 1 ? 'line is' : 'lines are' }} switched off until pawbs is closed: {{ [...blacklist.off].join(', ') }}.</span>
-            <button class="rv-btn rv-btn--sm" type="button" @click="blacklist.allOn()">All back on</button>
+            <span class="rv-hint">{{ t('settings.blacklist.off', { count: blacklist.off.size, lines: [...blacklist.off].join(', ') }) }}</span>
+            <button class="rv-btn rv-btn--sm" type="button" @click="blacklist.allOn()">{{ t('settings.blacklist.allOn') }}</button>
           </div>
           <BlacklistSync v-if="sites.hasAccount" />
           <div v-else-if="guestMissing.length" class="row sp wrap">
-            <button class="rv-btn rv-btn--sm" type="button" :title="guestMissing.join('\n')" @click="addGuestDefault"><Icon name="eye-off" />Add the site’s default rules ({{ guestMissing.length }})</button>
-            <span class="rv-hint">What {{ sites.active?.name }} hides from visitors without an account; nothing of yours is removed.</span>
+            <button class="rv-btn rv-btn--sm" type="button" :title="guestMissing.join('\n')" @click="addGuestDefault"><Icon name="eye-off" />{{ t('settings.blacklist.addGuest', { count: guestMissing.length }) }}</button>
+            <span class="rv-hint">{{ t('settings.blacklist.guestHint', { site: sites.active?.name ?? '' }) }}</span>
           </div>
         </section>
         <section class="block">
           <div class="block-head">
-            <h2 class="rv-heading rv-label">Not interested</h2>
-            <span class="readout"><b>{{ hidden.count }}</b> post{{ hidden.count === 1 ? '' : 's' }}</span>
+            <h2 class="rv-heading rv-label">{{ t('settings.hidden.title') }}</h2>
+            <span class="readout"><T :m="tr('settings.hidden.count')" :p="{ count: hidden.count }"><template #n><b>{{ hidden.count }}</b></template></T></span>
           </div>
-          <p class="rv-hint">Posts put away one by one (a post's menu › Not interested) stay out of searches, feeds and the gallery on {{ sites.dataScope !== sites.scope ? 'e621 and e926' : (sites.active?.name ?? 'this site') }}. Your favourites and collections still show them. Click one to bring it back.</p>
+          <p class="rv-hint">
+            {{ sites.dataScope !== sites.scope ? t('settings.hidden.hintBoth') : sites.active ? t('settings.hidden.hintSite', { site: sites.active.name }) : t('settings.hidden.hintThisSite') }}
+            {{ t('settings.hidden.hintMore') }}
+          </p>
           <div v-if="hidden.count" class="hid">
-            <button v-for="h in hidden.list.slice(0, hiddenShown)" :key="h.i" class="hid-item" type="button" data-press="off" :title="`#${h.i}: show it again`" @click="unhideOne(h)">
+            <button v-for="h in hidden.list.slice(0, hiddenShown)" :key="h.i" class="hid-item" type="button" data-press="off" :title="t('settings.hidden.showAgain', { id: h.i })" @click="unhideOne(h)">
               <!-- (On e926, a thumbnail only for a post known to be safe: the list is shared with e621.) -->
               <img v-if="h.p && sites.shows(h.r)" :src="h.p" alt="" loading="lazy" decoding="async" />
               <span class="hid-id tabular">#{{ h.i }}</span>
@@ -914,12 +931,12 @@ void DEFAULT_SETTINGS
             </button>
           </div>
           <div v-if="hidden.count" class="row sp wrap">
-            <button v-if="hidden.count > hiddenShown" class="rv-btn rv-btn--sm" type="button" @click="hiddenShown += 120">Show more ({{ hidden.count - hiddenShown }})</button>
-            <button v-if="!confirmUnhideAll" class="rv-btn rv-btn--sm" type="button" @click="confirmUnhideAll = true"><Icon name="eye" />Show them all again…</button>
+            <button v-if="hidden.count > hiddenShown" class="rv-btn rv-btn--sm" type="button" @click="hiddenShown += 120">{{ t('settings.hidden.more', { count: hidden.count - hiddenShown }) }}</button>
+            <button v-if="!confirmUnhideAll" class="rv-btn rv-btn--sm" type="button" @click="confirmUnhideAll = true"><Icon name="eye" />{{ t('settings.hidden.showAll') }}</button>
             <template v-else>
-              <span class="rv-hint">Bring back all {{ hidden.count }}?</span>
-              <button class="rv-btn rv-btn--sm rv-btn--danger-primary" type="button" @click="unhideAll">Yes, show them all</button>
-              <button class="rv-btn rv-btn--sm" type="button" @click="confirmUnhideAll = false">Cancel</button>
+              <span class="rv-hint">{{ t('settings.hidden.confirm', { count: hidden.count }) }}</span>
+              <button class="rv-btn rv-btn--sm rv-btn--danger-primary" type="button" @click="unhideAll">{{ t('settings.hidden.confirmYes') }}</button>
+              <button class="rv-btn rv-btn--sm" type="button" @click="confirmUnhideAll = false">{{ t('common.cancel') }}</button>
             </template>
           </div>
         </section>
@@ -928,24 +945,24 @@ void DEFAULT_SETTINGS
       <!-- Saving -->
       <template v-else-if="section === 'saving'">
         <section class="block">
-          <h2 class="rv-heading rv-label">File names</h2>
+          <h2 class="rv-heading rv-label">{{ t('settings.saving.title') }}</h2>
           <label class="rv-field">
-            <span class="rv-label">Pattern</span>
+            <span class="rv-label">{{ t('settings.saving.pattern') }}</span>
             <input v-model="S.filenamePattern" class="rv-input" type="text" spellcheck="false" />
           </label>
           <div class="row wrap sp">
-            <button v-for="t in patternTokens" :key="t" class="chip" type="button" @click="S.filenamePattern = S.filenamePattern.replace(/\.\{ext\}$/, '') + (S.filenamePattern.endsWith('}') || S.filenamePattern.endsWith('-') ? '' : '-') + t + (t === '{ext}' ? '' : '.{ext}')">
-              <span class="t">{{ t }}</span>
+            <button v-for="tok in patternTokens" :key="tok" class="chip" type="button" @click="S.filenamePattern = S.filenamePattern.replace(/\.\{ext\}$/, '') + (S.filenamePattern.endsWith('}') || S.filenamePattern.endsWith('-') ? '' : '-') + tok + (tok === '{ext}' ? '' : '.{ext}')">
+              <span class="t">{{ tok }}</span>
             </button>
           </div>
-          <p class="readout sp">Example // <b>{{ sample }}</b></p>
+          <p class="readout sp">{{ t('settings.saving.example') }} // <b>{{ sample }}</b></p>
         </section>
         <section class="block">
-          <h2 class="rv-heading rv-label">How files are saved</h2>
+          <h2 class="rv-heading rv-label">{{ t('settings.saving.how') }}</h2>
           <p class="rv-hint">
-            pawbs has no server: files come straight from the site’s file host. When that host allows pages to read its files, Download saves the file under the name above, and many posts become a ZIP or go into a folder you pick. When it does not, the original opens in a new tab to save from there (or right-click the picture › Save as), and many posts become a link list for a download manager. Each host is tested once and remembered.
+            {{ t('settings.saving.hint') }}
           </p>
-          <div class="row sp"><button class="rv-btn rv-btn--sm" type="button" @click="resetCors"><Icon name="retry" />Test file hosts again</button></div>
+          <div class="row sp"><button class="rv-btn rv-btn--sm" type="button" @click="resetCors"><Icon name="retry" />{{ t('settings.saving.testAgain') }}</button></div>
         </section>
       </template>
 
@@ -957,31 +974,31 @@ void DEFAULT_SETTINGS
 
       <template v-else-if="section === 'data'">
         <section class="block">
-          <h2 class="rv-heading rv-label">Stored in this browser</h2>
+          <h2 class="rv-heading rv-label">{{ t('settings.data.title') }}</h2>
           <dl class="rv-dl">
-            <dt>Favourites</dt>
+            <dt>{{ t('settings.data.favorites') }}</dt>
             <dd class="tabular">{{ favorites.count }}</dd>
-            <dt>Viewed</dt>
+            <dt>{{ t('settings.data.viewed') }}</dt>
             <dd class="tabular">{{ history.items.length }}</dd>
-            <dt>Followed tags and searches</dt>
+            <dt>{{ t('settings.data.follows') }}</dt>
             <dd class="tabular">{{ follows.list.length }}</dd>
-            <dt>Saved pools</dt>
+            <dt>{{ t('settings.data.pools') }}</dt>
             <dd class="tabular">{{ poolLibrary.count }}</dd>
-            <dt>Saved sets</dt>
+            <dt>{{ t('settings.data.sets') }}</dt>
             <dd class="tabular">{{ setLibrary.count }}</dd>
-            <dt>Collections</dt>
+            <dt>{{ t('settings.data.collections') }}</dt>
             <dd class="tabular">{{ collections.count }}</dd>
-            <dt>Storage used</dt>
+            <dt>{{ t('settings.data.used') }}</dt>
             <dd v-if="nothingKept()" class="bad">{{ storageProblem() }}</dd>
-            <dd v-else class="tabular">{{ formatBytes(bytes) }} <span v-if="limited" class="faint">of ≈5 MB</span></dd>
+            <dd v-else class="tabular">{{ formatBytes(bytes) }} <span v-if="limited" class="faint">{{ t('settings.data.ofLimit') }}</span></dd>
             <template v-if="kept !== null">
-              <dt>Kept by the browser</dt>
+              <dt>{{ t('settings.data.kept') }}</dt>
               <dd>
-                <template v-if="kept">Yes, not cleared to free space</template>
+                <template v-if="kept">{{ t('settings.data.keptYes') }}</template>
                 <template v-else>
-                  Not promised: it may be cleared to free space.
-                  <button v-if="asksPerson()" class="link-btn" type="button" @click="askKeep">Ask to keep it</button>
-                  <span v-else class="faint">Installing pawbs usually makes the browser keep it.</span>
+                  {{ t('settings.data.keptNo') }}
+                  <button v-if="asksPerson()" class="link-btn" type="button" @click="askKeep">{{ t('settings.data.askKeep') }}</button>
+                  <span v-else class="faint">{{ t('settings.data.installKeeps') }}</span>
                 </template>
               </dd>
             </template>
@@ -991,45 +1008,42 @@ void DEFAULT_SETTINGS
             <span v-for="i in 20" :key="i" :class="{ on: i <= Math.round((bytes / 5e6) * 20) }"></span>
           </div>
           <p class="rv-hint sp">
-            Kept in this browser only. A browser set to delete site data when it closes (LibreWolf is, by default) erases it each time, unless this site is in its cookies and
-            site data exceptions.
+            {{ t('settings.data.hint') }}
           </p>
         </section>
         <section class="block">
-          <h2 class="rv-heading rv-label">Backup</h2>
+          <h2 class="rv-heading rv-label">{{ t('settings.backup.title') }}</h2>
           <p class="rv-hint">
-            Everything (sites, accounts, favourites, collections, searches, follows, saved pools and sets, settings) in one JSON file. It holds your API keys: encrypt it with a password, or keep
-            it private.
+            {{ t('settings.backup.hint') }}
           </p>
-          <p class="rv-hint sp">Last backup: {{ backupState.last ? relativeTime(backupState.last) : 'none from this browser' }}</p>
+          <p class="rv-hint sp">{{ backupState.last ? t('settings.backup.last', { when: relativeTime(backupState.last) }) : t('settings.backup.lastNone') }}</p>
           <div class="row sp wrap">
-            <button class="rv-btn rv-btn--sm" type="button" @click="openExport"><Icon name="download" />Export backup…</button>
-            <button class="rv-btn rv-btn--sm" type="button" @click="fileInput?.click()"><Icon name="folder" />Restore backup…</button>
+            <button class="rv-btn rv-btn--sm" type="button" @click="openExport"><Icon name="download" />{{ t('settings.backup.export') }}</button>
+            <button class="rv-btn rv-btn--sm" type="button" @click="fileInput?.click()"><Icon name="folder" />{{ t('settings.backup.restore') }}</button>
             <input ref="fileInput" class="sr-only" type="file" accept="application/json,.json" tabindex="-1" aria-hidden="true" @change="importAll" />
           </div>
         </section>
         <section v-if="relayShown" class="block">
-          <h2 class="rv-heading rv-label">Transfer to another device</h2>
+          <h2 class="rv-heading rv-label">{{ t('settings.transfer.title') }}</h2>
           <p class="rv-hint">
-            The same data, straight to another phone, tablet or computer: this one shows a QR code (or an 8-digit code, if asked) for 5 minutes, the other scans it. Encrypted on this
-            device; the server only holds the encrypted data until it is received, once.
+            {{ t('settings.transfer.hint') }}
           </p>
           <!-- Until the relay first answers: the pole holds the controls' place. -->
-          <div v-if="!relay" class="relay-wait sp"><LoadingPole label="Checking the transfer service" /></div>
+          <div v-if="!relay" class="relay-wait sp"><LoadingPole :label="t('settings.transfer.checking')" /></div>
           <RelayNotice :state="relay" :checking="relayChecking" class="relay-notice" @retry="checkTransfer" />
           <div v-if="relay" class="row sp wrap">
-            <button class="rv-btn rv-btn--sm" type="button" :disabled="!relayReady" @click="sending = true"><Icon name="transfer" />Send to another device…</button>
-            <RouterLink class="rv-btn rv-btn--sm" to="/receive"><Icon name="camera" />Receive from another device…</RouterLink>
+            <button class="rv-btn rv-btn--sm" type="button" :disabled="!relayReady" @click="sending = true"><Icon name="transfer" />{{ t('settings.transfer.send') }}</button>
+            <RouterLink class="rv-btn rv-btn--sm" to="/receive"><Icon name="camera" />{{ t('settings.transfer.receive') }}</RouterLink>
           </div>
         </section>
         <section class="block">
-          <h2 class="rv-heading rv-label">Clean up</h2>
+          <h2 class="rv-heading rv-label">{{ t('settings.cleanUp.title') }}</h2>
           <div class="row wrap">
-            <button class="rv-btn rv-btn--sm" type="button" @click="clearHistory">Clear viewing history</button>
-            <button class="rv-btn rv-btn--sm" type="button" @click="searches.clearRecent(); bytes = storageBytes()">Clear recent searches</button>
-            <button class="rv-btn rv-btn--sm" type="button" @click="clearTagCache">Clear tag categories</button>
-            <button class="rv-btn rv-btn--sm" type="button" @click="resetSettings">Reset settings</button>
-            <button class="rv-btn rv-btn--sm rv-btn--danger" type="button" @click="confirmWipe = true"><Icon name="trash" />Erase everything…</button>
+            <button class="rv-btn rv-btn--sm" type="button" @click="clearHistory">{{ t('settings.cleanUp.history') }}</button>
+            <button class="rv-btn rv-btn--sm" type="button" @click="searches.clearRecent(); bytes = storageBytes()">{{ t('settings.cleanUp.searches') }}</button>
+            <button class="rv-btn rv-btn--sm" type="button" @click="clearTagCache">{{ t('settings.cleanUp.tags') }}</button>
+            <button class="rv-btn rv-btn--sm" type="button" @click="resetSettings">{{ t('settings.cleanUp.settings') }}</button>
+            <button class="rv-btn rv-btn--sm rv-btn--danger" type="button" @click="confirmWipe = true"><Icon name="trash" />{{ t('settings.cleanUp.erase') }}</button>
           </div>
         </section>
       </template>
@@ -1039,97 +1053,100 @@ void DEFAULT_SETTINGS
         <section class="block">
           <h2 class="rv-heading rv-label">pawbs</h2>
           <dl class="rv-dl">
-            <dt>Version</dt>
+            <dt>{{ t('settings.about.version') }}</dt>
             <dd class="tabular">{{ APP_VERSION }}</dd>
             <template v-if="BUILD_REF">
-              <dt>Build</dt>
+              <dt>{{ t('settings.about.build') }}</dt>
               <dd class="tabular rv-selectable">{{ BUILD_REF }}</dd>
             </template>
             <template v-if="BETA">
-              <dt>Beta</dt>
-              <dd>Changes are tried here before they reach <a class="link-btn" href="https://pawbs.app" target="_blank" rel="noopener">pawbs.app</a>. Your settings and favourites here are separate from pawbs.app's: a backup (Data) copies them over.</dd>
+              <dt>{{ t('settings.about.beta') }}</dt>
+              <dd>
+                <T :m="tr('settings.about.betaText')"><template #link><a class="link-btn" href="https://pawbs.app" target="_blank" rel="noopener">pawbs.app</a></template></T>
+              </dd>
             </template>
-            <dt>Installed</dt>
-            <dd>{{ installed ? 'Yes, as an app' : 'No, in a browser tab' }}</dd>
-            <dt>Offline</dt>
-            <dd>The app opens without a connection; posts need the site.</dd>
-            <dt>Contact</dt>
+            <dt>{{ t('settings.about.installed') }}</dt>
+            <dd>{{ installed ? t('settings.about.installedYes') : t('settings.about.installedNo') }}</dd>
+            <dt>{{ t('settings.about.offline') }}</dt>
+            <dd>{{ t('settings.about.offlineText') }}</dd>
+            <dt>{{ t('settings.about.contact') }}</dt>
             <dd><a class="link-btn rv-selectable" href="mailto:contact@pawbs.app">contact@pawbs.app</a></dd>
-            <dt>Source</dt>
+            <dt>{{ t('settings.about.source') }}</dt>
             <dd><a class="link-btn rv-selectable" href="https://github.com/pawbs-app/pawbs" target="_blank" rel="noopener">github.com/pawbs-app/pawbs</a></dd>
             <component :is="KeyTest" v-if="KeyTest" />
           </dl>
           <div class="row sp wrap">
-            <button v-if="canInstall" class="rv-btn rv-btn--sm rv-btn--primary" type="button" @click="install"><Icon name="install" />Install app</button>
-            <RouterLink class="rv-btn rv-btn--sm" to="/settings/privacy?disguise=1"><Icon name="lock" />Install in disguise…</RouterLink>
-            <button class="rv-btn rv-btn--sm" type="button" @click="ui.shortcutsOpen = true"><Icon name="key" />Keyboard shortcuts</button>
+            <button v-if="canInstall" class="rv-btn rv-btn--sm rv-btn--primary" type="button" @click="install"><Icon name="install" />{{ t('settings.about.install') }}</button>
+            <RouterLink class="rv-btn rv-btn--sm" to="/settings/privacy?disguise=1"><Icon name="lock" />{{ t('settings.about.disguise') }}</RouterLink>
+            <button class="rv-btn rv-btn--sm" type="button" @click="ui.shortcutsOpen = true"><Icon name="key" />{{ t('settings.about.shortcuts') }}</button>
           </div>
           <!-- The static pages (site/pages.mjs), in a new tab: the installed app stays where it is. -->
           <div class="row sp wrap">
             <a v-for="l in siteLinks" :key="l.href" class="rv-btn rv-btn--sm" :href="l.href" target="_blank" rel="noopener"><Icon name="external" />{{ l.label }}</a>
           </div>
-          <p class="rv-hint sp">An independent, open-source project (GNU AGPL-3.0), not affiliated with e621 or e926. No tracking, no account of its own. It talks only to the sites you add, straight from this browser; transfers between your devices go through this server, encrypted end to end. Typeface: Azeret Mono, SIL Open Font License.</p>
+          <p class="rv-hint sp">{{ t('settings.about.project') }}</p>
         </section>
       </template>
     </div>
 
     <SendDialog v-if="sending" @close="sending = false" />
 
-    <Dialog v-if="editing" :title="editing.isNew ? 'Add site' : `Edit // ${editing.name}`" @close="editing = null">
+    <Dialog v-if="editing" :title="editing.isNew ? t('settings.siteDialog.addTitle') : t('settings.siteDialog.editTitle', { name: editing.name ?? '' })" @close="editing = null">
       <div class="grid2">
         <label class="rv-field wide">
-          <span class="rv-label">Address</span>
+          <span class="rv-label">{{ t('settings.siteDialog.address') }}</span>
           <input v-model="editing.url" class="rv-input" type="text" inputmode="url" placeholder="site.example" autocapitalize="off" spellcheck="false" autofocus />
         </label>
         <label class="rv-field">
-          <span class="rv-label">Name</span>
-          <input v-model="editing.name" class="rv-input" type="text" placeholder="From the address" />
+          <span class="rv-label">{{ t('common.name') }}</span>
+          <input v-model="editing.name" class="rv-input" type="text" :placeholder="t('settings.siteDialog.namePlaceholder')" />
         </label>
         <span></span>
         <label class="rv-field">
-          <span class="rv-label">User name</span>
-          <input v-model="editing.username" class="rv-input" type="text" placeholder="Optional" autocomplete="username" autocapitalize="off" spellcheck="false" />
+          <span class="rv-label">{{ t('settings.siteDialog.user') }}</span>
+          <input v-model="editing.username" class="rv-input" type="text" :placeholder="t('settings.siteDialog.optional')" autocomplete="username" autocapitalize="off" spellcheck="false" />
         </label>
         <label class="rv-field">
-          <span class="rv-label">API key</span>
-          <input v-model="editing.apiKey" class="rv-input" type="password" placeholder="Optional" autocomplete="off" spellcheck="false" />
+          <span class="rv-label">{{ t('settings.siteDialog.apiKey') }}</span>
+          <input v-model="editing.apiKey" class="rv-input" type="password" :placeholder="t('settings.siteDialog.optional')" autocomplete="off" spellcheck="false" />
         </label>
       </div>
       <p v-if="editKeys" class="rv-hint key-hint">
-        Not your password: an API key. <a class="link-btn" :href="editKeys.create" target="_blank" rel="noopener">Create one on {{ editKeys.site }}</a>, name it “pawbs” and keep an expiry. It stays in
-        this browser and goes only to {{ editKeys.site }}, in an Authorization header.
+        <T :m="tr('settings.siteDialog.keyHint')" :p="{ site: editKeys.site }">
+          <template #link><a class="link-btn" :href="editKeys.create" target="_blank" rel="noopener">{{ t('settings.siteDialog.createKey', { site: editKeys.site }) }}</a></template>
+        </T>
       </p>
-      <p v-else class="rv-hint">The API key is kept in this browser’s storage and sent only to this site, in an Authorization header.</p>
+      <p v-else class="rv-hint">{{ t('settings.siteDialog.keyHintPlain') }}</p>
       <p v-if="testState" class="rv-hint" :class="testState.ok ? 'ok' : 'bad'" :role="testState.ok ? 'status' : 'alert'">{{ testState.text }}</p>
       <template #footer>
-        <button class="rv-btn" type="button" :disabled="testing || !editing.url" @click="testSite"><Icon name="retry" />{{ testing ? 'Testing…' : 'Test' }}</button>
+        <button class="rv-btn" type="button" :disabled="testing || !editing.url" @click="testSite"><Icon name="retry" />{{ testing ? t('settings.siteDialog.testing') : t('settings.siteDialog.test') }}</button>
         <span class="rv-spacer"></span>
-        <button class="rv-btn" type="button" @click="editing = null">Cancel</button>
-        <button class="rv-btn rv-btn--primary" type="button" :disabled="!editing.url" @click="saveSite">Save</button>
+        <button class="rv-btn" type="button" @click="editing = null">{{ t('common.cancel') }}</button>
+        <button class="rv-btn rv-btn--primary" type="button" :disabled="!editing.url" @click="saveSite">{{ t('common.save') }}</button>
       </template>
     </Dialog>
 
-    <Dialog v-if="confirmRemove" title="Remove site" @close="confirmRemove = null">
-      <p>Remove {{ confirmRemove.name }} ({{ confirmRemove.url }})? Its favourites, follows and history stay stored and come back if you add the same address again.</p>
+    <Dialog v-if="confirmRemove" :title="t('settings.removeSite.title')" @close="confirmRemove = null">
+      <p>{{ t('settings.removeSite.text', { name: confirmRemove.name, url: confirmRemove.url }) }}</p>
       <template #footer>
         <span class="rv-spacer"></span>
-        <button class="rv-btn" type="button" @click="confirmRemove = null">Cancel</button>
-        <button class="rv-btn rv-btn--danger-primary" type="button" @click="removeSite">Remove</button>
+        <button class="rv-btn" type="button" @click="confirmRemove = null">{{ t('common.cancel') }}</button>
+        <button class="rv-btn rv-btn--danger-primary" type="button" @click="removeSite">{{ t('common.remove') }}</button>
       </template>
     </Dialog>
 
-    <Dialog v-if="exporting" title="Export backup" @close="exporting && !exporting.busy && (exporting = null)">
+    <Dialog v-if="exporting" :title="t('settings.export.title')" @close="exporting && !exporting.busy && (exporting = null)">
       <label class="rv-setting">
-        <span>Encrypt with a password <span class="faint">(AES-256; the password is needed to restore it)</span></span>
+        <span>{{ t('settings.export.encrypt') }} <span class="faint">{{ t('settings.export.encryptHint') }}</span></span>
         <input v-model="exporting.encrypt" class="rv-switch" type="checkbox" :disabled="!canEncrypt || exporting.busy" />
       </label>
       <template v-if="exporting.encrypt">
         <label class="rv-field sp">
-          <span class="rv-label">Password</span>
+          <span class="rv-label">{{ t('common.password') }}</span>
           <input v-model="exporting.password" class="rv-input" type="password" autocomplete="new-password" spellcheck="false" :disabled="exporting.busy" autofocus />
         </label>
         <label class="rv-field sp">
-          <span class="rv-label">Password again</span>
+          <span class="rv-label">{{ t('settings.export.again') }}</span>
           <input
             v-model="exporting.confirm"
             class="rv-input"
@@ -1140,26 +1157,26 @@ void DEFAULT_SETTINGS
             @keydown.enter.prevent="runExport"
           />
         </label>
-        <p class="rv-hint sp">Nobody can recover a forgotten password: without it, the backup cannot be opened.</p>
+        <p class="rv-hint sp">{{ t('settings.export.noRecovery') }}</p>
       </template>
       <p v-else class="rv-hint sp">
-        {{ canEncrypt ? 'Without encryption, anyone who gets the file can read it, API keys included.' : 'Encryption needs the page to be served over HTTPS.' }}
+        {{ canEncrypt ? t('settings.export.plain') : t('settings.export.noHttps') }}
       </p>
       <p v-if="exporting.error" class="rv-label rv-label--bad sp" role="alert">{{ exporting.error }}</p>
       <template #footer>
         <span v-if="exportProblem && (exporting.password || exporting.confirm)" class="faint">{{ exportProblem }}</span>
         <span class="rv-spacer"></span>
-        <button class="rv-btn" type="button" :disabled="exporting.busy" @click="exporting = null">Cancel</button>
+        <button class="rv-btn" type="button" :disabled="exporting.busy" @click="exporting = null">{{ t('common.cancel') }}</button>
         <button class="rv-btn rv-btn--primary" type="button" :disabled="exporting.busy || !!exportProblem" @click="runExport">
-          <Icon name="download" />{{ exporting.busy ? 'Encrypting…' : 'Export' }}
+          <Icon name="download" />{{ exporting.busy ? t('settings.export.encrypting') : t('settings.export.export') }}
         </button>
       </template>
     </Dialog>
 
-    <Dialog v-if="restoring" title="Encrypted backup" @close="restoring && !restoring.busy && (restoring = null)">
-      <p class="rv-selectable">{{ restoring.name }} is encrypted: enter its password to open it.</p>
+    <Dialog v-if="restoring" :title="t('settings.decrypt.title')" @close="restoring && !restoring.busy && (restoring = null)">
+      <p class="rv-selectable">{{ t('settings.decrypt.text', { name: restoring.name }) }}</p>
       <label class="rv-field sp">
-        <span class="rv-label">Password</span>
+        <span class="rv-label">{{ t('common.password') }}</span>
         <input
           v-model="restoring.password"
           class="rv-input"
@@ -1172,48 +1189,48 @@ void DEFAULT_SETTINGS
         />
       </label>
       <p v-if="restoring.error" class="rv-label rv-label--bad sp" role="alert">{{ restoring.error }}</p>
-      <p class="rv-hint sp">Nothing is replaced yet: you see what the backup holds first.</p>
+      <p class="rv-hint sp">{{ t('settings.decrypt.nothingYet') }}</p>
       <template #footer>
         <span class="rv-spacer"></span>
-        <button class="rv-btn" type="button" :disabled="restoring.busy" @click="restoring = null">Cancel</button>
+        <button class="rv-btn" type="button" :disabled="restoring.busy" @click="restoring = null">{{ t('common.cancel') }}</button>
         <button class="rv-btn rv-btn--primary" type="button" :disabled="restoring.busy || !restoring.password" @click="runRestore">
-          <Icon name="check" />{{ restoring.busy ? 'Decrypting…' : 'Open' }}
+          <Icon name="check" />{{ restoring.busy ? t('settings.decrypt.decrypting') : t('settings.decrypt.open') }}
         </button>
       </template>
     </Dialog>
 
-    <Dialog v-if="confirmRestore" title="Restore backup" @close="confirmRestore && !confirmRestore.busy && (confirmRestore = null)">
-      <p class="rv-selectable">{{ confirmRestore.name }}{{ confirmRestore.day ? `, saved on ${confirmRestore.day}` : '' }}</p>
+    <Dialog v-if="confirmRestore" :title="t('settings.restore.title')" @close="confirmRestore && !confirmRestore.busy && (confirmRestore = null)">
+      <p class="rv-selectable">{{ confirmRestore.day ? t('settings.restore.file', { name: confirmRestore.name, day: confirmRestore.day }) : confirmRestore.name }}</p>
       <dl class="rv-dl sp">
-        <dt>Sites</dt>
+        <dt>{{ t('settings.restore.sites') }}</dt>
         <dd class="tabular">{{ confirmRestore.counts.sites }}</dd>
-        <dt>Favourites</dt>
+        <dt>{{ t('settings.data.favorites') }}</dt>
         <dd class="tabular">{{ confirmRestore.counts.favourites }}</dd>
-        <dt>Followed tags</dt>
+        <dt>{{ t('settings.restore.follows') }}</dt>
         <dd class="tabular">{{ confirmRestore.counts.follows }}</dd>
-        <dt>Saved pools</dt>
+        <dt>{{ t('settings.data.pools') }}</dt>
         <dd class="tabular">{{ confirmRestore.counts.pools }}</dd>
-        <dt>Saved sets</dt>
+        <dt>{{ t('settings.data.sets') }}</dt>
         <dd class="tabular">{{ confirmRestore.counts.sets }}</dd>
-        <dt>Collections</dt>
+        <dt>{{ t('settings.data.collections') }}</dt>
         <dd class="tabular">{{ confirmRestore.counts.collections }}</dd>
       </dl>
-      <p v-if="confirmRestore.counts.hosts.length" class="rv-hint rv-selectable sp">Sites in it: {{ confirmRestore.counts.hosts.join(', ') }}</p>
-      <p v-if="confirmRestore.counts.otherHosts.length" class="rv-hint bad rv-selectable sp" role="note">Not e621.net or e926.net: {{ confirmRestore.counts.otherHosts.join(', ') }}. What you search, and any account kept or entered for it, goes to that address.</p>
-      <p class="rv-hint sp">Restoring replaces what this browser stores with the backup, then reloads the page: what the backup does not have (a collection made since, say) is removed. Export a backup first to keep a way back.</p>
+      <p v-if="confirmRestore.counts.hosts.length" class="rv-hint rv-selectable sp">{{ t('settings.restore.hosts', { hosts: confirmRestore.counts.hosts.join(', ') }) }}</p>
+      <p v-if="confirmRestore.counts.otherHosts.length" class="rv-hint bad rv-selectable sp" role="note">{{ t('settings.restore.otherHosts', { hosts: confirmRestore.counts.otherHosts.join(', ') }) }}</p>
+      <p class="rv-hint sp">{{ t('settings.restore.replaces') }}</p>
       <template #footer>
         <span class="rv-spacer"></span>
-        <button class="rv-btn" type="button" :disabled="confirmRestore.busy" @click="confirmRestore = null">Cancel</button>
-        <button class="rv-btn rv-btn--primary" type="button" :disabled="confirmRestore.busy" @click="runPlainRestore"><Icon name="check" />Restore</button>
+        <button class="rv-btn" type="button" :disabled="confirmRestore.busy" @click="confirmRestore = null">{{ t('common.cancel') }}</button>
+        <button class="rv-btn rv-btn--primary" type="button" :disabled="confirmRestore.busy" @click="runPlainRestore"><Icon name="check" />{{ t('settings.restore.restore') }}</button>
       </template>
     </Dialog>
 
-    <Dialog v-if="confirmWipe" title="Erase everything" @close="confirmWipe = false">
-      <p>Erase every site, account, favourite, follow, search and setting from this browser? This cannot be undone: export a backup first if you may want them back.</p>
+    <Dialog v-if="confirmWipe" :title="t('settings.erase.title')" @close="confirmWipe = false">
+      <p>{{ t('settings.erase.text') }}</p>
       <template #footer>
         <span class="rv-spacer"></span>
-        <button class="rv-btn" type="button" @click="confirmWipe = false">Cancel</button>
-        <button class="rv-btn rv-btn--danger-primary" type="button" @click="wipe">Erase</button>
+        <button class="rv-btn" type="button" @click="confirmWipe = false">{{ t('common.cancel') }}</button>
+        <button class="rv-btn rv-btn--danger-primary" type="button" @click="wipe">{{ t('settings.erase.erase') }}</button>
       </template>
     </Dialog>
   </div>

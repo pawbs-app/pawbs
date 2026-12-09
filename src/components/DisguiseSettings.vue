@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import Dialog from './Dialog.vue'
 import Icon from './Icon.vue'
 import { COLORS, DEFAULT_COLOR, KIND_INFO, KINDS, disguise, disguiseUrl, hasSecret, normalizeSecret, setSecret, type DisguiseKind } from '@/services/disguise'
+import { t } from '@/i18n/settings'
 
 const route = useRoute()
 const router = useRouter()
@@ -42,18 +43,20 @@ watch(
 const noKeeping = { autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', 'data-1p-ignore': '', 'data-lpignore': 'true', 'data-bwignore': '', 'data-form-type': 'other' } as const
 
 const info = computed(() => KIND_INFO[kind.value])
+// How each kind's code opens pawbs (kept out of services/disguise, which the decoy's page loads).
+const how = computed(() => ({ calculator: t('lock.kind.calculatorHow'), notes: t('lock.kind.notesHow'), timer: t('lock.kind.timerHow') })[kind.value])
 const digits = computed(() => info.value.secret === 'digits')
 const iconOf = (k: DisguiseKind) => `/as/icons/${k}-${k === kind.value ? color.value : DEFAULT_COLOR[k]}-192.png`
 
 function problem(): string {
   const c = normalizeSecret(code.value, info.value.secret)
   if (kind.value === 'timer') {
-    if (c.length !== 4) return 'A timer’s code is 4 digits: minutes then seconds (1234 opens at 12:34).'
-    if (Number(c.slice(2)) > 59) return 'Its last two digits are seconds: 00 to 59.'
+    if (c.length !== 4) return t('privacy.disguise.timerCode')
+    if (Number(c.slice(2)) > 59) return t('privacy.disguise.seconds')
   } else if (digits.value) {
-    if (c.length < 4 || c.length > 8) return 'A code of 4 to 8 digits.'
-  } else if (c.length < 3 || /\s/.test(c)) return 'One word, of 3 letters or more.'
-  if (normalizeSecret(again.value, info.value.secret) !== c) return 'The two don’t match.'
+    if (c.length < 4 || c.length > 8) return t('privacy.disguise.codeLength')
+  } else if (c.length < 3 || /\s/.test(c)) return t('privacy.disguise.wordLength')
+  if (normalizeSecret(again.value, info.value.secret) !== c) return t('privacy.disguise.mismatch')
   return ''
 }
 async function go() {
@@ -66,7 +69,7 @@ async function go() {
     sessionStorage.setItem('ngg:disguise-install', '1')
   } catch {
     busy.value = false
-    error.value = 'This browser could not keep the code.'
+    error.value = t('privacy.disguise.notKept')
     return
   }
   location.assign(disguiseUrl(kind.value, name.value, color.value))
@@ -75,21 +78,21 @@ async function go() {
 
 <template>
   <section class="block">
-    <h2 class="rv-heading rv-label">Disguise</h2>
+    <h2 class="rv-heading rv-label">{{ t('privacy.disguise.heading') }}</h2>
     <template v-if="disguise">
-      <p class="rv-hint">This is pawbs in its {{ disguise.name }} disguise: it opens on the decoy, and here only with your code. After half a minute in the background it is the decoy again.</p>
+      <p class="rv-hint">{{ t('privacy.disguise.current', { name: disguise.name }) }}</p>
     </template>
     <template v-else>
-      <p class="rv-hint">Install pawbs as a calculator, notes or a timer: its own name and icon on the home screen, opening on one that works. Your code opens pawbs from it, with the same data as here. It leaves nothing in the browser’s history and shows no count on its icon, and half a minute in the background brings back the decoy. The app switcher may still show the last screen it had (the system takes that picture), and the phone’s app info and the browser’s site settings show pawbs.app.</p>
+      <p class="rv-hint">{{ t('privacy.disguise.intro') }}</p>
       <div class="row sp wrap">
-        <button class="rv-btn rv-btn--sm" type="button" @click="open = true"><Icon name="install" />Set up a disguise…</button>
-        <span v-if="codeSet" class="rv-hint">A code is set: a new one replaces it.</span>
+        <button class="rv-btn rv-btn--sm" type="button" @click="open = true"><Icon name="install" />{{ t('privacy.disguise.setUp') }}</button>
+        <span v-if="codeSet" class="rv-hint">{{ t('privacy.disguise.codeSet') }}</span>
       </div>
     </template>
   </section>
 
-  <Dialog v-if="open" title="Install in disguise" :dismissable="!busy" @close="open = false">
-    <div class="kinds" role="radiogroup" aria-label="Disguise">
+  <Dialog v-if="open" :title="t('privacy.disguise.title')" :dismissable="!busy" @close="open = false">
+    <div class="kinds" role="radiogroup" :aria-label="t('privacy.disguise.kinds')">
       <!-- (Focus starts here, not in a field: a phone's keyboard would cover the dialog at once.) -->
       <button v-for="k in KINDS" :key="k" type="button" class="kind" :class="{ 'is-on': kind === k }" role="radio" :aria-checked="kind === k" :autofocus="kind === k" @click="kind = k">
         <img :src="iconOf(k)" alt="" width="48" height="48" />
@@ -98,31 +101,31 @@ async function go() {
     </div>
     <div class="grid2 sp">
       <label class="rv-field">
-        <span class="rv-label">Name</span>
+        <span class="rv-label">{{ t('common.name') }}</span>
         <input v-model="name" class="rv-input" type="text" maxlength="30" :placeholder="info.name" autocomplete="off" spellcheck="false" />
       </label>
       <div class="rv-field">
-        <span class="rv-label">Colour</span>
-        <div class="swatches" role="radiogroup" aria-label="Colour">
+        <span class="rv-label">{{ t('privacy.disguise.colour') }}</span>
+        <div class="swatches" role="radiogroup" :aria-label="t('privacy.disguise.colour')">
           <button v-for="c in COLORS" :key="c" type="button" class="sw" :class="{ 'is-on': color === c }" :style="{ background: `#${c}` }" role="radio" :aria-checked="color === c" :aria-label="`#${c}`" @click="color = c"></button>
         </div>
       </div>
       <label class="rv-field">
-        <span class="rv-label">{{ digits ? 'Code' : 'Word' }}</span>
+        <span class="rv-label">{{ digits ? t('privacy.disguise.code') : t('privacy.disguise.word') }}</span>
         <input v-model="code" class="rv-input secret" type="text" :inputmode="digits ? 'numeric' : 'text'" :maxlength="kind === 'timer' ? 4 : 30" v-bind="noKeeping" />
       </label>
       <label class="rv-field">
-        <span class="rv-label">Again</span>
+        <span class="rv-label">{{ t('privacy.disguise.again') }}</span>
         <input v-model="again" class="rv-input secret" type="text" :inputmode="digits ? 'numeric' : 'text'" :maxlength="kind === 'timer' ? 4 : 30" v-bind="noKeeping" @keydown.enter="go" />
       </label>
     </div>
-    <p class="rv-hint sp">To open pawbs: {{ info.how }}. {{ kind === 'timer' ? 'Four digits, minutes then seconds.' : digits ? '4 to 8 digits.' : 'One word.' }} Anything else, it behaves like an ordinary one.</p>
-    <p class="rv-hint">Its page opens next and offers to install it. Keep the code: without it, only pawbs.app itself opens pawbs.</p>
+    <p class="rv-hint sp">{{ t('privacy.disguise.toOpen', { how }) }} {{ kind === 'timer' ? t('privacy.disguise.timerDigits') : digits ? t('privacy.disguise.digits') : t('privacy.disguise.oneWord') }} {{ t('privacy.disguise.otherwise') }}</p>
+    <p class="rv-hint">{{ t('privacy.disguise.next') }}</p>
     <p v-if="error" class="rv-hint bad" role="alert">{{ error }}</p>
     <template #footer>
       <span class="rv-spacer"></span>
-      <button class="rv-btn" type="button" :disabled="busy" @click="open = false">Cancel</button>
-      <button class="rv-btn rv-btn--primary" type="button" :disabled="busy" @click="go"><Icon name="install" />Open {{ name.trim() || info.name }}</button>
+      <button class="rv-btn" type="button" :disabled="busy" @click="open = false">{{ t('common.cancel') }}</button>
+      <button class="rv-btn rv-btn--primary" type="button" :disabled="busy" @click="go"><Icon name="install" />{{ t('privacy.disguise.open', { name: name.trim() || info.name }) }}</button>
     </template>
   </Dialog>
 </template>
