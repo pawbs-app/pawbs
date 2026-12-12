@@ -83,6 +83,13 @@ export default {
   'privacy.flow.differ': 'Les deux mots de passe ne correspondent pas.',
   'privacy.flow.passkeyHow': 'Votre navigateur va demander où enregistrer la clé d’accès (cet appareil, un téléphone, un gestionnaire de mots de passe, une clé de sécurité), puis une empreinte digitale, votre visage ou un code PIN. Certains le demandent deux fois.',
   'privacy.flow.passkeyExists': 'Cet authentificateur contient déjà une clé d’accès pour pawbs.',
+  // A new passkey's name until the user changes it, from the kind of device (iPhone, iPad and Mac
+  // are used as they are).
+  'privacy.device.androidPhone': 'Téléphone Android',
+  'privacy.device.androidTablet': 'Tablette Android',
+  'privacy.device.windows': 'Ordinateur Windows',
+  'privacy.device.linux': 'Ordinateur Linux',
+  'privacy.device.other': 'Cet appareil',
   // The new recovery code: when encryption is turned on, and when a new one replaces the old.
   'privacy.flow.codeSetup': 'Votre code de récupération. Il déverrouille pawbs en cas de perte du mot de passe ou de la clé d’accès : conservez-le en lieu sûr, à l’abri des regards (dans un gestionnaire de mots de passe, sur papier). Il n’est affiché qu’une fois, maintenant.',
   'privacy.flow.codeNew': 'Votre code de récupération. Il déverrouille pawbs si tous les autres moyens sont perdus : conservez-le en lieu sûr, à l’abri des regards (dans un gestionnaire de mots de passe, sur papier). Il n’est affiché qu’une fois, maintenant.',

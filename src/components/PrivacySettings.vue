@@ -126,13 +126,13 @@ onBeforeUnmount(() => flow.value?.master?.fill(0))
 
 function defaultName(): string {
   const ua = navigator.userAgent
-  if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? 'Android phone' : 'Android tablet'
+  if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? t('privacy.device.androidPhone') : t('privacy.device.androidTablet')
   if (/iPhone/i.test(ua)) return 'iPhone'
   if (/iPad|Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return 'iPad'
   if (/Mac OS X/i.test(ua)) return 'Mac'
-  if (/Windows/i.test(ua)) return 'Windows computer'
-  if (/Linux/i.test(ua)) return 'Linux computer'
-  return 'This device'
+  if (/Windows/i.test(ua)) return t('privacy.device.windows')
+  if (/Linux/i.test(ua)) return t('privacy.device.linux')
+  return t('privacy.device.other')
 }
 function failed(f: Flow, e: unknown) {
   f.busy = false

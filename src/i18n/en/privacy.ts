@@ -79,6 +79,13 @@ export default {
   'privacy.flow.differ': 'The two passwords differ.',
   'privacy.flow.passkeyHow': 'Your browser now asks where to keep the passkey (this device, a phone, a password manager, a security key), then for a fingerprint, face or PIN. Some ask twice.',
   'privacy.flow.passkeyExists': 'This authenticator already holds a passkey for pawbs.',
+  // A new passkey's name until the user changes it, from the kind of device (iPhone, iPad and Mac
+  // are used as they are).
+  'privacy.device.androidPhone': 'Android phone',
+  'privacy.device.androidTablet': 'Android tablet',
+  'privacy.device.windows': 'Windows computer',
+  'privacy.device.linux': 'Linux computer',
+  'privacy.device.other': 'This device',
   // The new recovery code: when encryption is turned on, and when a new one replaces the old.
   'privacy.flow.codeSetup': 'Your recovery code. It unlocks pawbs when the password or passkey is lost: keep it somewhere safe and private (a password manager, on paper). It is shown only now.',
   'privacy.flow.codeNew': 'Your recovery code. It unlocks pawbs when every other way is lost: keep it somewhere safe and private (a password manager, on paper). It is shown only now.',
