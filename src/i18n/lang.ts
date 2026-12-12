@@ -7,14 +7,28 @@ export function pickLanguage(have: string[]): string {
   return saved && have.includes(saved) ? saved : browserPick(have)
 }
 
-/** The browser's first language there are messages for, else English. */
+/** The browser's first language there are messages for, else English. A language matches when it is
+    written the same way: fr-CA takes fr, zh-CN and zh-SG take zh-Hans, zh-TW and zh-HK (traditional
+    characters) do not. */
 export function browserPick(have: string[]): string {
   for (const tag of navigator.languages ?? [navigator.language]) {
     const lower = tag.toLowerCase()
-    const hit = have.find((l) => l.toLowerCase() === lower) ?? have.find((l) => l.toLowerCase() === lower.split('-')[0])
+    const want = written(tag)
+    const hit = have.find((l) => l.toLowerCase() === lower) ?? have.find((l) => written(l) === want)
     if (hit) return hit
   }
   return 'en'
+}
+
+/** A tag's language and script, the script the language usually has when the tag leaves it out
+    ("zh-TW" → "zh-Hant", "fr-CA" → "fr-Latn"); the language alone where Intl.Locale is missing. */
+function written(tag: string): string {
+  try {
+    const l = new Intl.Locale(tag).maximize()
+    return `${l.language}-${l.script ?? ''}`
+  } catch {
+    return tag.toLowerCase().split('-')[0]
+  }
 }
 
 /** The language chosen on this device, or null when the browser's languages decide. */

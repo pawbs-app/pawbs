@@ -197,7 +197,7 @@ export async function keepBlacklistInStep(opts: { force?: boolean } = {}): Promi
   if (removedThere.length || removedHere.length) bl.conflict = { site: s.url, siteName: s.name, user: s.username, userId: acc.userId, account: accountText }
   rememberSynced(accountText)
   const moved = [addedThere.length && t('pages.blacklistSync.addedHere', { count: addedThere.length, site: s.name }), addedHere.length && t('pages.blacklistSync.addedThere', { count: addedHere.length })].filter(Boolean)
-  if (moved.length) useUi().toast(t('pages.blacklistSync.inStep', { changes: moved.join(', ') }), { tone: 'ok', ms: 6000 })
+  if (moved.length) useUi().toast(t('pages.blacklistSync.inStep', { changes: moved.join(t('shell.list.clauses')) }), { tone: 'ok', ms: 6000 })
 }
 
 function clearConflict() {

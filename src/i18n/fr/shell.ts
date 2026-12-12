@@ -232,6 +232,10 @@ export default {
   'shell.count.millions': '{n}M',
   // A share in a small chip (related tags, similar pictures). {n}: "84".
   'shell.percent': '{n} %',
+  // What joins the items of a short list inside another message: kinds of data ("favourites, history"),
+  // and a few short results reported in one toast ("3 followed from it, 2 added to it").
+  'shell.list.words': ', ',
+  'shell.list.clauses': ', ',
 
   // The connection as Settings describes it (services/netinfo); the parts are joined with " · ".
   'shell.net.dataSaver': 'économiseur de données activé',

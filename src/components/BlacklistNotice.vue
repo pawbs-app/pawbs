@@ -19,7 +19,7 @@ const apart = computed(() =>
         diff.value.onlyHere.length && t('settings.blacklistDiff.onlyPawbs', { count: diff.value.onlyHere.length }),
       ]
         .filter(Boolean)
-        .join(', ')
+        .join(t('shell.list.clauses'))
     : '',
 )
 </script>

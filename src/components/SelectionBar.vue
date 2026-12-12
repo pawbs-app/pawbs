@@ -16,7 +16,7 @@ import { useUi } from '@/stores/ui'
 import { usePostActions } from '@/composables/postActions'
 import { useKeyLayer } from '@/services/keyboard'
 import { phone } from '@/composables/phone'
-import { t } from '@/i18n'
+import { t, tr, T } from '@/i18n'
 
 const route = useRoute()
 const sel = useSelection()
@@ -95,7 +95,10 @@ useKeyLayer((e) => {
 
 <template>
   <div v-if="shown" ref="bar" class="selbar" role="toolbar" :aria-label="t('grid.selection.label')">
-    <span class="readout tabular"><b>{{ sel.count }}</b><span class="hide-xs"> {{ t('grid.selection.selected', { count: sel.count }) }}</span></span>
+    <span class="readout tabular"
+      ><b class="only-xs">{{ sel.count }}</b
+      ><span class="hide-xs"><T :m="tr('grid.selection.selected')" :p="{ count: sel.count }"><template #n><b>{{ sel.count }}</b></template></T></span></span
+    >
     <button class="rv-icon-btn" type="button" :disabled="sel.count >= sel.total()" :title="t('grid.selection.selectAll', { count: sel.total() })" @click="sel.selectAll()"><Icon name="select" /></button>
     <span class="sep" aria-hidden="true"></span>
     <button class="rv-btn rv-btn--sm" type="button" :disabled="!unsaved.length" :title="t('grid.selection.save')" @click="favourite">
@@ -182,11 +185,18 @@ useKeyLayer((e) => {
     padding-left: 8px;
   }
 }
+/* The number alone on narrow screens, the number in its sentence on wider ones. */
+.only-xs {
+  display: none;
+}
 @media (max-width: 560px) {
   .lbl,
   .hide-xs,
   .sep {
     display: none;
+  }
+  .only-xs {
+    display: inline;
   }
   .selbar {
     gap: 2px;

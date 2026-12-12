@@ -29,11 +29,14 @@ pages (`src/i18n/settings.ts`, `lists.ts`, `setup.ts`), and the disguises have t
 (`src/i18n/decoy.ts`). Add `?pseudo` to the address in `npm run dev` to show every message accented and
 bracketed, so text that is not a message stands out.
 
-Another language is a folder beside `en/` (`src/i18n/<lang>/`, French in `fr/` as an example) with the
-same files and keys, each file typed `satisfies Translation<typeof english>`; a key it leaves out falls
-back to English. `npm run messages -- <lang>` checks it against English: missing and unknown keys,
-placeholders, forms by number. The language is the one chosen in Settings › Browsing, else the
-browser's. Numbers shown with decimals go through `formatNumber` so they follow it. A production build
+Another language is a folder beside `en/` (`src/i18n/<lang>/`: French in `fr/`, Simplified Chinese
+in `zh-Hans/`) with the same files and keys, each file typed `satisfies Translation<typeof english>`;
+a key it leaves out falls back to English. `npm run messages -- <lang>` checks it against English:
+missing and unknown keys, placeholders, forms by number, and the punctuation and spacing of French and
+Chinese. The language is the one chosen in Settings › Browsing, else the browser's first one written
+the same way (language and script: `zh-CN` gets `zh-Hans`, `zh-TW` does not). Numbers shown with
+decimals go through `formatNumber` so they follow it. The bundled font has Latin letters only: on a
+Chinese page, Chinese characters come from the system's sans-serif (`tokens.css`). A production build
 gives each key a short code, and stops if a key is put together at run time: write keys whole.
 
 ## Deploy

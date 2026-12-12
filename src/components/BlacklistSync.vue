@@ -23,7 +23,7 @@ const diff = computed<BlacklistDiff | null>(() => (account.value ? diffBlacklist
 const confirm = ref<{ action: Action; lines: string[] } | null>(null)
 /** "2 rules only on the account, 1 only in pawbs", leaving out a side with none. */
 const apart = (d: BlacklistDiff) =>
-  [d.onlyThere.length && t('settings.blacklistDiff.onlyAccount', { count: d.onlyThere.length }), d.onlyHere.length && t('settings.blacklistDiff.onlyPawbs', { count: d.onlyHere.length })].filter(Boolean).join(', ')
+  [d.onlyThere.length && t('settings.blacklistDiff.onlyAccount', { count: d.onlyThere.length }), d.onlyHere.length && t('settings.blacklistDiff.onlyPawbs', { count: d.onlyHere.length })].filter(Boolean).join(t('shell.list.clauses'))
 
 async function read(): Promise<{ userId: number; text: string; key: string } | null> {
   error.value = ''

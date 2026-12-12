@@ -112,3 +112,9 @@
   --row-disabled: 0.5;
   --pulse-low: 0.25;
 }
+
+/* Chinese: the Latin text stays in the bundled face; Chinese characters, which it lacks, come from the
+   system's sans-serif for the page's language (still no named fonts). */
+:root:lang(zh) {
+  --font-mono: 'Azeret Mono', ui-monospace, sans-serif, monospace;
+}

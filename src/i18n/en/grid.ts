@@ -112,8 +112,8 @@ export default {
 
   // The bar for posts picked in a grid (SelectionBar).
   'grid.selection.label': 'Selected posts',
-  // After the number of posts picked, in bold; left out on narrow screens. {count} picks the form.
-  'grid.selection.selected': { other: 'selected' },
+  // The number of posts picked, {n} in bold; on narrow screens the number shows alone. {count} picks the form.
+  'grid.selection.selected': { other: '{n} selected' },
   'grid.selection.selectAll': 'Select all {count} shown (Ctrl+A)',
   'grid.selection.save': 'Save the selected posts to favourites',
   'grid.selection.favourite': 'Favourite',

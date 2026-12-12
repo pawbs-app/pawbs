@@ -219,7 +219,7 @@ export async function syncOnSignIn(site?: string): Promise<void> {
     return
   }
   follows.signedInBefore = [...follows.signedInBefore, key]
-  const moved = [r.pulled && t('pages.followSync.pulled', { count: r.pulled }), r.pushed && t('pages.followSync.pushed', { count: r.pushed })].filter(Boolean).join(', ')
+  const moved = [r.pulled && t('pages.followSync.pulled', { count: r.pulled }), r.pushed && t('pages.followSync.pushed', { count: r.pushed })].filter(Boolean).join(t('shell.list.clauses'))
   useUi().toast(moved ? t('pages.followSync.onMoved', { site: s.name, changes: moved }) : t('pages.followSync.on', { site: s.name }), { tone: 'ok', ms: 9000 })
 }
 

@@ -43,7 +43,7 @@ function told(r: SyncReport | null, first = false) {
     r.removed && t('pages.syncPanel.removed', { count: r.removed }),
     r.refused && t('pages.syncPanel.keptHere', { count: r.refused }),
   ].filter(Boolean)
-  ui.toast(moved.length ? moved.join(', ') : first ? t('pages.syncPanel.synced') : t('pages.syncPanel.inStep'), { tone: 'ok', ms: moved.length ? 7000 : 4000 })
+  ui.toast(moved.length ? moved.join(t('shell.list.clauses')) : first ? t('pages.syncPanel.synced') : t('pages.syncPanel.inStep'), { tone: 'ok', ms: moved.length ? 7000 : 4000 })
 }
 async function start() {
   follows.sync.on = true
@@ -63,7 +63,7 @@ async function once(what: 'import' | 'export') {
       ui.toast(n ? t('pages.syncPanel.pulled', { count: n }) : t('pages.syncPanel.nothingNew'), { tone: 'ok' })
     } else {
       const { pushed, refused: no } = await exportFollows()
-      ui.toast(pushed || no ? [pushed && t('pages.syncPanel.exported', { count: pushed }), no && t('pages.syncPanel.notTaken', { count: no })].filter(Boolean).join(', ') : t('pages.syncPanel.allThere'), { tone: 'ok' })
+      ui.toast(pushed || no ? [pushed && t('pages.syncPanel.exported', { count: pushed }), no && t('pages.syncPanel.notTaken', { count: no })].filter(Boolean).join(t('shell.list.clauses')) : t('pages.syncPanel.allThere'), { tone: 'ok' })
     }
   } catch (e) {
     if (e instanceof NoSubscriptionsError) unsupported.value = true

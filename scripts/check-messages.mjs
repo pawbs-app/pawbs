@@ -1,8 +1,10 @@
 // Checks a language's catalogs (src/i18n/<lang>/) against English: npm run messages -- <lang> [catalog …]
 // (a catalog: its file name, such as settings; all of them when left out). Reports keys English does not
 // have, missing messages, placeholders that differ, forms by number where English has a plain message,
-// forms the language never uses, and, for French, typography slips (a plain space before : ; ! ? »,
-// straight quotes or apostrophes, three dots). Needs a Node that reads TypeScript (22.18 or later).
+// forms the language never uses, and typography slips: for French, a plain space before : ; ! ? »,
+// straight quotes or apostrophes, three dots; for Chinese, Latin punctuation or no space next to
+// Chinese characters, a space next to full-width punctuation, straight or « » quotes, three dots.
+// Needs a Node that reads TypeScript (22.18 or later).
 import { readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -68,6 +70,16 @@ for (const file of files) {
       if (/[A-Za-zÀ-ÿ]'[A-Za-zÀ-ÿ]/.test(s)) say(key, `a straight apostrophe (use ’): ${JSON.stringify(s)}`)
       if (/"/.test(s) && !/="|"\s*\/?>/.test(s)) say(key, `straight quotes (use « »): ${JSON.stringify(s)}`)
       if (/\.\.\./.test(s)) say(key, `three dots (use …): ${JSON.stringify(s)}`)
+    }
+    if (lang.startsWith('zh')) for (const s of typeof m === 'string' ? [m] : Object.values(m)) {
+      // Han beside a Latin letter or a digit wants a space; beside a placeholder it depends on what the
+      // placeholder holds (a number: a space; Chinese words: none), so placeholders are left alone.
+      if (/\p{Script=Han}[A-Za-z0-9]|[A-Za-z0-9]\p{Script=Han}/u.test(s)) say(key, `no space between Chinese and a Latin letter or digit: ${JSON.stringify(s)}`)
+      if (/\p{Script=Han}[,.;:?!)]|[(]\p{Script=Han}/u.test(s)) say(key, `Latin punctuation next to Chinese (use ，。；：？！（）): ${JSON.stringify(s)}`)
+      if (/ [，。、；：？！）”]|[（“，。、；：？！] /.test(s)) say(key, `a space next to full-width punctuation: ${JSON.stringify(s)}`)
+      if (/[«»「」]/.test(s) || (/"/.test(s) && !/="|"\s*\/?>/.test(s))) say(key, `quotes other than “ ”: ${JSON.stringify(s)}`)
+      if (/\.\.\.|……/.test(s)) say(key, `three dots or a double ellipsis (use …): ${JSON.stringify(s)}`)
+      if (/\u3000/.test(s)) say(key, `a full-width space: ${JSON.stringify(s)}`)
     }
   }
   const real = out.filter((l) => !l.endsWith(': missing'))

@@ -480,7 +480,7 @@ function whatOf(keys: string[]): string {
     [/^settings/, t('shell.stored.settings')],
   ]
   const found = [...new Set(keys.map((k) => names.find(([re]) => re.test(k))?.[1] ?? t('shell.stored.other')))]
-  return found.slice(0, 3).join(', ')
+  return found.slice(0, 3).join(t('shell.list.words'))
 }
 /** Send the changed keys to IndexedDB (one transaction). Resolves once everything sent is on disk;
     rejects if it could not be saved. */
