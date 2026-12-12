@@ -56,6 +56,8 @@ const kindLabel = computed(() => {
   if (p.kind === 'flash') return t('grid.post.flash')
   return ''
 })
+/** A video's length alone, for a thumbnail too narrow for the word as well (the play icon says it). */
+const kindShort = computed(() => (props.post.kind === 'video' && !scrub.value && props.post.duration ? formatDuration(props.post.duration) : ''))
 
 function onClick(e: MouseEvent) {
   if (e.button !== 0 || e.altKey) return
@@ -198,18 +200,22 @@ onBeforeUnmount(stopScrub)
         @error="stopScrub"
       ></video>
       <span v-if="scrub" class="scrubline" :style="{ width: scrub.at * 100 + '%' }" aria-hidden="true"></span>
-      <span v-if="kindLabel" class="plate kind tabular">
-        <Icon v-if="post.kind === 'video'" name="play" :size="10" />{{ kindLabel }}
-      </span>
       <!-- Top left: NEW (a follow's post not seen yet), then the rating when it is not safe. -->
       <span v-if="fresh || post.rating !== 's'" class="tl">
         <span v-if="fresh" class="plate new"><span class="rv-dot rv-dot--ok"></span>{{ t('grid.post.new') }}</span>
         <span v-if="post.rating !== 's'" class="plate rating"><span class="rv-dot" :class="post.rating === 'e' ? 'rv-dot--bad' : 'rv-dot--warn'"></span>{{ post.rating.toUpperCase() }}</span>
       </span>
       <span v-if="saved" class="plate fav" :title="t('grid.thumb.saved')"><Icon name="bookmark-on" :size="10" /></span>
-      <span v-if="stats" class="plate stats tabular">
-        <span :class="{ neg: post.score.total < 0 }"><Icon name="arrow-up" :size="10" />{{ formatCount(post.score.total) }}</span>
-        <span><Icon name="bookmark" :size="10" />{{ formatCount(post.favCount) }}</span>
+      <!-- Bottom: the kind (video and its length, GIF) on the left, the score and favourites on the right. -->
+      <span v-if="kindLabel || stats" class="bottom">
+        <span v-if="kindLabel" class="plate kind tabular" :class="{ shortens: kindShort }">
+          <Icon v-if="post.kind === 'video'" name="play" :size="10" /><span class="full">{{ kindLabel }}</span
+          ><span v-if="kindShort" class="short">{{ kindShort }}</span>
+        </span>
+        <span v-if="stats" class="plate stats tabular">
+          <span :class="{ neg: post.score.total < 0 }"><Icon name="arrow-up" :size="10" />{{ formatCount(post.score.total) }}</span>
+          <span><Icon name="bookmark" :size="10" />{{ formatCount(post.favCount) }}</span>
+        </span>
       </span>
     </template>
     <span v-else class="mask">
@@ -283,9 +289,36 @@ onBeforeUnmount(stopScrub)
   text-transform: uppercase;
   pointer-events: none;
 }
-.kind {
+/* One row along the bottom: the kind on the left, the score and favourites on the right. When the
+   thumbnail is too narrow for both, the score and favourites step up above the kind (wrap-reverse
+   stacks the extra line upwards), so neither covers the other. */
+.bottom {
+  position: absolute;
   left: 4px;
+  right: 4px;
   bottom: 4px;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+  container-type: inline-size;
+}
+.bottom .plate {
+  position: static;
+  white-space: nowrap;
+}
+/* A video's word and length, or its length alone where the row is too narrow for both. */
+.kind .short {
+  display: none;
+}
+@container (max-width: 100px) {
+  .shortens .full {
+    display: none;
+  }
+  .shortens .short {
+    display: inline;
+  }
 }
 /* Hover scrubbing: the video over the picture once its first frame is ready, and the position. */
 .scrub {
@@ -328,9 +361,12 @@ onBeforeUnmount(stopScrub)
   padding: 3px;
 }
 .stats {
-  right: 4px;
-  bottom: 4px;
-  gap: 8px;
+  margin-left: auto;
+  /* Narrower than both counts (the smallest phones' grid): the favourites go under the score. */
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+  gap: 2px 8px;
   opacity: 0;
   transition: opacity 0.15s;
 }
