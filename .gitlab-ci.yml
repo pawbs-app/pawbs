@@ -179,19 +179,21 @@ smoke-test:
       done
       # The same pages in the other languages (site/languages.json): /fr/faq, and each language's
       # home (/fr), in their language, naming every version (hreflang), listed in the sitemap.
+      # Saved to files first: grep -q stops reading at the first match, and curl, cut off, fails.
+      curl -fsS http://app:8080/sitemap.xml > sitemap.xml
       for L in $(jq -r '.[] | select(.path != "") | .path' site/languages.json); do
         for P in $L $(jq -r '.[]' site/slugs.json | sed "s#^#$L/#"); do
           curl -fsS "http://app:8080/$P" > lang.html
           grep -q '<link rel="canonical" href="https://pawbs.app/'"$P"'">' lang.html
           grep -q '<link rel="alternate" hreflang="x-default"' lang.html
-          curl -fsS http://app:8080/sitemap.xml | grep -q "<loc>https://pawbs.app/$P</loc>"
+          grep -q "<loc>https://pawbs.app/$P</loc>" sitemap.xml
         done
       done
-      curl -fsS http://app:8080/fr/faq | grep -q '<html lang="fr">'
-      curl -fsS http://app:8080/zh-hans | grep -q '<html lang="zh-Hans">'
-      curl -fsS http://app:8080/faq | grep -q '<link rel="alternate" hreflang="fr" href="https://pawbs.app/fr/faq">'
-      curl -fsS http://app:8080/ | grep -q '<link rel="alternate" hreflang="zh-Hans" href="https://pawbs.app/zh-hans"'
-      curl -sSI 'http://app:8080/fr/faq/' | tr -d '\r' | grep -qix 'location: /fr/faq'
+      curl -fsS http://app:8080/fr/faq > lang.html && grep -q '<html lang="fr">' lang.html
+      curl -fsS http://app:8080/zh-hans > lang.html && grep -q '<html lang="zh-Hans">' lang.html
+      curl -fsS http://app:8080/faq > lang.html && grep -q '<link rel="alternate" hreflang="fr" href="https://pawbs.app/fr/faq">' lang.html
+      curl -fsS http://app:8080/ > lang.html && grep -q '<link rel="alternate" hreflang="zh-Hans" href="https://pawbs.app/zh-hans"' lang.html
+      curl -sSI 'http://app:8080/fr/faq/' | tr -d '\r' > lang.txt && grep -qix 'location: /fr/faq' lang.txt
       # One address per page: a trailing slash goes to it (relative, so the CDN's host and scheme hold).
       curl -sSI 'http://app:8080/faq/?x=1' > slash.txt
       cat slash.txt
