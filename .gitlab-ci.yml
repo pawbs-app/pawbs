@@ -229,9 +229,13 @@ smoke-test:
       curl -sS -o /dev/null -D post.txt http://app:8080/posts/123
       grep -q '^HTTP/1.1 302' post.txt
       tr -d '\r' < post.txt | grep -qix 'location: /#/post/123'
+      # The agent resource catalog, under its name and its former one: JSON, no resources listed.
+      for F in ard.json ai-catalog.json; do
+        curl -fsS -D catalog.txt "http://app:8080/.well-known/$F" | jq -e '.specVersion == "1.0" and .entries == []' > /dev/null
+        grep -qi '^content-type: application/json' catalog.txt
+      done
       # A file asked for in /.well-known/ that is not there: a 404, not the app's home.
-      test "$(curl -sS -o /dev/null -w '%{http_code}' http://app:8080/.well-known/ard.json)" = 404
-      test "$(curl -sS -o /dev/null -w '%{http_code}' http://app:8080/.well-known/ai-catalog.json)" = 404
+      test "$(curl -sS -o /dev/null -w '%{http_code}' http://app:8080/.well-known/assetlinks.json)" = 404
       test "$(curl -sS -o /dev/null -w '%{http_code}' 'http://app:8080/?site=x')" = 200
       test "$(curl -sS -o /dev/null -w '%{http_code}' http://app:8080/index.html)" = 200
       # Device transfer relay (deploy/sync.js under njs): each transfer is handed out once.
