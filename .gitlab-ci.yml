@@ -229,6 +229,9 @@ smoke-test:
       curl -sS -o /dev/null -D post.txt http://app:8080/posts/123
       grep -q '^HTTP/1.1 302' post.txt
       tr -d '\r' < post.txt | grep -qix 'location: /#/post/123'
+      # A file asked for in /.well-known/ that is not there: a 404, not the app's home.
+      test "$(curl -sS -o /dev/null -w '%{http_code}' http://app:8080/.well-known/ard.json)" = 404
+      test "$(curl -sS -o /dev/null -w '%{http_code}' http://app:8080/.well-known/ai-catalog.json)" = 404
       test "$(curl -sS -o /dev/null -w '%{http_code}' 'http://app:8080/?site=x')" = 200
       test "$(curl -sS -o /dev/null -w '%{http_code}' http://app:8080/index.html)" = 200
       # Device transfer relay (deploy/sync.js under njs): each transfer is handed out once.
