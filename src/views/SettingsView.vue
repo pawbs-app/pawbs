@@ -52,7 +52,7 @@ import { canTurn } from '@/services/screenTurn'
 import { checkQuery } from '@/query/syntax'
 import { useInstall } from '@/composables/install'
 import { t, tr, T } from '@/i18n/settings'
-import { browserLanguage, formatNumber, locales, nativeName, savedLanguage, setLocale, useBrowserLanguage } from '@/i18n'
+import { browserLanguage, formatNumber, locales, nativeName, savedLanguage, setLocale, sitePage, useBrowserLanguage } from '@/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -116,13 +116,13 @@ const { draft: filterDraft, commit: commitFilter } = draftOf(
   (v) => (settings.s.defaultFilter = v),
 )
 
-// The static pages (site/pages.mjs), linked from About.
+// The static pages (site/pages.mjs), linked from About, in the interface's language.
 const siteLinks = computed(() => [
-  { href: '/features', label: t('settings.about.features') },
-  { href: '/install', label: t('settings.about.installPage') },
-  { href: '/faq', label: t('settings.about.faq') },
-  { href: '/privacy', label: t('settings.about.privacy') },
-  { href: '/security', label: t('settings.about.security') },
+  { href: sitePage('/features'), label: t('settings.about.features') },
+  { href: sitePage('/install'), label: t('settings.about.installPage') },
+  { href: sitePage('/faq'), label: t('settings.about.faq') },
+  { href: sitePage('/privacy'), label: t('settings.about.privacy') },
+  { href: sitePage('/security'), label: t('settings.about.security') },
 ])
 const allSections = computed(() => [
   { key: 'sites', label: t('settings.section.sites'), icon: 'user', sub: t('settings.section.sitesSub') },

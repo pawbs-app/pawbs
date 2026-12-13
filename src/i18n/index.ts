@@ -33,6 +33,16 @@ const parts = new Set<string>(['common', 'shell', 'grid', 'viewer', 'search', 'p
 
 /** The language in use, as a BCP 47 tag ('en'). */
 export const locale = shallowRef('en')
+/** The website's folder for a language it has pages in (site/languages.json). */
+const siteFolders: Record<string, string> = { fr: 'fr', 'zh-Hans': 'zh-hans' }
+
+/** A page of the website ('/faq') in the interface's language where it has one ('/fr/faq'), else in
+    English. */
+export function sitePage(path: string): string {
+  const folder = siteFolders[locale.value]
+  return folder ? `/${folder}${path}` : path
+}
+
 /** Bumped when messages change: what read them shows again. */
 const revision = shallowRef(0)
 
@@ -71,10 +81,10 @@ export function browserLanguage(): string {
   return browserPick(locales())
 }
 
-/** Let the browser's languages decide again, from now on. */
+/** Let the browser's languages decide again, from now on (over a language the address asked for). */
 export async function useBrowserLanguage(): Promise<void> {
   forgetLanguage()
-  await setLocale(pickLanguage(locales()), { save: false })
+  await setLocale(browserPick(locales()), { save: false })
 }
 
 const numberFormats = new Map<string, Intl.NumberFormat>()

@@ -28,10 +28,10 @@ export const faq = [
     items: [
       ['Do I need an e621 account?', 'No, you can browse as a guest. Sign in to see your e621 favourites and sets, vote, and bring your blacklist over.'],
       ['How do I sign in? Why an API key?', 'pawbs asks for your e621 user name and an API key. Create one on e621 under <a href="https://e621.net/api_keys">API keys</a> in your account: name it “pawbs”, keep an expiry, and paste it into pawbs. A key works only through the API (it cannot sign in to the website) and you can delete it at any time, so pawbs never needs your password.'],
-      ['Where is my API key kept?', 'In this browser’s storage, on your device, and encrypted with your password or passkey if you turn on the privacy lock (Settings › Privacy). It is sent only to e621 or e926, in the header of the requests that need it, never to pawbs.'],
+      ['Where is my API key kept?', 'In this browser’s storage, on your device, and encrypted with your password or passkey if you turn on encryption (Settings › Privacy). It is sent only to e621 or e926, in the header of the requests that need it, never to pawbs.'],
       ['Is it safe to sign in to pawbs?', 'pawbs never asks for your password, keeps your API key on your device and runs no code but its own, which anyone can read. Give it a key of its own, with an expiry: e621 shows when it was last used, and deleting it stops pawbs at once. The <a href="/security">security page</a> explains each point and how to check it.'],
       ['Does pawbs see what I browse?', 'No. Searches and pictures go straight from your browser to e621 or e926. The pawbs server only delivers the app itself and, when you use it, relays an end-to-end encrypted transfer between your devices. Read the <a href="/privacy">privacy page</a>.'],
-      ['Can I lock or encrypt pawbs?', 'Yes. Turn on the privacy lock in Settings › Privacy: everything pawbs keeps on your device (favourites, history, follows, searches, settings and sign-ins) is encrypted, and opens with a passkey (your fingerprint, face or PIN, where the browser supports it) or a password. It locks again after a while without use, and a recovery code covers a lost passkey or password.'],
+      ['Can I lock or encrypt pawbs?', 'Yes. Turn on encryption in Settings › Privacy: everything pawbs keeps on your device (favourites, history, follows, searches, settings and sign-ins) is encrypted, and opens with a passkey (your fingerprint, face or PIN, where the browser supports it) or a password. It locks again after a while without use, and a recovery code covers a lost passkey or password.'],
       ['Does pawbs leave anything in my browser history?', 'Not if you don’t want it to. Turn on Leave no trace in the browser’s history (Settings › Privacy; on by default in the installed app): the address and the tab’s title stay the same whatever you open, so no searches, tags or posts show up in the history or the address bar’s suggestions. A private session also keeps pawbs’s own history, seen posts and recent searches empty until you turn it off.'],
     ],
   },
@@ -54,7 +54,7 @@ export const faq = [
     items: [
       ['Is there an e621 app for iPhone or Android?', 'pawbs is one, as a progressive web app (PWA): open pawbs.app and add it to your home screen, and it runs like an installed app, with no app store needed. See <a href="/install">how to install pawbs</a>.'],
       ['Can I hide pawbs on my phone?', 'Yes: install it in disguise, as a working calculator, notes app or timer, under a name and colour you choose. It opens pawbs only with your code (typed then = on the calculator, as a note’s first line, or as the time the timer starts from), shows no count on its icon, and turns back into the decoy after half a minute in the background. In pawbs, open Install in disguise in the menu, or Settings › Privacy › Disguise. See <a href="/install">how to install pawbs</a>.'],
-      ['How do I move my data to another device?', 'In Settings › Data, choose Send to another device: it shows a QR code for 5 minutes, and an 8-digit code if the other device cannot scan. On the other device, scan it from Settings › Data › Receive, or with From another device on its first screen. You can also save an encrypted backup file and restore it.'],
+      ['How do I move my data to another device?', 'In Settings › Data, choose Send to another device: it shows a QR code for 5 minutes, and an 8-digit code if the other device cannot scan. On the other device, scan it from Settings › Data › Receive from another device, or with From another device on its first screen. You can also save an encrypted backup file and restore it.'],
       ['How do I report a bug or suggest something?', 'Write to <a href="mailto:contact@pawbs.app">contact@pawbs.app</a>.'],
     ],
   },
@@ -188,7 +188,7 @@ export const pages = [
     nav: 'FAQ',
     title: 'pawbs FAQ: e621 account, API key, blacklist, videos',
     description: 'Answers about pawbs, the free e621 and e926 viewer: accounts and API keys, privacy, encryption, hiding the app, the feed, blacklist, videos, iPhone and Android.',
-    updated: '2026-11-28',
+    updated: '2026-12-13',
     crumb: 'FAQ',
     h1: 'Questions about pawbs',
     lede: 'Accounts, privacy, the feed, videos, devices: the questions people ask about pawbs, answered.',
@@ -301,7 +301,7 @@ export const pages = [
     top: false,
     title: 'Is pawbs safe? Your e621 API key and what goes where',
     description: 'Is pawbs safe with your e621 account? Where your API key is kept and sent, what pawbs does with your account, and how to check it yourself.',
-    updated: '2026-12-03',
+    updated: '2026-12-13',
     crumb: 'Security',
     h1: 'Is pawbs safe?',
     lede: 'pawbs never asks for your password and keeps your API key on your device. Here is where everything goes, what pawbs does with your account, and how to check it yourself.',
@@ -322,7 +322,7 @@ export const pages = [
   <li>Paste the key into pawbs, with your user name.</li>
 </ol>
 <p>The same page shows when and from where each key was last used. <b>Delete</b> stops a key at once. When a key expires, pawbs says so and links to the page that makes a new one.</p>
-<p>In pawbs, the key is kept in your browser’s storage, on this device. With the privacy lock on (Settings › Privacy), everything pawbs stores, the key included, is encrypted with your password or passkey. The key is sent only to the site it belongs to, in the Authorization header of the requests that need your account. A backup file that holds a key is encrypted with a password by default, and a transfer to your other device is encrypted end to end.</p>
+<p>In pawbs, the key is kept in your browser’s storage, on this device. With encryption on (Settings › Privacy), everything pawbs stores, the key included, is encrypted with your password or passkey. The key is sent only to the site it belongs to, in the Authorization header of the requests that need your account. A backup file that holds a key is encrypted with a password by default, and a transfer to your other device is encrypted end to end.</p>
 
 <h2>What pawbs does with your account</h2>
 <ul class="list">

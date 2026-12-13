@@ -22,6 +22,11 @@
     <meta name="description" content="pawbs is a fast, private e621 and e926 viewer and browser: tag search, favourites, pools, sets and followed tags. A free e621 client app, no tracking or ads." />
     <meta name="keywords" content="e621 viewer, e621 browser, e621 client, e621 app, e621 gallery, e926 viewer, e926 browser, e926 client, e621 pools reader, furry art viewer" />
     <link rel="canonical" href="https://pawbs.app/" />
+    <!-- The home in the other languages of the static pages (site/languages.json, scripts/site-pages.mjs). -->
+    <link rel="alternate" hreflang="en" href="https://pawbs.app/" />
+    <link rel="alternate" hreflang="fr" href="https://pawbs.app/fr" />
+    <link rel="alternate" hreflang="zh-Hans" href="https://pawbs.app/zh-hans" />
+    <link rel="alternate" hreflang="x-default" href="https://pawbs.app/" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="application-name" content="pawbs" />
     <meta name="apple-mobile-web-app-title" content="pawbs" />
@@ -31,6 +36,8 @@
     <meta property="og:title" content="pawbs · fast, private e621 &amp; e926 viewer and client" />
     <meta property="og:description" content="Browse e621 and e926 fast: tag search, favourites, pools, sets and followed tags. A free e621 client, no ads, no tracking." />
     <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="zh_CN" />
     <meta property="og:image" content="https://pawbs.app/og-image.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
@@ -225,6 +232,7 @@
       #landing .lede { color: #f2f2f2; }
       #landing a { color: #f2f2f2; }
       #landing .more { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 32px; text-transform: uppercase; letter-spacing: .1em; font-size: 0.6875rem; }
+      #landing .langs { text-transform: none; letter-spacing: .02em; margin-top: 12px; }
       #landing footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid #333; color: #848484; }
       /* With the app running: gone, except under the first screen of a first visit (set up, no site
          yet), in the app's typeface, as text to read and select. */
@@ -293,6 +301,9 @@
 
         <nav class="more" aria-label="More about pawbs">
           <a href="/features">Features</a> <a href="/search">Search</a> <a href="/pools">Pools</a> <a href="/install">Install</a> <a href="/faq">FAQ</a> <a href="/e926">e926</a> <a href="/about">About</a> <a href="/privacy">Privacy</a>
+        </nav>
+        <nav class="more langs" aria-label="Languages">
+          <a href="/fr" hreflang="fr" lang="fr">Français</a> <a href="/zh-hans" hreflang="zh-Hans" lang="zh-Hans">中文（简体）</a>
         </nav>
 
         <footer>

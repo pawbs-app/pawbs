@@ -5,6 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { readdirSync, readFileSync } from 'node:fs'
 import pkg from './package.json' with { type: 'json' }
 import siteSlugs from './site/slugs.json' with { type: 'json' }
+import siteLanguages from './site/languages.json' with { type: 'json' }
 import { devSyncRelay } from './deploy/sync-dev'
 import disguise from './deploy/disguise.js'
 
@@ -23,10 +24,11 @@ function productionHeaders(): Record<string, string> {
 }
 
 /* The static pages (site/pages.mjs, written into dist/ by scripts/site-pages.mjs): /faq serves
-   faq.html. nginx does it with try_files; this does it for `npm run preview`. The service worker
-   leaves these addresses to the network (navigateFallbackDenylist below), or an installed app would
-   answer them with itself. */
-const sitePage = new RegExp(`^/(${siteSlugs.join('|')})(\\.html|/)?(\\?.*)?$`)
+   faq.html, /fr/faq fr/faq.html and /fr (a language's home) fr.html. nginx does it with try_files;
+   this does it for `npm run preview`. The service worker leaves these addresses to the network
+   (navigateFallbackDenylist below), or an installed app would answer them with itself. */
+const sitePaths = siteLanguages.map((l) => l.path).filter(Boolean)
+const sitePage = new RegExp(`^/(?:(?:${sitePaths.join('|')})(?:/(?:${siteSlugs.join('|')}))?|(?:${siteSlugs.join('|')}))(\\.html|/)?(\\?.*)?$`)
 /* Disguises' pages and manifests (/as/<kind>/…, src/services/disguise.ts) for `vite` and `vite
    preview`: the same code nginx runs (deploy/disguise.js), on as.html. */
 function disguisePages(): Plugin {
@@ -60,8 +62,9 @@ function sitePagesPreview(): Plugin {
     name: 'site-pages-preview',
     configurePreviewServer(server) {
       server.middlewares.use((req, _res, next) => {
-        const m = req.url?.match(/^\/([a-z0-9-]+)(\?.*)?$/)
-        if (m && siteSlugs.includes(m[1])) req.url = `/${m[1]}.html${m[2] ?? ''}`
+        const m = req.url?.match(/^\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?(\?.*)?$/)
+        const page = m && (m[2] ? sitePaths.includes(m[1]) && siteSlugs.includes(m[2]) : siteSlugs.includes(m[1]) || sitePaths.includes(m[1]))
+        if (page) req.url = `/${m[1]}${m[2] ? `/${m[2]}` : ''}.html${m[3] ?? ''}`
         next()
       })
     },

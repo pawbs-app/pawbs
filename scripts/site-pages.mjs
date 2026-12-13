@@ -1,12 +1,19 @@
-// Writes the static pages (site/pages.mjs) into dist/ after `vite build`, dist/sitemap.xml and
-// dist/llms-full.txt.
+// Writes the static pages (site/pages.mjs) into dist/ after `vite build`, in every language of
+// site/languages.json (English at /faq, the others at /fr/faq, /zh-hans/faq… with their own home at
+// /fr, /zh-hans), dist/sitemap.xml and dist/llms-full.txt.
 // They use the app's own stylesheet and typeface (their hashed names read from dist/index.html), a
 // title bar like the app's, and no script: crawlers and visitors without JavaScript read them whole.
-// nginx serves dist/<slug>.html at /<slug> (deploy/nginx.conf), the service worker leaves these
-// addresses to the network (vite.config.ts), and `npm run preview` maps them the same way.
-import { readFileSync, writeFileSync } from 'node:fs'
+// nginx serves dist/<slug>.html at /<slug> and dist/fr/<slug>.html at /fr/<slug> (deploy/nginx.conf),
+// the service worker leaves these addresses to the network (vite.config.ts), and `npm run preview`
+// maps them the same way.
+// Each language's text is in its own folder (site/fr/…: the same modules as site/), the words
+// around it in site/ui.mjs. Every page names its versions in the other languages (hreflang) and
+// links them in its footer. The build stops when a language's pages, questions or features differ
+// from the English ones, and warns when an English page changed after its translation.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { pages, faq } from '../site/pages.mjs'
 import { featureIndex } from '../site/features.mjs'
+import { ui } from '../site/ui.mjs'
 import { PAW } from './paw.mjs'
 
 const ORIGIN = 'https://pawbs.app'
@@ -14,6 +21,7 @@ const slugs = JSON.parse(readFileSync('site/slugs.json', 'utf8'))
 if (JSON.stringify(slugs) !== JSON.stringify(pages.map((p) => p.slug))) {
   throw new Error('site/slugs.json must list the slugs of site/pages.mjs, in order')
 }
+const languages = JSON.parse(readFileSync('site/languages.json', 'utf8'))
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 const today = new Date().toISOString().slice(0, 10)
 
@@ -80,6 +88,9 @@ kbd { display: inline-block; min-width: 1.8em; padding: 0 4px; font: inherit; fo
 .sfoot nav a:hover { color: var(--text); }
 .sfoot p { margin: 0; color: var(--text-3); font-size: 0.6875rem; }
 .sfoot p a { color: var(--text-2); }
+/* The same page in the other languages: names as each language writes it. */
+.sfoot .langs a { text-transform: none; letter-spacing: 0.02em; }
+.sfoot .langs a[aria-current] { color: var(--text); }
 /* Contact and version: spaced apart like the links above, each kept whole (no separator to strand). */
 .sfoot .meta { display: flex; flex-wrap: wrap; gap: 2px 18px; }
 .sfoot .meta span { white-space: nowrap; }
@@ -92,30 +103,80 @@ kbd { display: inline-block; min-width: 1.8em; padding: 0 4px; font: inherit; fo
   .sbar .open { margin: 0 6px; padding: 2px 10px; }
 }`
 
-// The title bar links the main pages (not those with `top: false`); the footer lists every page.
-const navLinks = (current, list = pages) => list.map((p) => `<a href="/${p.slug}"${p.slug === current ? ' aria-current="page"' : ''}>${p.nav}</a>`).join('')
-const topPages = pages.filter((p) => p.top !== false)
-for (const p of pages) {
-  if (!/^\d{4}-\d\d-\d\d$/.test(p.updated ?? '')) throw new Error(`site-pages: /${p.slug} needs an "updated" date (YYYY-MM-DD)`)
+/* Each language's pages, questions, features and home (English: this script's imports; its home is
+   the app, index.html). */
+const sources = { en: { ...languages[0], pages, faq, featureIndex } }
+for (const L of languages.slice(1)) {
+  const dir = `../site/${L.path}/`
+  const { pages, faq, home } = await import(`${dir}pages.mjs`)
+  const { featureIndex } = await import(`${dir}features.mjs`)
+  sources[L.lang] = { ...L, pages, faq, featureIndex, home }
 }
+const EN = sources.en
+
+/** A page's address in a language: /faq, /fr/faq; a home: /, /fr. */
+const at = (L, slug) => (L.path ? `/${L.path}${slug ? `/${slug}` : ''}` : `/${slug}`)
+/** The app, started in the page's language when the visitor has not chosen one (src/i18n/lang.ts). */
+const appAt = (L) => (L.lang === 'en' ? '/' : `/?lang=${L.lang}`)
+/** Links in a page's text are written as on the English pages (/install, /): here they go to the
+    same page in this language, and to the app in this language. */
+const localize = (html, L) =>
+  L.lang === 'en' || !html
+    ? html
+    : html.replace(/href="\/([a-z0-9-]*)([#?][^"]*)?"/g, (m, slug, rest = '') =>
+        slug === '' ? `href="${appAt(L)}"` : slugs.includes(slug) ? `href="${at(L, slug)}${rest}"` : m,
+      )
+
+/* Every language has the same pages, in the same order, the same questions and the same features;
+   a page's text must also be dated (`updated`). */
+const shape = (index) => JSON.stringify(index.map((t) => [t.id, t.groups.map((g) => g.items.map(([w]) => w))]))
+for (const S of Object.values(sources)) {
+  const where = S.lang === 'en' ? 'site/' : `site/${S.path}/`
+  const fail = (what) => {
+    throw new Error(`site-pages: ${where}: ${what} (as in site/, the English pages)`)
+  }
+  for (const p of [...S.pages, ...(S.home ? [S.home] : [])]) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(p.updated ?? '')) fail(`/${p.slug} needs an "updated" date (YYYY-MM-DD)`)
+  }
+  if (S === EN) continue
+  if (S.pages.map((p) => p.slug).join() !== slugs.join()) fail('the same pages, in the same order')
+  for (const [i, p] of EN.pages.entries()) {
+    for (const k of ['top', 'faq', 'wide', 'published']) if (p[k] !== S.pages[i][k]) fail(`/${p.slug}: the same "${k}"`)
+    if (p.updated > S.pages[i].updated) console.warn(`site-pages: ${where}: /${p.slug} is older than the English page (${S.pages[i].updated} < ${p.updated}): translate the change`)
+  }
+  if (JSON.stringify(S.faq.map((g) => g.items.length)) !== JSON.stringify(EN.faq.map((g) => g.items.length))) fail('the same FAQ questions')
+  if (shape(S.featureIndex) !== shape(EN.featureIndex)) fail('the same features (site/features.mjs)')
+  if (!S.home?.h1) fail('a home page (`home` in pages.mjs)')
+}
+
+// The title bar links the main pages (not those with `top: false`); the footer lists every page.
+const navLinks = (L, current, list) => list.map((p) => `<a href="${at(L, p.slug)}"${p.slug === current ? ' aria-current="page"' : ''}>${p.nav}</a>`).join('')
+/** The page in every language, for search engines: English is also the default. */
+const alternates = (slug) =>
+  [...languages.map((L) => [L.lang, at(L, slug)]), ['x-default', at(EN, slug)]].map(([lang, path]) => `<link rel="alternate" hreflang="${lang}" href="${ORIGIN}${path}">`).join('\n')
+/** The footer's language switch: the same page in each language. English's home is the app. */
+const switcher = (L, slug) =>
+  `<nav class="langs" aria-label="${ui[L.lang].languagesLabel}">${languages
+    .map((L2) => `<a href="${slug || L2.lang !== 'en' ? at(L2, slug) : appAt(L2) + '?lang=en'}" hreflang="${L2.lang}" lang="${L2.lang}"${L2.lang === L.lang ? ' aria-current="true"' : ''}>${L2.name}</a>`)
+    .join('')}</nav>`
 // The day the static pages went up; a page added later says its own with `published`.
 const PUBLISHED = '2026-11-23'
-const OG_ALT = 'The pawbs paw mark beside the name: fast, private gallery viewer for image boards.'
-// The picture shown when a page is shared (a page may have its own: `og`).
-const OG = { src: '/og-image.png', type: 'image/png', width: 1200, height: 630, alt: OG_ALT }
+// The picture shown when a page is shared (a page may have its own: `og`), described in the page's language.
+const OG = { src: '/og-image.png', type: 'image/png', width: 1200, height: 630 }
 // Where the code is (open source, GNU AGPL-3.0): footer, structured data.
 const REPO = 'https://github.com/pawbs-app/pawbs'
 const LICENSE_URL = 'https://www.gnu.org/licenses/agpl-3.0.html'
 
-function faqHtml() {
+function faqHtml(faq) {
   return faq.map((g) => `\n<h2>${g.group}</h2>\n` + g.items.map(([q, a]) => `<h3 class="faq-q">${q}</h3>\n<p>${a}</p>`).join('\n')).join('\n')
 }
 
-function structuredData(p) {
-  const url = `${ORIGIN}/${p.slug}`
+function structuredData(p, S) {
+  const url = `${ORIGIN}${at(S, p.slug)}`
   const og = p.og ?? OG
+  const t = ui[S.lang]
   // Links in the FAQ's answers are written from the site's root: whole addresses in the data.
-  const abs = (html) => html.replace(/href="\//g, `href="${ORIGIN}/`)
+  const abs = (html) => localize(html, S).replace(/href="\//g, `href="${ORIGIN}/`)
   const graph = [
     {
       '@type': p.faq ? 'FAQPage' : p.slug === 'about' ? 'AboutPage' : 'WebPage',
@@ -123,21 +184,21 @@ function structuredData(p) {
       url,
       name: p.title,
       description: p.description,
-      inLanguage: 'en',
+      inLanguage: S.lang,
       datePublished: p.published ?? PUBLISHED,
       dateModified: p.updated,
       isPartOf: { '@id': `${ORIGIN}/#website` },
       about: { '@id': `${ORIGIN}/#app` },
       publisher: { '@id': `${ORIGIN}/#org` },
       primaryImageOfPage: { '@type': 'ImageObject', url: `${ORIGIN}${og.src}`, width: og.width, height: og.height },
-      breadcrumb: { '@id': `${url}#breadcrumb` },
+      ...(p.slug && { breadcrumb: { '@id': `${url}#breadcrumb` } }),
       ...(p.faq && {
-        mainEntity: faq.flatMap((g) => g.items).map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: abs(a) } })),
+        mainEntity: S.faq.flatMap((g) => g.items).map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: abs(a) } })),
       }),
     },
     // The site, its publisher and the app, named here too: a reference to the home page's data alone
     // is not followed from another page.
-    { '@type': 'WebSite', '@id': `${ORIGIN}/#website`, url: `${ORIGIN}/`, name: 'pawbs', inLanguage: 'en', publisher: { '@id': `${ORIGIN}/#org` } },
+    { '@type': 'WebSite', '@id': `${ORIGIN}/#website`, url: `${ORIGIN}/`, name: 'pawbs', inLanguage: languages.map((L) => L.lang), publisher: { '@id': `${ORIGIN}/#org` } },
     { '@type': 'Organization', '@id': `${ORIGIN}/#org`, name: 'pawbs', url: `${ORIGIN}/`, logo: `${ORIGIN}/icons/paw-512.png`, email: 'contact@pawbs.app', sameAs: ['https://github.com/pawbs-app', 'https://gitlab.com/pawbs.app'] },
     {
       '@type': 'WebApplication',
@@ -145,7 +206,7 @@ function structuredData(p) {
       name: 'pawbs',
       url: `${ORIGIN}/`,
       applicationCategory: 'MultimediaApplication',
-      operatingSystem: 'Any (web browser): Windows, macOS, Linux, ChromeOS, Android, iOS, iPadOS',
+      operatingSystem: t.os,
       license: LICENSE_URL,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
       // A page may say more about the app (the features page: its feature list and screenshots).
@@ -154,32 +215,39 @@ function structuredData(p) {
     {
       '@type': 'SoftwareSourceCode',
       '@id': `${ORIGIN}/#source`,
-      name: 'pawbs source code',
+      name: t.sourceName,
       codeRepository: REPO,
       license: LICENSE_URL,
       programmingLanguage: ['TypeScript', 'Vue'],
       targetProduct: { '@id': `${ORIGIN}/#app` },
       author: { '@id': `${ORIGIN}/#org` },
     },
-    {
-      '@type': 'BreadcrumbList',
-      '@id': `${url}#breadcrumb`,
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'pawbs', item: `${ORIGIN}/` },
-        { '@type': 'ListItem', position: 2, name: p.crumb, item: url },
-      ],
-    },
+    ...(p.slug
+      ? [
+          {
+            '@type': 'BreadcrumbList',
+            '@id': `${url}#breadcrumb`,
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'pawbs', item: `${ORIGIN}${at(S, '')}` },
+              { '@type': 'ListItem', position: 2, name: p.crumb, item: url },
+            ],
+          },
+        ]
+      : []),
     ...(p.nodes?.(ORIGIN) ?? []),
   ]
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }, null, 1).replace(/</g, '\\u003c')
 }
 
-function page(p) {
-  const url = `${ORIGIN}/${p.slug}`
-  const body = p.faq ? faqHtml() : p.body
+function page(p, S) {
+  const url = `${ORIGIN}${at(S, p.slug)}`
+  const body = localize(p.faq ? faqHtml(S.faq) : p.body, S)
   const og = p.og ?? OG
+  const t = ui[S.lang]
+  const ogAlt = og.alt ?? t.ogAlt
+  const app = appAt(S)
   return `<!doctype html>
-<html lang="en">
+<html lang="${S.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -190,23 +258,25 @@ function page(p) {
 <title>${esc(p.title)}</title>
 <meta name="description" content="${esc(p.description)}">
 <link rel="canonical" href="${url}">
+${alternates(p.slug)}
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="pawbs">
 <meta property="og:url" content="${url}">
 <meta property="og:title" content="${esc(p.title)}">
 <meta property="og:description" content="${esc(p.description)}">
-<meta property="og:locale" content="en_US">
+<meta property="og:locale" content="${S.locale}">
+${languages.filter((L) => L.lang !== S.lang).map((L) => `<meta property="og:locale:alternate" content="${L.locale}">`).join('\n')}
 <meta property="og:image" content="${ORIGIN}${og.src}">
 <meta property="og:image:type" content="${og.type}">
 <meta property="og:image:width" content="${og.width}">
 <meta property="og:image:height" content="${og.height}">
-<meta property="og:image:alt" content="${esc(og.alt)}">
+<meta property="og:image:alt" content="${esc(ogAlt)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(p.title)}">
 <meta name="twitter:description" content="${esc(p.description)}">
 <meta name="twitter:image" content="${ORIGIN}${og.src}">
-<meta name="twitter:image:alt" content="${esc(og.alt)}">
+<meta name="twitter:image:alt" content="${esc(ogAlt)}">
 <link rel="icon" href="/icons/paw.svg" type="image/svg+xml">
 <link rel="icon" href="/icons/paw-48.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="/icons/paw-180.png">
@@ -216,31 +286,31 @@ function page(p) {
 <style>${pageCss}${p.css ?? ''}
 </style>
 <script type="application/ld+json">
-${structuredData(p)}
+${structuredData(p, S)}
 </script>
 </head>
 <body class="site">
 <header class="rv-titlebar sbar">
-  <a class="brand" href="/" title="pawbs // Open the app" aria-label="pawbs, open the app">${paw}</a>
-  <nav class="snav" aria-label="Pages">${navLinks(p.slug, topPages)}</nav>
-  <a class="rv-btn rv-btn--sm rv-btn--primary open" href="/">Open pawbs</a>
+  <a class="brand" href="${app}" title="${t.brandTitle}" aria-label="${t.brandLabel}">${paw}</a>
+  <nav class="snav" aria-label="${t.pagesLabel}">${navLinks(S, p.slug, S.pages.filter((q) => q.top !== false))}</nav>
+  <a class="rv-btn rv-btn--sm rv-btn--primary open" href="${app}">${t.openApp}</a>
 </header>
 <main class="sp${p.wide ? ' sp--wide' : ''}">
-  <p class="crumbs rv-label"><a href="/">pawbs</a> // ${p.crumb}</p>
-${p.hero ?? `  <h1>${p.h1}</h1>
-  <p class="lede">${p.lede}</p>`}
+${p.slug ? `  <p class="crumbs rv-label"><a href="${at(S, '')}">pawbs</a> // ${p.crumb}</p>\n` : ''}${localize(p.hero, S) ?? `  <h1>${p.h1}</h1>
+  <p class="lede">${localize(p.lede, S)}</p>`}
 ${body}
-  <section class="cta rv-brackets" aria-label="Open pawbs">
-    <p>Free and open source, no ads, no account needed. Pick e621 or e926 and start browsing.</p>
-    <a class="rv-btn rv-btn--primary" href="/">Open pawbs</a>
-    ${p.slug === 'install' ? '<a class="rv-btn" href="/features">See the features</a>' : '<a class="rv-btn" href="/install">How to install</a>'}
+  <section class="cta rv-brackets" aria-label="${t.openApp}">
+    <p>${t.cta}</p>
+    <a class="rv-btn rv-btn--primary" href="${app}">${t.openApp}</a>
+    ${p.slug === 'install' ? `<a class="rv-btn" href="${at(S, 'features')}">${t.seeFeatures}</a>` : `<a class="rv-btn" href="${at(S, 'install')}">${t.howToInstall}</a>`}
   </section>
-${p.after ?? ''}</main>
+${localize(p.after, S) ?? ''}</main>
 <footer class="sfoot">
   <div class="in">
-    <nav aria-label="All pages"><a href="/">Open pawbs</a>${navLinks('')}</nav>
-    <p>pawbs is an independent, open-source project (<a href="${REPO}/blob/main/LICENSE">GNU AGPL-3.0</a>), not affiliated with e621 or e926.</p>
-    <p class="meta"><span>Contact: <a href="mailto:contact@pawbs.app">contact@pawbs.app</a></span><span>Source code: <a href="${REPO}">GitHub</a></span><span>Version ${version}</span></p>
+    <nav aria-label="${t.allPagesLabel}"><a href="${app}">${t.openApp}</a>${navLinks(S, '', S.pages)}</nav>
+    ${switcher(S, p.slug)}
+    <p>${t.independent(`<a href="${REPO}/blob/main/LICENSE">GNU AGPL-3.0</a>`)}</p>
+    <p class="meta"><span>${t.contact}<a href="mailto:contact@pawbs.app">contact@pawbs.app</a></span><span>${t.sourceCode}<a href="${REPO}">GitHub</a></span><span>${t.version(version)}</span></p>
   </div>
 </footer>
 </body>
@@ -248,20 +318,35 @@ ${p.after ?? ''}</main>
 `
 }
 
-for (const p of pages) {
-  const html = page(p)
-  // Every page says what it is in plain text: a title, a description, an H1 and some substance.
-  if (text(html.slice(html.indexOf('<main'))).split(' ').length < 120) throw new Error(`site-pages: /${p.slug} is too thin`)
-  writeFileSync(`dist/${p.slug}.html`, html)
-  console.log(`dist/${p.slug}.html`, html.length)
+/** About how many words a text has: Chinese runs without spaces, about two characters a word. */
+const words = (s) => (s.match(/\p{Script=Han}/gu)?.length ?? 0) / 2 + s.replace(/\p{Script=Han}/gu, ' ').split(/\s+/).filter(Boolean).length
+for (const S of Object.values(sources)) {
+  if (S.path) mkdirSync(`dist/${S.path}`, { recursive: true })
+  for (const p of [...(S.home ? [S.home] : []), ...S.pages]) {
+    const html = page(p, S)
+    const file = `dist${at(S, p.slug)}.html`
+    // Every page says what it is in plain text: a title, a description, an H1 and some substance.
+    if (words(text(html.slice(html.indexOf('<main')))) < 120) throw new Error(`site-pages: ${at(S, p.slug)} is too thin`)
+    // Links between pages stay in the page's language (the language switch aside).
+    for (const [, href] of html.replace(/<nav class="langs"[^]*?<\/nav>/, '').matchAll(/href="(\/[a-z0-9-]+)(?:\/[a-z0-9-]+)?["#?]/g)) {
+      if (S.path && href !== `/${S.path}` && slugs.includes(href.slice(1))) throw new Error(`site-pages: ${file} links the English ${href}`)
+    }
+    writeFileSync(file, html)
+    console.log(file, html.length)
+  }
 }
 
 // lastmod: the day each page's text last changed (`updated`), so the dates mean something to a
-// crawler; the app's own page changes with every build.
-const urls = [[`${ORIGIN}/`, today], ...pages.map((p) => [`${ORIGIN}/${p.slug}`, p.updated])]
+// crawler; the app's own page changes with every build. Each address lists its other languages.
+const entry = (S, slug, date) =>
+  `  <url>\n    <loc>${ORIGIN}${at(S, slug)}</loc>\n    <lastmod>${date}</lastmod>\n${[...languages.map((L) => [L.lang, at(L, slug)]), ['x-default', at(EN, slug)]].map(([lang, path]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${ORIGIN}${path}"/>`).join('\n')}\n  </url>`
+const urls = [
+  ...Object.values(sources).map((S) => entry(S, '', S.home?.updated ?? today)),
+  ...slugs.flatMap((slug, i) => Object.values(sources).map((S) => entry(S, slug, S.pages[i].updated))),
+]
 writeFileSync(
   'dist/sitemap.xml',
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, d]) => `  <url>\n    <loc>${u}</loc>\n    <lastmod>${d}</lastmod>\n  </url>`).join('\n')}\n</urlset>\n`,
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join('\n')}\n</urlset>\n`,
 )
 console.log('dist/sitemap.xml', urls.length, 'addresses')
 

@@ -1,10 +1,21 @@
-/* Which language to use: the one chosen on this device, else the browser's first one there are
-   messages for. Without Vue, for the disguises' pages too. */
+/* Which language to use: the one chosen on this device, else the one the link asked for, else the
+   browser's first one there are messages for. Without Vue, for the disguises' pages too. */
 const SAVED = 'ngg:lang'
 
 export function pickLanguage(have: string[]): string {
   const saved = savedLanguage()
-  return saved && have.includes(saved) ? saved : browserPick(have)
+  return saved && have.includes(saved) ? saved : (askedLanguage(have) ?? browserPick(have))
+}
+
+/** The language the address asks for (/?lang=fr: "Open pawbs" on the static pages in French), for
+    this visit only: never saved, and a language chosen on this device comes first. */
+function askedLanguage(have: string[]): string | undefined {
+  try {
+    const asked = new URLSearchParams(location.search).get('lang')?.toLowerCase()
+    return asked ? have.find((l) => l.toLowerCase() === asked) : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** The browser's first language there are messages for, else English. A language matches when it is

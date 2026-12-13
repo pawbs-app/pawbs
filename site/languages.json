@@ -1,0 +1,5 @@
+[
+  { "lang": "en", "path": "", "name": "English", "locale": "en_US" },
+  { "lang": "fr", "path": "fr", "name": "Français", "locale": "fr_FR" },
+  { "lang": "zh-Hans", "path": "zh-hans", "name": "中文（简体）", "locale": "zh_CN" }
+]

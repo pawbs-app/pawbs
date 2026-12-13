@@ -14,6 +14,7 @@ import AgeCheck from '@/components/AgeCheck.vue'
 import { openOut } from '@/services/openOut'
 import { keyPages } from '@/utils/apiKeys'
 import { t, tr, T } from '@/i18n/setup'
+import { sitePage } from '@/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -205,13 +206,14 @@ async function connect(): Promise<boolean> {
   }
 }
 const marks = { done: 'OK', now: '>>', todo: '..', fail: '!!' }
+// The static pages, in the interface's language.
 const siteLinks = computed(() => [
-  { href: '/features', label: t('setup.links.features') },
-  { href: '/install', label: t('setup.links.install') },
-  { href: '/faq', label: t('setup.links.faq') },
-  { href: '/e926', label: 'e926' },
-  { href: '/about', label: t('setup.links.about') },
-  { href: '/privacy', label: t('setup.links.privacy') },
+  { href: sitePage('/features'), label: t('setup.links.features') },
+  { href: sitePage('/install'), label: t('setup.links.install') },
+  { href: sitePage('/faq'), label: t('setup.links.faq') },
+  { href: sitePage('/e926'), label: 'e926' },
+  { href: sitePage('/about'), label: t('setup.links.about') },
+  { href: sitePage('/privacy'), label: t('setup.links.privacy') },
 ])
 </script>
 
@@ -276,7 +278,7 @@ const siteLinks = computed(() => [
           <p v-if="keys" class="rv-hint wide key-hint">
             <T :m="tr('setup.account.keyHint')" :p="{ site: keys.site }">
               <template #create><a :href="keys.create" target="_blank" rel="noopener">{{ t('setup.account.createOn', { site: keys.site }) }}</a></template>
-              <template #safe><a href="/security" target="_blank" rel="noopener">{{ t('setup.account.safe') }}</a></template>
+              <template #safe><a :href="sitePage('/security')" target="_blank" rel="noopener">{{ t('setup.account.safe') }}</a></template>
             </T>
           </p>
           <p v-else class="rv-hint wide">{{ t('setup.account.keyHintOther') }}</p>

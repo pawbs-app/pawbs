@@ -38,6 +38,21 @@ the same way (language and script: `zh-CN` gets `zh-Hans`, `zh-TW` does not). Nu
 decimals go through `formatNumber` so they follow it. The bundled font has Latin letters only: on a
 Chinese page, Chinese characters come from the system's sans-serif (`tokens.css`). A production build
 gives each key a short code, and stops if a key is put together at run time: write keys whole.
+An address can ask for a language for one visit (`/?lang=fr`): a language chosen on the device comes
+first, and it is not saved.
+
+### Website pages
+
+The static pages (features, FAQ, install…) are plain HTML written after the build by
+`scripts/site-pages.mjs` from `site/pages.mjs`, `site/features.mjs` and `site/features-page.mjs`, in the
+app's stylesheet. The same pages in another language come from the same modules in `site/<path>/`
+(`site/fr/`, `site/zh-hans/`, listed in `site/languages.json`), with that language's home page; the
+words around every page are in `site/ui.mjs`. They are served at `/fr/faq`, `/fr`, each with hreflang
+links to its other versions (English is `x-default`), a language switch in the footer, and the sitemap
+lists every address with its alternates. Links in a translated page are written as in English
+(`/install`, `/`): the build points them to the page in the same language, and the app's address to
+`/?lang=<lang>`. The build stops when a language's pages, questions or features differ from the English
+ones, and warns when an English page changed after its translation: change the translations with it.
 
 ## Deploy
 
