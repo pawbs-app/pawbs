@@ -39,7 +39,9 @@ decimals go through `formatNumber` so they follow it. The bundled font has Latin
 Chinese page, Chinese characters come from the system's sans-serif (`tokens.css`). A production build
 gives each key a short code, and stops if a key is put together at run time: write keys whole.
 An address can ask for a language for one visit (`/?lang=fr`): a language chosen on the device comes
-first, and it is not saved.
+first, and it is not saved. The installed app's description and shortcuts are in `src/i18n/manifest.json`:
+the build writes a manifest per language (`scripts/manifests.mjs`) and the page links the one of its
+language (`manifest.webmanifest?lang=fr`).
 
 ### Website pages
 
@@ -103,7 +105,7 @@ the fast-forward; the pipeline refuses to promote a commit whose version is alre
 pushed straight to the default branch (a fix that cannot wait) is built as usual; `beta` then merges
 the default branch back in, so the next release is still a fast-forward. Served at an address starting
 with `beta.`, the same image adds `X-Robots-Tag: noindex, nofollow` (`deploy/nginx.conf`), sends a
-manifest that names the installed app `pawbs beta` (`scripts/beta-manifest.mjs`), and the app shows a
+manifest that names the installed app `pawbs beta` (`scripts/manifests.mjs`), and the app shows a
 beta mark; Settings › About shows the build's commit on both.
 
 For the service worker and "install app", browsers require HTTPS (or `localhost`): put the container

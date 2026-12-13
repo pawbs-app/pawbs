@@ -211,6 +211,12 @@ smoke-test:
       grep -qi '^x-content-type-options: nosniff' headers.txt
       curl -fsSI http://app:8080/sw.js | grep -i '^cache-control: no-cache' > /dev/null
       curl -fsSI http://app:8080/manifest.webmanifest | grep -i '^content-type: application/manifest+json' > /dev/null
+      # The manifest in the page's language (scripts/manifests.mjs), the beta's on a beta. address,
+      # English for a language it does not have.
+      curl -fsS http://app:8080/manifest.webmanifest | jq -e '.lang == "en" and .name == "pawbs" and .shortcuts[0].name == "Search"' > /dev/null
+      curl -fsS 'http://app:8080/manifest.webmanifest?lang=fr' | jq -e '.lang == "fr" and .name == "pawbs" and .shortcuts[0].name == "Rechercher"' > /dev/null
+      curl -fsS -H 'Host: beta.example' 'http://app:8080/manifest.webmanifest?lang=zh-Hans' | jq -e '.lang == "zh-Hans" and .name == "pawbs beta" and (.shortcuts | length) == 4' > /dev/null
+      curl -fsS 'http://app:8080/manifest.webmanifest?lang=de' | jq -e '.lang == "en"' > /dev/null
       # Disguises (deploy/disguise.js): the page and manifest made from the address, nothing of pawbs in the page.
       curl -fsS 'http://app:8080/as/calculator/?name=My%20Calc&color=1d9e75' > as.html
       grep -q '<title>My Calc</title>' as.html

@@ -72,6 +72,8 @@ export async function setLocale(lang: string, { save = true } = {}): Promise<voi
   current = messages
   locale.value = lang
   document.documentElement.lang = lang
+  // The installed app's description and shortcuts in this language (scripts/manifests.mjs).
+  document.querySelector('link[rel="manifest"]')?.setAttribute('href', lang === 'en' ? './manifest.webmanifest' : `./manifest.webmanifest?lang=${lang}`)
   if (save) saveLanguage(lang)
   revision.value++
 }

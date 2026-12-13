@@ -1,0 +1,65 @@
+{
+  "en": {
+    "description": "Fast, private viewer for e621 and e926: tag search, pools, followed tags, favourites. Installable, opens offline, no tracking or ads.",
+    "shortcuts": {
+      "posts": [
+        "Search",
+        "Latest posts and tag search"
+      ],
+      "popular": [
+        "Popular",
+        "Popular posts today"
+      ],
+      "favorites": [
+        "Favourites",
+        "Your favourites"
+      ],
+      "following": [
+        "Following",
+        "New posts in the tags you follow"
+      ]
+    }
+  },
+  "fr": {
+    "description": "Visionneuse rapide et privée pour e621 et e926 : recherche par tags, pools, tags suivis, favoris. Installable, s’ouvre hors ligne, sans pistage ni publicité.",
+    "shortcuts": {
+      "posts": [
+        "Rechercher",
+        "Derniers posts et recherche par tags"
+      ],
+      "popular": [
+        "Populaires",
+        "Posts populaires du jour"
+      ],
+      "favorites": [
+        "Favoris",
+        "Vos favoris"
+      ],
+      "following": [
+        "Suivis",
+        "Nouveaux posts des tags que vous suivez"
+      ]
+    }
+  },
+  "zh-Hans": {
+    "description": "快速、私密的 e621 和 e926 查看器：标签搜索、图集、关注的标签、收藏。可安装，可离线打开，无跟踪、无广告。",
+    "shortcuts": {
+      "posts": [
+        "搜索",
+        "最新帖子与标签搜索"
+      ],
+      "popular": [
+        "热门",
+        "今日热门帖子"
+      ],
+      "favorites": [
+        "收藏",
+        "你的收藏"
+      ],
+      "following": [
+        "关注",
+        "你关注的标签中的新帖子"
+      ]
+    }
+  }
+}

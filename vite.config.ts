@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import pkg from './package.json' with { type: 'json' }
 import siteSlugs from './site/slugs.json' with { type: 'json' }
 import siteLanguages from './site/languages.json' with { type: 'json' }
+import manifestWords from './src/i18n/manifest.json' with { type: 'json' }
 import { devSyncRelay } from './deploy/sync-dev'
 import disguise from './deploy/disguise.js'
 
@@ -177,7 +178,8 @@ export default defineConfig({
         // The public name (the project itself is NgGallery).
         name: 'pawbs',
         short_name: 'pawbs',
-        description: 'Fast, private viewer for e621 and e926: tag search, pools, followed tags, favourites. Installable, opens offline, no tracking or ads.',
+        // Its words in English (src/i18n/manifest.json, with the other languages: scripts/manifests.mjs).
+        description: manifestWords.en.description,
         lang: 'en',
         start_url: './',
         scope: './',
@@ -197,12 +199,7 @@ export default defineConfig({
           { src: 'icons/paw.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
         // Long-press menu of the installed app (Android, Windows, ChromeOS).
-        shortcuts: [
-          { name: 'Search', url: './#/posts', description: 'Latest posts and tag search' },
-          { name: 'Popular', url: './#/popular', description: 'Popular posts today' },
-          { name: 'Favourites', url: './#/favorites', description: 'Your favourites' },
-          { name: 'Following', url: './#/following', description: 'New posts in the tags you follow' },
-        ],
+        shortcuts: Object.entries(manifestWords.en.shortcuts).map(([route, [name, description]]) => ({ name, url: `./#/${route}`, description })),
         // The installed app in the system's share sheet (Android, Chromium browsers): a link shared from
         // another app opens here (App.vue: shared links). Nothing goes through the server.
         // Posted (to the service worker, public/share-target.js), not sent in the address: a shared
