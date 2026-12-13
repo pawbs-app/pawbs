@@ -13,7 +13,7 @@ import { useSearches } from '@/stores/searches'
 import { useFollows } from '@/stores/follows'
 import { useSites } from '@/stores/sites'
 import { formatCount } from '@/utils/format'
-import { isEscape } from '@/services/keyboard'
+import { composing, isEscape } from '@/services/keyboard'
 import { useRouter } from 'vue-router'
 import { pastedTarget } from '@/utils/pasted'
 import { useClickOutside } from '@/composables/dom'
@@ -249,6 +249,7 @@ function accept(s: Suggestion) {
 }
 
 function onKey(e: KeyboardEvent) {
+  if (composing(e)) return
   if (e.key === 'ArrowDown') {
     e.preventDefault()
     if (!open.value) {
@@ -409,6 +410,7 @@ function onPaste(e: ClipboardEvent) {
       inputmode="search"
       enterkeyhint="search"
       autocomplete="off"
+      autocorrect="off"
       autocapitalize="off"
       spellcheck="false"
       :placeholder="placeholder ?? t('search.box.label')"

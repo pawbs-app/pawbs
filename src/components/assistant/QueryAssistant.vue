@@ -31,6 +31,7 @@ import { useUi } from '@/stores/ui'
 import { copyText } from '@/composables/dom'
 import { isoDate } from '@/utils/format'
 import { prettyTag } from '@/query/syntax'
+import { composing } from '@/services/keyboard'
 import { t, tr, T } from '@/i18n'
 
 const props = defineProps<{ modelValue: string }>()
@@ -418,6 +419,17 @@ async function copy() {
   if (await copyText(props.modelValue)) ui.toast(t('search.assistant.copied'))
 }
 /** Follow the search (a name for it, when typed): its new posts are counted on Following. */
+function onNameKey(e: KeyboardEvent) {
+  if (composing(e)) return
+  e.preventDefault()
+  save()
+}
+function onNameEsc(e: KeyboardEvent) {
+  if (composing(e)) return
+  e.preventDefault()
+  e.stopPropagation()
+  saving.value = false
+}
 function save() {
   const q = props.modelValue.trim()
   if (!q) return
@@ -678,7 +690,7 @@ const metaGroups = computed(() => {
     <footer class="qa-foot">
       <button class="rv-btn rv-btn--sm" type="button" :disabled="!modelValue" @click="clearAll"><Icon name="trash" />{{ t('common.clear') }}</button>
       <template v-if="saving">
-        <input v-model="saveName" class="rv-input savename" type="text" :placeholder="t('search.assistant.nameSearch')" :aria-label="t('search.assistant.nameSearchLabel')" autofocus @keydown.enter.prevent="save" @keydown.esc.stop.prevent="saving = false" />
+        <input v-model="saveName" class="rv-input savename" type="text" :placeholder="t('search.assistant.nameSearch')" :aria-label="t('search.assistant.nameSearchLabel')" autofocus @keydown.enter="onNameKey" @keydown.esc="onNameEsc" />
         <button class="rv-btn rv-btn--sm" type="button" :disabled="!modelValue.trim()" @click="save">{{ t('search.assistant.followConfirm') }}</button>
         <button class="rv-icon-btn" type="button" :title="t('search.assistant.dontFollow')" @click="saving = false"><Icon name="close" /></button>
       </template>

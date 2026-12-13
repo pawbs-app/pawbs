@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Dialog from './Dialog.vue'
 import Icon from './Icon.vue'
+import { composing } from '@/services/keyboard'
 import { COLORS, DEFAULT_COLOR, KIND_INFO, KINDS, disguise, disguiseUrl, hasSecret, normalizeSecret, setSecret, type DisguiseKind } from '@/services/disguise'
 import { t } from '@/i18n/settings'
 
@@ -58,6 +59,9 @@ function problem(): string {
   } else if (c.length < 3 || /\s/.test(c)) return t('privacy.disguise.wordLength')
   if (normalizeSecret(again.value, info.value.secret) !== c) return t('privacy.disguise.mismatch')
   return ''
+}
+function onSecretKey(e: KeyboardEvent) {
+  if (!composing(e)) void go()
 }
 async function go() {
   error.value = problem()
@@ -116,7 +120,7 @@ async function go() {
       </label>
       <label class="rv-field">
         <span class="rv-label">{{ t('privacy.disguise.again') }}</span>
-        <input v-model="again" class="rv-input secret" type="text" :inputmode="digits ? 'numeric' : 'text'" :maxlength="kind === 'timer' ? 4 : 30" v-bind="noKeeping" @keydown.enter="go" />
+        <input v-model="again" class="rv-input secret" type="text" :inputmode="digits ? 'numeric' : 'text'" :maxlength="kind === 'timer' ? 4 : 30" v-bind="noKeeping" @keydown.enter="onSecretKey" />
       </label>
     </div>
     <p class="rv-hint sp">{{ t('privacy.disguise.toOpen', { how }) }} {{ kind === 'timer' ? t('privacy.disguise.timerDigits') : digits ? t('privacy.disguise.digits') : t('privacy.disguise.oneWord') }} {{ t('privacy.disguise.otherwise') }}</p>

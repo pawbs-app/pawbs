@@ -46,6 +46,13 @@ export function isTyping(target: EventTarget | null): boolean {
 export function isEscape(e: KeyboardEvent): boolean {
   return e.key === 'Escape' || e.key === 'Esc' || e.code === 'Escape' || e.keyCode === 27 || e.key === 'GoBack' || e.key === 'BrowserBack'
 }
+/* A key that belongs to an input method. While a word is being put together (Chinese, Japanese,
+   Korean…), Enter, Space, the arrows, Backspace and Escape work on that word, and the key that
+   confirms it must not also act on the field (run the search, add a tag, close what is open). Safari
+   sends that confirming key with key code 229, just after the word is in and no longer composing. */
+export function composing(e: KeyboardEvent): boolean {
+  return e.isComposing || e.keyCode === 229
+}
 const PLAIN = new Set<PropertyKey>(['ctrlKey', 'metaKey', 'altKey', 'shiftKey'])
 function asEscape(e: KeyboardEvent): KeyboardEvent {
   if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) return e
@@ -89,7 +96,10 @@ function onKey(e: KeyboardEvent) {
   // took the vote back, X hid a post per repeat. (Typing in a field is the browser's: not affected.)
   if (e.repeat && !REPEATS.has(e.key)) return
   const esc = isEscape(e)
+  // Noted before the input method's keys are left alone: the release of an Escape that cancelled a
+  // word is not taken for a press of its own.
   if (esc) escPressedAt = performance.now()
+  if (composing(e)) return
   if (dispatch(esc ? asEscape(e) : e)) {
     e.preventDefault()
     e.stopPropagation()

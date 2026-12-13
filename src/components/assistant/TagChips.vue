@@ -8,6 +8,7 @@ import { useTagCache } from '@/stores/tagcache'
 import { formatCount } from '@/utils/format'
 import { prettyTag } from '@/query/syntax'
 import { t } from '@/i18n'
+import { composing } from '@/services/keyboard'
 
 const props = withDefaults(defineProps<{ tags: string[]; placeholder?: string; tone?: 'and' | 'or' | 'not'; category?: number; label?: string; commitOnBlur?: boolean }>(), {
   commitOnBlur: true,
@@ -114,6 +115,9 @@ function remove(name: string) {
 }
 
 function onKey(e: KeyboardEvent) {
+  // The input method's keys: while a word is composed the field's text is still the old one here
+  // (v-model waits for the word), so Space would add a tag and Backspace remove one.
+  if (composing(e)) return
   if (e.key === 'Enter' || e.key === ',' || e.key === ' ') {
     if (!text.value.trim()) {
       if (e.key !== 'Enter') e.preventDefault()
@@ -153,6 +157,7 @@ function onKey(e: KeyboardEvent) {
         v-model="text"
         type="text"
         autocomplete="off"
+        autocorrect="off"
         autocapitalize="off"
         spellcheck="false"
         :placeholder="tags.length ? '' : hint"
